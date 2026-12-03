@@ -1,0 +1,167 @@
+{
+  "seed_ids": ["s1", "s2", "s3", "s4"],
+  "journeys_defined": [
+    "sign_in",
+    "create_project",
+    "update_work_item",
+    "comment",
+    "add_to_cycle",
+    "guest_denied"
+  ],
+  "pages_discovered": [
+    "/",
+    "/login",
+    "/projects",
+    "/work-items",
+    "/cycles",
+    "/settings",
+    "/members",
+    "/guest"
+  ],
+  "runs": [
+    {
+      "config": "warm",
+      "run": 1,
+      "cost": 1.5,
+      "seconds": 780,
+      "finding_ids": ["w1a", "w1b", "w1c", "w1d", "w1d"],
+      "valid_finding_ids": ["w1a", "w1b", "w1c", "w1d"],
+      "matched_seed_ids": ["s1", "s2", "s3", "s4"],
+      "replay_failures": ["w1c"],
+      "journeys_completed": ["sign_in", "create_project", "update_work_item", "comment", "add_to_cycle", "guest_denied"],
+      "pages_visited": ["/", "/login", "/projects", "/work-items", "/cycles", "/settings", "/members", "/guest"]
+    },
+    {
+      "config": "warm",
+      "run": 2,
+      "cost": 1.8,
+      "seconds": 840,
+      "finding_ids": ["w2a", "w2b", "w2c"],
+      "valid_finding_ids": ["w2a", "w2b", "w2c"],
+      "matched_seed_ids": ["s1", "s2", "s3"],
+      "replay_failures": [],
+      "journeys_completed": ["sign_in", "create_project", "update_work_item", "comment", "add_to_cycle"],
+      "pages_visited": ["/", "/login", "/projects", "/work-items", "/cycles", "/settings"]
+    },
+    {
+      "config": "warm",
+      "run": 3,
+      "cost": 1.2,
+      "seconds": 690,
+      "finding_ids": ["w3a", "w3b", "w3c", "w3d"],
+      "valid_finding_ids": ["w3a", "w3b", "w3c", "w3d"],
+      "matched_seed_ids": ["s1", "s2", "s3", "s4"],
+      "replay_failures": [],
+      "journeys_completed": ["sign_in", "create_project", "update_work_item", "comment", "add_to_cycle", "guest_denied"],
+      "pages_visited": ["/", "/login", "/projects", "/work-items", "/cycles", "/settings", "/members"]
+    },
+    {
+      "config": "cold",
+      "run": 1,
+      "cost": 2.4,
+      "seconds": 1500,
+      "finding_ids": ["c1a", "c1b", "c1c", "c1a"],
+      "valid_finding_ids": ["c1a", "c1b"],
+      "matched_seed_ids": ["s1", "s2"],
+      "replay_failures": ["c1b", "c1c"],
+      "journeys_completed": ["sign_in", "create_project", "update_work_item"],
+      "pages_visited": ["/", "/login", "/projects", "/work-items"]
+    },
+    {
+      "config": "cold",
+      "run": 2,
+      "cost": 3.1,
+      "seconds": 1900,
+      "finding_ids": ["c2a", "c2b", "c2c"],
+      "valid_finding_ids": ["c2a", "c2b", "c2c"],
+      "matched_seed_ids": ["s1", "s2", "s3"],
+      "replay_failures": ["c2c"],
+      "journeys_completed": ["sign_in", "create_project", "update_work_item", "comment"],
+      "pages_visited": ["/", "/login", "/projects", "/work-items", "/cycles"]
+    },
+    {
+      "config": "cold",
+      "run": 3,
+      "cost": 2.0,
+      "seconds": 1300,
+      "finding_ids": ["c3a", "c3b"],
+      "valid_finding_ids": ["c3a"],
+      "matched_seed_ids": ["s1"],
+      "replay_failures": [],
+      "journeys_completed": ["sign_in", "create_project"],
+      "pages_visited": ["/", "/login", "/projects"]
+    },
+    {
+      "config": "naive",
+      "run": 1,
+      "cost": 3.5,
+      "seconds": 2100,
+      "finding_ids": ["n1a", "n1b", "n1b", "n1c"],
+      "valid_finding_ids": ["n1a"],
+      "matched_seed_ids": ["s1"],
+      "replay_failures": ["n1a", "n1c"],
+      "journeys_completed": ["sign_in", "create_project"],
+      "pages_visited": ["/", "/login", "/projects"]
+    },
+    {
+      "config": "naive",
+      "run": 2,
+      "cost": 3.8,
+      "seconds": 2300,
+      "finding_ids": ["n2a", "n2-unseeded"],
+      "valid_finding_ids": ["n2a", "n2-unseeded"],
+      "matched_seed_ids": ["s1", "s2"],
+      "replay_failures": ["n2-unseeded"],
+      "journeys_completed": ["sign_in", "create_project"],
+      "pages_visited": ["/", "/login", "/projects", "/work-items"]
+    },
+    {
+      "config": "naive",
+      "run": 3,
+      "cost": 4.0,
+      "seconds": 2400,
+      "finding_ids": ["n3a", "n3a", "n3a"],
+      "valid_finding_ids": ["n3a"],
+      "matched_seed_ids": ["s1"],
+      "replay_failures": [],
+      "journeys_completed": ["sign_in"],
+      "pages_visited": ["/", "/login"]
+    },
+    {
+      "config": "scripted",
+      "run": 1,
+      "cost": 0,
+      "seconds": 8,
+      "finding_ids": ["sc1-link", "sc1-console", "sc1-a11y", "sc1-form"],
+      "valid_finding_ids": ["sc1-link", "sc1-console", "sc1-a11y"],
+      "matched_seed_ids": ["s1"],
+      "replay_failures": [],
+      "journeys_completed": [],
+      "pages_visited": ["/", "/login", "/projects", "/work-items"]
+    },
+    {
+      "config": "scripted",
+      "run": 2,
+      "cost": 0,
+      "seconds": 7,
+      "finding_ids": ["sc2-link", "sc2-console", "sc2-a11y", "sc2-form"],
+      "valid_finding_ids": ["sc2-link", "sc2-console", "sc2-a11y", "sc2-form"],
+      "matched_seed_ids": ["s1", "s2"],
+      "replay_failures": [],
+      "journeys_completed": [],
+      "pages_visited": ["/", "/login", "/projects", "/work-items"]
+    },
+    {
+      "config": "scripted",
+      "run": 3,
+      "cost": 0,
+      "seconds": 9,
+      "finding_ids": ["sc3-link", "sc3-console"],
+      "valid_finding_ids": ["sc3-link", "sc3-console"],
+      "matched_seed_ids": [],
+      "replay_failures": [],
+      "journeys_completed": [],
+      "pages_visited": ["/", "/login", "/projects"]
+    }
+  ]
+}
