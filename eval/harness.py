@@ -125,6 +125,42 @@ def _pages(run, defaults):
     return visited, discovered
 
 
+def _as_list(value):
+    if isinstance(value, (str, bytes)) or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return None
+    try:
+        return list(value)
+    except TypeError:
+        return None
+
+
+def _reproduced(run, finding_ids):
+    """Finding ids whose replay reproduced the defect.
+
+    ``replay_reproduced`` is that list or a count. Older records store
+    ``replay_failures`` for the findings that did not reproduce. A count of
+    failures is subtracted from the report length so those records keep the
+    same rate.
+    """
+    if "replay_reproduced" in run:
+        return run["replay_reproduced"]
+    failures = run.get("replay_failures", [])
+    found = _as_list(finding_ids)
+    missed = _as_list(failures)
+    if found is None or missed is None:
+        reported = finding_ids if isinstance(finding_ids, int) and not isinstance(finding_ids, bool) else (
+            len(found) if found is not None else 0
+        )
+        failed = failures if isinstance(failures, int) and not isinstance(failures, bool) else (
+            len(missed) if missed is not None else 0
+        )
+        return max(0, reported - failed)
+    missed_ids = set(missed)
+    return [item for item in found if item not in missed_ids]
+
+
 def score_run(run, defaults=None, run_number=None):
     """Score one run record. Does not read the filesystem."""
     defaults = defaults or {}
@@ -141,7 +177,7 @@ def score_run(run, defaults=None, run_number=None):
         "seconds": run["seconds"],
         "recall": seeded_recall(run.get("matched_seed_ids", []), run.get("seed_ids", defaults.get("seed_ids", []))),
         "precision": precision(valid_ids, finding_ids),
-        "replay_rate": replay_rate(run.get("replay_failures", []), finding_ids),
+        "replay_rate": replay_rate(_reproduced(run, finding_ids), finding_ids),
         "journey_coverage": journey_coverage(completed, defined),
         "page_coverage": page_coverage(visited, discovered),
         "cost_per_valid": cost_per_valid(run["cost"], valid_count),

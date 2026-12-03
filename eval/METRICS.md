@@ -16,9 +16,11 @@ Counts may be passed instead of id lists. In that form the caller has already le
 
 `accepted_valid_count` is the numerator precision uses. The harness passes that count to cost per valid so a duplicate cannot make a run look cheaper.
 
-## replay_rate(failed_scripts, reported_findings)
+## replay_rate(reproduced, reported_findings)
 
-Replay rate is the fraction of reported findings whose replay script did not fail: (reported − failed) / reported. `failed_scripts` is a count or a list of failed replay scripts. A finding that is not in that list is not a failure, including a pure static issue that has a replay hint and no script. If failed scripts outnumber the report, the rate is 0. If nothing was reported, the function returns None.
+Replay rate is the fraction of reported findings whose replay reproduces the defect. A reproducing script exits non-zero while the defect is present. `reproduced` is those finding ids, or a count of them. The rate is capped at 1. If nothing was reported, the function returns None.
+
+Older run records store `replay_failures` instead: findings whose script did not reproduce. The harness turns that list into the reproduced count before it calls this function, so those records keep the same rate.
 
 ## journey_coverage(completed, defined)
 

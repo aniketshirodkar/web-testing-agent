@@ -37,15 +37,15 @@ class FixtureCrawlTest(unittest.TestCase):
 
         broken, console, access, form = findings
         self.assertIn("missing.html", broken["actual"])
-        self.assertEqual(broken["severity"], "medium")
+        self.assertEqual(broken["severity"], "minor")
         self.assertEqual(
             console["actual"],
             "TypeError: Cannot read properties of undefined",
         )
-        self.assertEqual(console["severity"], "high")
+        self.assertEqual(console["severity"], "major")
         self.assertIn("name=q", access["actual"])
         self.assertIn("no label", access["actual"])
-        self.assertEqual(access["severity"], "low")
+        self.assertEqual(access["severity"], "major")
 
         evidence = form["evidence"]
         self.assertEqual(evidence["page"], "form.html")
@@ -58,7 +58,7 @@ class FixtureCrawlTest(unittest.TestCase):
             self.assertEqual(payload, {"email": value, "note": value})
         self.assertEqual(len(evidence["payloads"][1]["email"]), 200)
         self.assertEqual(set(evidence["payloads"][1]["email"]), {"a"})
-        self.assertEqual(form["severity"], "info")
+        self.assertEqual(form["severity"], "cosmetic")
 
     def test_depth_limit_stops_at_the_start_page(self):
         only_start = crawl(FIXTURES, depth_limit=0)
@@ -126,7 +126,7 @@ class FixtureCrawlTest(unittest.TestCase):
         self.assertEqual(categories["accessibility"], 1)
         self.assertNotIn("form_fuzz", categories)
         failed = next(item for item in findings if item["category"] == "failed_request")
-        self.assertEqual(failed["severity"], "high")
+        self.assertEqual(failed["severity"], "major")
         self.assertIn("503", failed["actual"])
         image = next(item for item in findings if item["category"] == "accessibility")
         self.assertIn("pic.png", image["actual"])

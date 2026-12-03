@@ -106,20 +106,20 @@ def accepted_valid_count(valid_findings, reported_findings):
     return valid_count
 
 
-def replay_rate(failed_scripts, reported_findings):
-    """Fraction of reported findings that did not fail replay.
+def replay_rate(reproduced, reported_findings):
+    """Share of reported findings whose replay reproduces the defect.
 
-    None if nothing was reported. If failed_scripts is longer than the
-    report, the rate is 0.
+    A reproducing script exits non-zero while the defect is present.
+    ``reproduced`` is those finding ids, or a count of them. The rate is
+    capped at 1. None if nothing was reported.
     """
-    failed = _sequence_count(failed_scripts, "failed_scripts")
+    hit = _sequence_count(reproduced, "reproduced")
     reported = _sequence_count(reported_findings, "reported_findings")
     if reported == 0:
         return None
-    succeeded = reported - failed
-    if succeeded < 0:
-        succeeded = 0
-    return succeeded / reported
+    if hit > reported:
+        hit = reported
+    return hit / reported
 
 
 def journey_coverage(completed, defined):

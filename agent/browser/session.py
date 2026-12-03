@@ -125,6 +125,32 @@ def validate_action(action: object) -> dict:
     return {"type": action_type, "target": target, "value": value}
 
 
+# React keeps a value tracker on inputs. Setting the DOM value alone does not
+# update component state, so buttons that depend on that state stay disabled.
+_CONTROLLED_VALUE_JS = """(el, value) => {
+  const field = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+  if (!field) return "skipped";
+  const proto = el instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : HTMLInputElement.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+  const setter = descriptor && descriptor.set;
+  if (setter) setter.call(el, value);
+  else el.value = value;
+  if (el._valueTracker) el._valueTracker.setValue("");
+  el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: value }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  return "set";
+}"""
+
+
+def _commit_controlled_value(locator, text: str) -> None:
+    evaluate = getattr(locator, "evaluate", None)
+    if evaluate is None:
+        return
+    evaluate(_CONTROLLED_VALUE_JS, text)
+
+
 def resolve_locator(page, target: str, *, kind: str = "click"):
     """Find a locator by accessible name, or by CSS when target starts with ``css=``."""
     if not isinstance(target, str) or not target.strip():
@@ -301,7 +327,12 @@ class BrowserSession:
             return None
         if kind == "type":
             text = value if isinstance(value, str) else str(value)
-            resolve_locator(page, target, kind="type").fill(text, timeout=self.timeout_ms)
+            locator = resolve_locator(page, target, kind="type")
+            locator.fill(text, timeout=self.timeout_ms)
+            # fill() paints the DOM. React controlled inputs ignore that unless
+            # the native value setter runs and an input event bubbles.
+            _commit_controlled_value(locator, text)
+            page.wait_for_timeout(100)
             return None
         if kind == "select":
             chosen = value if isinstance(value, str) else str(value)

@@ -82,6 +82,9 @@ class FakeLocator:
     def fill(self, value, **kwargs):
         self.page.fills.append((self, value))
 
+    def evaluate(self, expression, arg=None):
+        self.page.evaluations.append((self, arg))
+
     def select_option(self, **kwargs):
         label = kwargs.get("label")
         value = kwargs.get("value")
@@ -109,6 +112,7 @@ class FakePage:
         self.calls = []
         self.clicks = []
         self.fills = []
+        self.evaluations = []
         self.selects = []
         self.role_names = set()
         self.labels = set()
@@ -479,6 +483,7 @@ class FakeSessionTests(unittest.TestCase):
         self.page.labels.add("Count")
         self.session.do({"type": "type", "target": "Count", "value": 3})
         self.assertEqual(self.page.fills[-1][1], "3")
+        self.assertEqual(self.page.evaluations[-1][1], "3")
         self.page.role_names.add(("combobox", "State"))
         self.page.option_values.add("open")
         self.session.do({"type": "select", "target": "State", "value": "open"})

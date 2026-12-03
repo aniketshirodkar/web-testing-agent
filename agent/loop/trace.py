@@ -1,4 +1,8 @@
-"""Append-only JSONL trace. Local to this package; not agent.trace."""
+"""Append-only JSONL trace.
+
+Each line is checked by this package and then by agent.trace.validate_step,
+so a run file is the same shape the viewer and the budget tools expect.
+"""
 
 import json
 import os
@@ -10,6 +14,7 @@ from agent.loop.shape import (
     PHASES,
     TRACE_KEYS,
 )
+from agent.trace.model import validate_step
 
 
 class TraceWriter:
@@ -39,6 +44,7 @@ class TraceWriter:
                 raise ValueError(f"trace {name} missing {keys}")
         if not isinstance(record["finding_ids"], list):
             raise ValueError("finding_ids must be a list")
+        validate_step(record)
         line = json.dumps(record, ensure_ascii=False, allow_nan=False, default=str)
         if "\n" in line:
             raise ValueError("trace record must be a single line")

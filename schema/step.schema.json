@@ -49,18 +49,8 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": [
-            "click",
-            "type",
-            "select",
-            "navigate",
-            "back",
-            "refresh",
-            "new_tab",
-            "switch_tab",
-            "wait",
-            "none"
-          ]
+          "minLength": 1,
+          "description": "Known types are click, type, select, navigate, back, refresh, new_tab, switch_tab, wait, and none. An unknown type is still recorded when the model asks for it."
         },
         "target": {
           "type": ["string", "null"],

@@ -172,7 +172,7 @@ def _validate_action(action: object) -> None:
         raise _invalid("action")
     for key in _ACTION_FIELDS:
         _require(action, key, "action.")
-    if action["type"] not in ACTION_TYPES:
+    if not isinstance(action["type"], str) or not action["type"]:
         raise _invalid("action.type")
     if action["target"] is not None and not isinstance(action["target"], str):
         raise _invalid("action.target")

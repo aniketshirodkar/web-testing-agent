@@ -34,11 +34,12 @@ class MetricsTest(unittest.TestCase):
         self.assertIsNone(precision([], []))
         self.assertIsNone(precision(0, 0))
 
-    def test_replay_rate_is_the_share_that_did_not_fail(self):
-        self.assertEqual(replay_rate(["f1"], ["f1", "f2", "f3", "f4"]), 0.75)
-        self.assertEqual(replay_rate(1, 4), 0.75)
-        self.assertEqual(replay_rate([], ["a"]), 1.0)
-        self.assertEqual(replay_rate(5, 4), 0.0)
+    def test_replay_rate_is_the_share_that_reproduces(self):
+        # f1 did not reproduce. The other three did.
+        self.assertEqual(replay_rate(["f2", "f3", "f4"], ["f1", "f2", "f3", "f4"]), 0.75)
+        self.assertEqual(replay_rate(3, 4), 0.75)
+        self.assertEqual(replay_rate([], ["a"]), 0.0)
+        self.assertEqual(replay_rate(5, 4), 1.0)
         self.assertIsNone(replay_rate([], []))
 
     def test_journey_and_page_coverage(self):

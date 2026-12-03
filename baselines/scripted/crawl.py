@@ -180,8 +180,8 @@ def _failed_severity(status: str) -> str:
     try:
         code = int(status)
     except ValueError:
-        return "medium"
-    return "high" if code >= 500 else "medium"
+        return "minor"
+    return "major" if code >= 500 else "minor"
 
 
 def _mine(page: Page, label: str) -> list[dict]:
@@ -189,7 +189,7 @@ def _mine(page: Page, label: str) -> list[dict]:
     for message in page.console_errors:
         findings.append(_finding(
             title=f"Console error on {label}",
-            severity="high",
+            severity="major",
             category="console_error",
             expected="The page records no console errors",
             actual=message,
@@ -209,7 +209,7 @@ def _mine(page: Page, label: str) -> list[dict]:
     for src in page.images_missing_alt:
         findings.append(_finding(
             title=f"Image without alt on {label}",
-            severity="low",
+            severity="cosmetic",
             category="accessibility",
             expected="Every img has an alt attribute",
             actual=f"img src={src} has no alt attribute",
@@ -220,7 +220,7 @@ def _mine(page: Page, label: str) -> list[dict]:
         name = control["name"] or control["id"] or "(unnamed)"
         findings.append(_finding(
             title=f"Input without a label on {label}",
-            severity="low",
+            severity="major",
             category="accessibility",
             expected="Every input has an associated label",
             actual=(
@@ -236,7 +236,7 @@ def _mine(page: Page, label: str) -> list[dict]:
         field_list = ", ".join(names) if names else "(no named fields)"
         findings.append(_finding(
             title=f"Form fuzz record on {label}",
-            severity="info",
+            severity="cosmetic",
             category="form_fuzz",
             expected="The form is submitted with well-formed values",
             actual="Fixture mode does not submit; it records junk values that would be submitted",
@@ -257,7 +257,7 @@ def _mine(page: Page, label: str) -> list[dict]:
 def _broken(source: str, target: str, reason: str) -> dict:
     return _finding(
         title=f"Broken link to {target}",
-        severity="medium",
+        severity="minor",
         category="broken_link",
         expected="Same-origin link targets exist and are not marked 404",
         actual=f"{target} from {source}: {reason}",

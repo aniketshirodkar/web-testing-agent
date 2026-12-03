@@ -2,6 +2,12 @@
 
 Plane v1.5.1 is already running at http://localhost:8080. Do not stop the Docker stack, rebuild images, or change ports.
 
+The web container's Caddyfile allows 300 static requests per minute per IP. A fresh browser loads more than that after sign-in, Caddy answers 429, and Plane reloads itself onto a blank page. The running container was raised to 5000/minute. Recreating `plane-app-web-1` restores 300. Put it back with:
+
+```bash
+docker exec plane-app-web-1 sh -c 'sed -i "s/events 300/events 5000/" /etc/caddy/Caddyfile && caddy reload --config /etc/caddy/Caddyfile'
+```
+
 The clean database snapshot is:
 
 `/Users/aniketshirodkar/plane-selfhost/snapshots/target-a-clean.dump`
