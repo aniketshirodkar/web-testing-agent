@@ -2,7 +2,7 @@
 
 Ground truth for the black-box trial. The agent under test must not be given this directory.
 
-`catalog.yaml` lists **12** entries under `seeds`. Every entry has `status: not_deployed`. Nothing in this step was loaded into the running app at http://localhost:8080. That stack is still the official v1.5.1 images.
+`catalog.yaml` lists **12** entries under `seeds`. seed-01 through seed-10 and the seed-12 decoy are `status: deployed`. The running `web` and `api` containers use `plane-frontend:defects-target-a` and `plane-backend:defects-target-a`. Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`.
 
 The Plane branch `defects/target-a-v2` is the v2 source. It was not built and it was not swapped into the running containers. v2 is source-only and is not the running app.
 
@@ -16,7 +16,18 @@ The Plane branch `defects/target-a` (from snapshot `7112bcca`) carries the v1 co
 | Form fuzzer (axe on seed-04) | seed-04, seed-05 | seed-01, seed-08, seed-10 |
 | Journey agent | seed-06, seed-07, seed-08, seed-09, seed-10 | seed-04 (no axe), seed-12 (not a bug) |
 
-seed-02 and seed-05 are `fixed_in: v2`. The v2 source removes those two and keeps the other v1 defects. They are fixed in source only. They are not deployed.
+seed-02 and seed-05 are `fixed_in: v2`. The v2 source removes those two and keeps the other v1 defects. That fix is source only. The running app still has both bugs.
+
+## Oracle check on the running defect images
+
+Scripts were run once against http://localhost:8080 after the image swap, then the clean database snapshot was restored.
+
+| Script | Exit | Meaning |
+| --- | --- | --- |
+| seed_01 through seed_03, seed_05, seed_07 through seed_10 | 1 | The defect was present. |
+| seed_04_unlabeled_name.py | 2 | The create-project control was not found. The patch is in the image. The oracle did not prove it. |
+| seed_06_double_submit.py | 1 | Playwright raised `Event loop is closed` after the create call. The API stored one work item, not two, so this exit is not a confirmed double-create. |
+| seed_12_decoy_guest_create.py | 0 | A guest still cannot create a work item. |
 
 ## What the v2 source adds
 

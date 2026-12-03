@@ -112,7 +112,7 @@ docker run --rm -e XAI_API_KEY -v "$PWD/runs:/app/runs" -v "$PWD/memory:/app/mem
 
 - `XAI_API_KEY` is not configured, so no scored model run has been made.
 - `eval/results.md` on main is fixture output until a real matrix replaces it. The recall-vs-cost and learning-curve files next to it come from that fixture. No scored 12-run matrix has been made.
-- The running app may still be the official images until the defect image swap.
+- The running web and api containers are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a`. Target A v2 is source on `defects/target-a-v2` and is not the running app. Worker and beat-worker are still the official v1.5.1 backend image.
 - Journey coverage must not be counted from an intent substring.
 - The scripted crawler folder mode does not execute JavaScript. Browser mode is the live check. This tree's URL path fetches static HTML with urllib and is not that browser mode.
 - Target A v2 and a second app are not scored yet.
