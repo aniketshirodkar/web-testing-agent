@@ -1,1 +1,1 @@
-"""Naive one-prompt baseline. A flag on the shared runner, not a browser."""
+"""Naive one-prompt baseline. Same runner as the agent, and no memory."""
