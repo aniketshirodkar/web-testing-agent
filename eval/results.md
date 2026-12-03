@@ -1,3 +1,5 @@
+These cells are fixture output from eval/fixtures/sample_runs.json, not runs against Plane.
+
 # Evaluation results
 
 Each cell is the mean across runs of that config, with the range in parentheses (min–max).

@@ -1,0 +1,15 @@
+{
+  "note": "example only, replace with hand triage before scoring",
+  "items": [
+    {
+      "finding_id": "example-finding-1",
+      "verdict": "seeded",
+      "seed_id": "seed-01"
+    },
+    {
+      "finding_id": "example-finding-2",
+      "verdict": "false_positive",
+      "seed_id": null
+    }
+  ]
+}
