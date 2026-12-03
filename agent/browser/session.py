@@ -1,0 +1,632 @@
+"""Playwright session shared by the testing agent and the baselines.
+
+One browser, one context per role. Cookies and storage do not cross roles.
+Screenshots land in ``{screenshot_dir}/shots/NNN.png``. The observation stores
+the run-relative path ``shots/NNN.png``.
+"""
+
+from __future__ import annotations
+
+import urllib.parse
+from pathlib import Path
+from typing import TypedDict
+
+ACTION_TYPES = (
+    "click",
+    "type",
+    "select",
+    "navigate",
+    "back",
+    "refresh",
+    "new_tab",
+    "switch_tab",
+    "wait",
+    "none",
+)
+
+ROLES = ("admin", "member", "guest")
+
+# Role order is the preference when several accessible names match.
+_CLICK_ROLES = (
+    "button",
+    "link",
+    "menuitem",
+    "tab",
+    "checkbox",
+    "radio",
+    "switch",
+    "option",
+    "treeitem",
+    "heading",
+    "img",
+    "cell",
+    "row",
+    "textbox",
+    "searchbox",
+    "combobox",
+    "listbox",
+)
+_TYPE_ROLES = (
+    "textbox",
+    "searchbox",
+    "combobox",
+    "spinbutton",
+    "slider",
+    "checkbox",
+    "radio",
+    "switch",
+    "button",
+    "link",
+)
+_SELECT_ROLES = ("combobox", "listbox", "listitem")
+_NAME_METHODS = (
+    "get_by_placeholder",
+    "get_by_text",
+    "get_by_title",
+    "get_by_alt_text",
+)
+
+_A11Y_LIMIT_BYTES = 8 * 1024
+_MAX_CONSOLE_ERRORS = 100
+_MAX_FAILED_REQUESTS = 100
+_MAX_BUFFER = 500
+_MAX_WAIT_MS = 30_000
+_DEFAULT_WAIT_MS = 500
+_CONSOLE_TEXT_LIMIT = 2000
+_NAVIGATION_ACTIONS = {"navigate", "back", "refresh", "new_tab"}
+
+
+class FailedRequest(TypedDict):
+    url: str
+    status: int
+
+
+class Observation(TypedDict):
+    url: str
+    status: int | None
+    screenshot: str
+    console_errors: list[str]
+    failed_requests: list[FailedRequest]
+    accessibility_summary: str
+
+
+def validate_action(action: object) -> dict:
+    """Check an action dict and return ``{type, target, value}``.
+
+    Raises TypeError or ValueError. Does not touch a browser.
+    """
+    if not isinstance(action, dict):
+        raise TypeError("action must be a dict")
+    if "type" not in action:
+        raise ValueError("action requires 'type'")
+    action_type = action["type"]
+    if not isinstance(action_type, str) or action_type not in ACTION_TYPES:
+        raise ValueError(f"unknown action type: {action_type!r}")
+    target = action.get("target")
+    value = action.get("value")
+    _check_target_type(target)
+    _check_value_type(value)
+    if action_type in {"click", "type", "select"}:
+        if not isinstance(target, str) or not target.strip():
+            raise ValueError(f"{action_type} requires a string target")
+    if action_type == "type" and value is None:
+        raise ValueError("type requires value")
+    if action_type == "select" and not _present(value):
+        raise ValueError("select requires value")
+    if action_type == "navigate" and not _url_source(target, value):
+        raise ValueError("navigate requires a url in target or value")
+    if action_type == "switch_tab" and not _present(target) and not _present(value):
+        raise ValueError("switch_tab requires a tab index or url in target or value")
+    if action_type == "wait":
+        if _present(target) and not isinstance(target, str):
+            raise ValueError("wait target must be a string")
+        if _present(value):
+            _parse_wait_ms(value)
+    return {"type": action_type, "target": target, "value": value}
+
+
+def resolve_locator(page, target: str, *, kind: str = "click"):
+    """Find a locator by accessible name, or by CSS when target starts with ``css=``."""
+    if not isinstance(target, str) or not target.strip():
+        raise ValueError("target must be a non-empty string")
+    # css= is the contract's selector escape hatch. Anything else is a name.
+    if target.startswith("css="):
+        selector = target[4:]
+        if not selector.strip():
+            raise ValueError("css= target has an empty selector")
+        return page.locator(selector)
+    roles = {"click": _CLICK_ROLES, "type": _TYPE_ROLES, "select": _SELECT_ROLES}[kind]
+    name = target.strip()
+    for exact in (True, False):
+        for role in roles:
+            locator = page.get_by_role(role, name=name, exact=exact)
+            if locator.count() > 0:
+                return locator.first
+        label = page.get_by_label(name, exact=exact)
+        if label.count() > 0:
+            return label.first
+        for method_name in _NAME_METHODS:
+            locator = getattr(page, method_name)(name, exact=exact)
+            if locator.count() > 0:
+                return locator.first
+    raise LookupError(
+        f"no element found for {target!r}. "
+        "Pass an accessible name, or a CSS selector as css=<selector>."
+    )
+
+
+class BrowserSession:
+    """Drives one Chromium browser for an agent run.
+
+    ``start(role)`` opens a fresh context the first time that role is seen.
+    A later ``start`` of the same role switches back and keeps its cookies.
+    ``admin``, ``member``, and ``guest`` never share storage.
+
+    Not thread-safe. Dialogs are accepted so a confirm cannot stall the run.
+    ``screenshot_path`` is the absolute path of the last shot, or None.
+    """
+
+    def __init__(
+        self,
+        screenshot_dir: str | Path,
+        *,
+        base_url: str = "http://localhost:8080",
+        headless: bool = True,
+        timeout_ms: int = 15_000,
+    ) -> None:
+        self.screenshot_dir = Path(screenshot_dir)
+        self.base_url = base_url
+        self.headless = headless
+        self.timeout_ms = timeout_ms
+        self._shot = 0
+        self._last_screenshot: Path | None = None
+        self._playwright = None
+        self._browser = None
+        self._slots: dict[str, dict] = {}
+        self._role: str | None = None
+        self._wired: set[int] = set()
+        self._console: list[tuple[int | None, str]] = []
+        self._failed: list[tuple[int | None, FailedRequest]] = []
+        self._doc_status: dict[int, int | None] = {}
+
+    @property
+    def screenshot_path(self) -> str | None:
+        if self._last_screenshot is None:
+            return None
+        return str(self._last_screenshot)
+
+    def start(self, role: str) -> None:
+        if not isinstance(role, str) or role not in ROLES:
+            raise ValueError(f"role must be one of {', '.join(ROLES)}; got {role!r}")
+        self._ensure_browser()
+        if role not in self._slots:
+            # First start for this role is a fresh context. Later starts reuse it.
+            context = self._browser.new_context(
+                viewport={"width": 1280, "height": 720},
+                base_url=self.base_url,
+            )
+            context.set_default_timeout(self.timeout_ms)
+            context.set_default_navigation_timeout(self.timeout_ms)
+            context.on("page", self._wire_page)
+            page = context.new_page()
+            self._wire_page(page)
+            self._slots[role] = {"context": context, "active": 0}
+        self._role = role
+
+    def do(self, action: dict) -> Observation:
+        normalized = validate_action(action)
+        page = self._current_page()
+        context = page.context
+        self._doc_status[id(context)] = None
+        url_before = page.url
+        explicit_status = self._perform(page, normalized)
+        page = self._current_page()
+        self._settle(page, normalized["type"])
+        status = self._pick_status(
+            page.context,
+            explicit_status,
+            url_before,
+            page.url,
+            normalized["type"],
+        )
+        return self._observe(page, status)
+
+    def stop(self) -> None:
+        slots = list(self._slots.values())
+        self._slots.clear()
+        self._role = None
+        for slot in slots:
+            try:
+                slot["context"].close()
+            except Exception:
+                pass
+        browser = self._browser
+        self._browser = None
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
+        playwright = self._playwright
+        self._playwright = None
+        if playwright is not None:
+            try:
+                playwright.stop()
+            except Exception:
+                pass
+        self._wired.clear()
+        self._console.clear()
+        self._failed.clear()
+        self._doc_status.clear()
+
+    def __enter__(self) -> BrowserSession:
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        self.stop()
+        return False
+
+    def _ensure_browser(self) -> None:
+        if self._browser is not None:
+            return
+        from playwright.sync_api import sync_playwright
+
+        self._playwright = sync_playwright().start()
+        try:
+            self._browser = self._playwright.chromium.launch(headless=self.headless)
+        except Exception:
+            self._playwright.stop()
+            self._playwright = None
+            raise
+
+    def _current_page(self):
+        if self._role is None or self._role not in self._slots:
+            raise RuntimeError("call start(role) before do()")
+        slot = self._slots[self._role]
+        pages = list(slot["context"].pages)
+        if not pages:
+            raise RuntimeError("no open pages")
+        active = slot["active"]
+        if active < 0 or active >= len(pages):
+            active = 0
+            slot["active"] = 0
+        return pages[active]
+
+    def _perform(self, page, action: dict) -> int | None:
+        kind = action["type"]
+        target = action["target"]
+        value = action["value"]
+        if kind == "click":
+            resolve_locator(page, target, kind="click").click(timeout=self.timeout_ms)
+            return None
+        if kind == "type":
+            text = value if isinstance(value, str) else str(value)
+            resolve_locator(page, target, kind="type").fill(text, timeout=self.timeout_ms)
+            return None
+        if kind == "select":
+            chosen = value if isinstance(value, str) else str(value)
+            _select_option(resolve_locator(page, target, kind="select"), chosen, self.timeout_ms)
+            return None
+        if kind == "navigate":
+            response = page.goto(
+                self._action_url(target, value),
+                wait_until="load",
+                timeout=self.timeout_ms,
+            )
+            return _response_status(response)
+        if kind == "back":
+            response = page.go_back(wait_until="load", timeout=self.timeout_ms)
+            return _response_status(response)
+        if kind == "refresh":
+            response = page.reload(wait_until="load", timeout=self.timeout_ms)
+            return _response_status(response)
+        if kind == "new_tab":
+            return self._new_tab(page, target, value)
+        if kind == "switch_tab":
+            self._switch_tab(page, target, value)
+            return None
+        if kind == "wait":
+            self._wait(page, target, value)
+            return None
+        return None
+
+    def _new_tab(self, page, target, value) -> int | None:
+        context = page.context
+        new_page = context.new_page()
+        self._wire_page(new_page)
+        pages = list(context.pages)
+        slot = self._slots[self._role]
+        try:
+            slot["active"] = pages.index(new_page)
+        except ValueError:
+            slot["active"] = max(0, len(pages) - 1)
+        if not _present(target) and not _present(value):
+            return None
+        response = new_page.goto(
+            self._action_url(target, value),
+            wait_until="load",
+            timeout=self.timeout_ms,
+        )
+        return _response_status(response)
+
+    def _switch_tab(self, page, target, value) -> None:
+        raw = target if _present(target) else value
+        pages = list(page.context.pages)
+        index = _tab_index(pages, raw)
+        self._slots[self._role]["active"] = index
+        bring = getattr(pages[index], "bring_to_front", None)
+        if callable(bring):
+            try:
+                bring()
+            except Exception:
+                pass
+
+    def _wait(self, page, target, value) -> None:
+        timeout = _parse_wait_ms(value) if _present(value) else None
+        if _present(target):
+            locator = resolve_locator(page, str(target), kind="click")
+            locator.wait_for(
+                state="visible",
+                timeout=self.timeout_ms if timeout is None else timeout,
+            )
+            return
+        page.wait_for_timeout(_DEFAULT_WAIT_MS if timeout is None else timeout)
+
+    def _action_url(self, target, value) -> str:
+        raw = _url_source(target, value)
+        if raw is None:
+            raise ValueError("navigate requires a url in target or value")
+        return _resolve_url(self.base_url, raw)
+
+    def _settle(self, page, action_type: str) -> None:
+        try:
+            page.wait_for_load_state("domcontentloaded", timeout=min(5_000, self.timeout_ms))
+        except Exception:
+            pass
+        if action_type in _NAVIGATION_ACTIONS:
+            try:
+                page.wait_for_load_state("networkidle", timeout=3_000)
+            except Exception:
+                pass
+
+    def _pick_status(self, context, explicit, url_before: str, url_after: str, action_type: str):
+        if explicit is not None:
+            return explicit
+        observed = self._doc_status.get(id(context))
+        if action_type in {"navigate", "back", "refresh"}:
+            return observed
+        if url_after != url_before and observed is not None:
+            return observed
+        return None
+
+    def _observe(self, page, status: int | None) -> Observation:
+        screenshot = self._shoot(page)
+        summary = self._accessibility(page)
+        console_errors, failed_requests = self._drain(page.context)
+        return {
+            "url": page.url,
+            "status": status,
+            "screenshot": screenshot,
+            "console_errors": console_errors,
+            "failed_requests": failed_requests,
+            "accessibility_summary": summary,
+        }
+
+    def _shoot(self, page) -> str:
+        self._shot += 1
+        relative = f"shots/{self._shot:03d}.png"
+        path = self.screenshot_dir / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(path), type="png")
+        self._last_screenshot = path.resolve()
+        return relative
+
+    def _accessibility(self, page) -> str:
+        try:
+            text = page.aria_snapshot(timeout=self.timeout_ms) or ""
+        except Exception:
+            text = ""
+        return _truncate(text, _A11Y_LIMIT_BYTES)
+
+    def _drain(self, context) -> tuple[list[str], list[FailedRequest]]:
+        context_id = id(context)
+        console: list[str] = []
+        kept_console: list[tuple[int | None, str]] = []
+        for owner, text in self._console:
+            if owner == context_id or owner is None:
+                console.append(text)
+            else:
+                kept_console.append((owner, text))
+        failed: list[FailedRequest] = []
+        kept_failed: list[tuple[int | None, FailedRequest]] = []
+        for owner, item in self._failed:
+            if owner == context_id or owner is None:
+                failed.append({"url": item["url"], "status": item["status"]})
+            else:
+                kept_failed.append((owner, item))
+        self._console = kept_console
+        self._failed = kept_failed
+        return _cap_console(console), failed[:_MAX_FAILED_REQUESTS]
+
+    def _wire_page(self, page) -> None:
+        if page is None:
+            return
+        key = id(page)
+        if key in self._wired:
+            return
+        self._wired.add(key)
+        page.on("console", self._on_console)
+        page.on("response", self._on_response)
+        page.on("dialog", _accept_dialog)
+
+    def _on_console(self, msg) -> None:
+        try:
+            if msg.type != "error":
+                return
+            if len(self._console) >= _MAX_BUFFER:
+                return
+            page = getattr(msg, "page", None)
+            text = msg.text or ""
+            if len(text) > _CONSOLE_TEXT_LIMIT:
+                text = text[:_CONSOLE_TEXT_LIMIT] + "…"
+            self._console.append((_context_id(page), text))
+        except Exception:
+            return
+
+    def _on_response(self, response) -> None:
+        try:
+            status = int(response.status)
+            url = str(response.url)
+        except Exception:
+            return
+        page = None
+        navigation = False
+        try:
+            frame = response.frame
+            page = frame.page
+            navigation = bool(response.request.is_navigation_request()) and frame == page.main_frame
+        except Exception:
+            navigation = False
+        owner = _context_id(page)
+        if status >= 400 and len(self._failed) < _MAX_BUFFER:
+            self._failed.append((owner, {"url": url, "status": status}))
+        if navigation and owner is not None:
+            self._doc_status[owner] = status
+
+
+def _accept_dialog(dialog) -> None:
+    try:
+        dialog.accept()
+    except Exception:
+        pass
+
+
+def _context_id(page) -> int | None:
+    if page is None:
+        return None
+    try:
+        return id(page.context)
+    except Exception:
+        return None
+
+
+def _select_option(locator, value: str, timeout_ms: int) -> None:
+    errors: list[str] = []
+    for kwargs in ({"label": value}, {"value": value}):
+        try:
+            locator.select_option(**kwargs, timeout=timeout_ms)
+            return
+        except Exception as exc:
+            errors.append(str(exc))
+    detail = errors[-1] if errors else "no matching option"
+    raise ValueError(f"could not select {value!r}: {detail}")
+
+
+def _response_status(response) -> int | None:
+    if response is None:
+        return None
+    try:
+        return int(response.status)
+    except Exception:
+        return None
+
+
+def _check_target_type(target) -> None:
+    if target is None:
+        return
+    if isinstance(target, bool) or not isinstance(target, (str, int)):
+        raise TypeError("target must be a string, int, or null")
+
+
+def _check_value_type(value) -> None:
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise TypeError("value must be a string, number, or null")
+
+
+def _present(value) -> bool:
+    if value is None or isinstance(value, bool):
+        return False
+    if isinstance(value, str) and value.strip() == "":
+        return False
+    return True
+
+
+def _url_source(target, value) -> str | None:
+    for candidate in (target, value):
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    return None
+
+
+def _resolve_url(base_url: str, raw: str) -> str:
+    text = raw.strip()
+    if text.startswith(("http://", "https://", "about:")):
+        return text
+    base = base_url.rstrip("/") + "/"
+    return urllib.parse.urljoin(base, text.lstrip("/"))
+
+
+def _parse_wait_ms(value) -> int:
+    if isinstance(value, bool):
+        raise ValueError("wait value must be milliseconds")
+    if isinstance(value, (int, float)):
+        milliseconds = int(value)
+    elif isinstance(value, str):
+        try:
+            milliseconds = int(float(value.strip()))
+        except ValueError as exc:
+            raise ValueError(f"wait value must be milliseconds, got {value!r}") from exc
+    else:
+        raise ValueError(f"wait value must be milliseconds, got {value!r}")
+    if milliseconds < 0:
+        raise ValueError("wait milliseconds must be >= 0")
+    if milliseconds > _MAX_WAIT_MS:
+        raise ValueError(f"wait exceeds {_MAX_WAIT_MS} ms")
+    return milliseconds
+
+
+def _tab_index(pages, raw) -> int:
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        index = raw
+    elif isinstance(raw, str) and _is_int_text(raw):
+        index = int(raw.strip())
+    else:
+        text = "" if raw is None else str(raw)
+        for index, candidate in enumerate(pages):
+            url = getattr(candidate, "url", "") or ""
+            if text and text in url:
+                return index
+        known = [getattr(candidate, "url", "") for candidate in pages]
+        raise ValueError(f"no tab matching {text!r}; open tabs: {known}")
+    if index < 0 or index >= len(pages):
+        raise ValueError(f"tab index {index} out of range; {len(pages)} tab(s) open")
+    return index
+
+
+def _is_int_text(value: str) -> bool:
+    text = value.strip()
+    if text.startswith("-"):
+        text = text[1:]
+    return bool(text) and text.isdigit()
+
+
+def _truncate(text: str, limit: int) -> str:
+    raw = text.encode("utf-8")
+    if len(raw) <= limit:
+        return text
+    clipped = raw[:limit].decode("utf-8", errors="ignore")
+    newline = clipped.rfind("\n")
+    if newline >= limit // 2:
+        clipped = clipped[:newline]
+    return clipped + "\n… truncated"
+
+
+def _cap_console(items: list[str]) -> list[str]:
+    if len(items) <= _MAX_CONSOLE_ERRORS:
+        return items
+    extra = len(items) - _MAX_CONSOLE_ERRORS
+    capped = items[:_MAX_CONSOLE_ERRORS]
+    capped.append(f"… {extra} more console errors")
+    return capped
