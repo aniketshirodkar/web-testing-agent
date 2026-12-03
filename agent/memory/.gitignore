@@ -1,0 +1,4 @@
+# begin_run scratch. Run artifacts copy snapshot() out of the store.
+.before/
+# Short-lived directory used while a layer is replaced.
+.replacing/
