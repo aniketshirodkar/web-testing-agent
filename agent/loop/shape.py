@@ -15,6 +15,7 @@ ACTION_TYPES = (
     "refresh",
     "new_tab",
     "switch_tab",
+    "switch_role",
     "wait",
     "none",
 )
@@ -81,13 +82,18 @@ def normalize_action(action: dict) -> dict:
 def normalize_observation(raw) -> dict:
     raw = raw or {}
     status = raw.get("status")
-    return {
+    observation = {
         "url": "" if raw.get("url") is None else str(raw.get("url")),
         "status": status,
         "screenshot": "" if raw.get("screenshot") is None else str(raw.get("screenshot")),
         "console_errors": list(raw.get("console_errors") or []),
         "failed_requests": list(raw.get("failed_requests") or []),
     }
+    # duration_ms and other browser fields are allowed. Required keys stay.
+    for key, value in raw.items():
+        if key not in observation:
+            observation[key] = value
+    return observation
 
 
 def normalize_model_call(raw: dict) -> dict:
@@ -114,8 +120,9 @@ def trace_step(
     budget_remaining_usd: float,
     outcome: str,
     finding_ids: list,
+    role: str = "",
 ) -> dict:
-    """One JSONL object. Every contract key is present."""
+    """One JSONL object. Every contract key is present. role is extra."""
     return {
         "run_id": run_id,
         "step": step,
@@ -128,4 +135,5 @@ def trace_step(
         "budget_remaining_usd": float(budget_remaining_usd),
         "outcome": outcome,
         "finding_ids": [str(item) for item in finding_ids],
+        "role": "" if role is None else str(role),
     }

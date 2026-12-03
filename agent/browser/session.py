@@ -7,9 +7,10 @@ the run-relative path ``shots/NNN.png``.
 
 from __future__ import annotations
 
+import time
 import urllib.parse
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 ACTION_TYPES = (
     "click",
@@ -20,6 +21,7 @@ ACTION_TYPES = (
     "refresh",
     "new_tab",
     "switch_tab",
+    "switch_role",
     "wait",
     "none",
 )
@@ -88,6 +90,7 @@ class Observation(TypedDict):
     console_errors: list[str]
     failed_requests: list[FailedRequest]
     accessibility_summary: str
+    duration_ms: NotRequired[int]
 
 
 def validate_action(action: object) -> dict:
@@ -117,6 +120,10 @@ def validate_action(action: object) -> dict:
         raise ValueError("navigate requires a url in target or value")
     if action_type == "switch_tab" and not _present(target) and not _present(value):
         raise ValueError("switch_tab requires a tab index or url in target or value")
+    if action_type == "switch_role" and target not in ROLES:
+        raise ValueError(
+            f"switch_role target must be one of {', '.join(ROLES)}; got {target!r}"
+        )
     if action_type == "wait":
         if _present(target) and not isinstance(target, str):
             raise ValueError("wait target must be a string")
@@ -221,6 +228,10 @@ class BrowserSession:
             return None
         return str(self._last_screenshot)
 
+    @property
+    def role(self) -> str | None:
+        return self._role
+
     def start(self, role: str) -> None:
         if not isinstance(role, str) or role not in ROLES:
             raise ValueError(f"role must be one of {', '.join(ROLES)}; got {role!r}")
@@ -241,21 +252,35 @@ class BrowserSession:
 
     def do(self, action: dict) -> Observation:
         normalized = validate_action(action)
+        kind = normalized["type"]
+        # A role switch can be the first call. start() does not need a page.
+        if kind == "switch_role":
+            self._perform(None, normalized)
+            page = self._current_page()
+            self._settle(page, kind)
+            return self._observe(page, None)
         page = self._current_page()
         context = page.context
         self._doc_status[id(context)] = None
         url_before = page.url
+        # Settle is included. Screenshot time is not.
+        timed = kind in {"navigate", "back", "refresh"}
+        started = time.perf_counter()
         explicit_status = self._perform(page, normalized)
         page = self._current_page()
-        self._settle(page, normalized["type"])
+        self._settle(page, kind)
+        elapsed_ms = _millis_since(started)
         status = self._pick_status(
             page.context,
             explicit_status,
             url_before,
             page.url,
-            normalized["type"],
+            kind,
         )
-        return self._observe(page, status)
+        observation = self._observe(page, status)
+        if timed:
+            observation["duration_ms"] = elapsed_ms
+        return observation
 
     def stop(self) -> None:
         slots = list(self._slots.values())
@@ -355,6 +380,9 @@ class BrowserSession:
             return self._new_tab(page, target, value)
         if kind == "switch_tab":
             self._switch_tab(page, target, value)
+            return None
+        if kind == "switch_role":
+            self.start(target if isinstance(target, str) else str(target))
             return None
         if kind == "wait":
             self._wait(page, target, value)
@@ -523,6 +551,10 @@ class BrowserSession:
             self._failed.append((owner, {"url": url, "status": status}))
         if navigation and owner is not None:
             self._doc_status[owner] = status
+
+
+def _millis_since(started: float) -> int:
+    return max(0, int((time.perf_counter() - started) * 1000))
 
 
 def _accept_dialog(dialog) -> None:

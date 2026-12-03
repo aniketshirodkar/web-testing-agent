@@ -34,6 +34,8 @@ def write_summary(
     next_tests: list[str],
     step_cap: int,
     worst_case_usd: float | None,
+    cost_by_phase: list | None = None,
+    cost_by_model: list | None = None,
 ) -> str:
     parent = os.path.dirname(path)
     if parent:
@@ -56,6 +58,8 @@ def write_summary(
         step_cap=step_cap,
         worst_case_usd=worst_case_usd,
         partial=partial,
+        cost_by_phase=cost_by_phase,
+        cost_by_model=cost_by_model,
     )
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
@@ -80,6 +84,8 @@ def _render(
     step_cap: int,
     worst_case_usd: float | None,
     partial: bool,
+    cost_by_phase: list | None = None,
+    cost_by_model: list | None = None,
 ) -> str:
     covered = set(covered_journeys)
     missed = [journey for journey in journeys if journey not in covered]
@@ -114,11 +120,9 @@ def _render(
         ),
     )[:5]
     if not top:
-        lines.append("None yet. Proposed findings are unconfirmed until replay exits non-zero.")
+        lines.append("None. A finding is listed only when its replay script exits non-zero.")
     else:
-        lines.append(
-            "Unconfirmed until each replay script exits non-zero on a restored app."
-        )
+        lines.append("Kept because each replay script exited non-zero.")
         lines.append("")
         for index, finding in enumerate(top, start=1):
             title = _clip(finding.get("title") or finding.get("id") or "untitled", 120)
@@ -143,6 +147,12 @@ def _render(
             f"- Remaining: ${budget_remaining_usd:.6f}",
             f"- Cap: ${budget_usd:.2f}",
             f"- Worst-case estimate before the next call: {estimate}",
+        ]
+    )
+    lines.extend(_cost_section("Cost by phase", cost_by_phase))
+    lines.extend(_cost_section("Cost by model", cost_by_model))
+    lines.extend(
+        [
             "",
             "## What to test next",
             "",
@@ -156,6 +166,16 @@ def _render(
             lines.append(f"- {_clip(str(item), 200)}")
     lines.append("")
     return "\n".join(lines)
+
+
+def _cost_section(title: str, rows: list | None) -> list[str]:
+    lines = ["", f"## {title}", ""]
+    if not rows:
+        lines.append("- none")
+        return lines
+    for name, cost in rows:
+        lines.append(f"- {name}: ${float(cost):.6f}")
+    return lines
 
 
 def _csv(items: list[str]) -> str:
