@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trace viewer</title>
+  <style>
+    :root {
+      --bg: #f3f0e8;
+      --ink: #1c1915;
+      --muted: #5e584e;
+      --line: #ddd6c8;
+      --card: #fffcf7;
+      --accent: #0f5c4c;
+      --accent-soft: #e5f3ef;
+      --warn: #8a3418;
+      --warn-soft: #f8ebe4;
+      --shadow: 0 1px 2px rgba(28, 25, 21, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    header, main { max-width: 1100px; margin: 0 auto; padding: 20px 20px 0; }
+    header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; }
+    header p { margin: 0; color: var(--muted); }
+    .loader {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: minmax(180px, 240px) 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+    input[type="file"], textarea, button {
+      font: inherit;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    input[type="file"] { padding: 8px; }
+    textarea { min-height: 72px; padding: 8px; resize: vertical; }
+    button {
+      padding: 8px 14px;
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.08); }
+    #error {
+      min-height: 1.2em;
+      margin: 10px 0 0;
+      color: var(--warn);
+      white-space: pre-wrap;
+    }
+    #summary { margin-top: 8px; }
+    #summary[hidden] { display: none; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .stat, .panel, .detail, .step {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+    .stat { padding: 10px 12px; }
+    .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .tables {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .panel { padding: 10px 12px 12px; }
+    .panel h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.02em; color: var(--muted); font-weight: 650; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); }
+    th { font-size: 12px; color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; padding-right: 0; }
+    .layout {
+      margin: 12px auto 32px;
+      max-width: 1100px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    #steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .step { width: 100%; text-align: left; padding: 10px 12px; cursor: pointer; }
+    .step.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .step .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .phase {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+    }
+    .step p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .detail { padding: 14px 16px 18px; min-height: 240px; }
+    .detail h2 { margin: 0 0 8px; font-size: 18px; }
+    .detail h3 { margin: 16px 0 6px; font-size: 14px; }
+    dl { margin: 0; display: grid; grid-template-columns: 140px 1fr; gap: 6px 10px; }
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+    ul.plain { margin: 0; padding-left: 18px; }
+    .empty { color: var(--muted); }
+    .shot { margin-top: 8px; padding: 8px 10px; background: var(--warn-soft); border-radius: 8px; color: var(--warn); }
+    @media (max-width: 800px) {
+      .loader, .stats, .tables, .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Trace viewer</h1>
+    <p>One JSONL run, read locally. Nothing is uploaded.</p>
+    <div class="loader">
+      <label>JSONL file
+        <input id="file" type="file" accept=".jsonl,.json,.txt,text/plain,application/json">
+      </label>
+      <label>or paste
+        <textarea id="paste" placeholder="Paste JSONL here. One step per line."></textarea>
+      </label>
+      <button id="load-paste" type="button">Load paste</button>
+    </div>
+    <p id="error" role="status"></p>
+    <section id="summary" hidden>
+      <div class="stats">
+        <div class="stat"><b id="stat-steps">0</b><span>steps</span></div>
+        <div class="stat"><b id="stat-cost">$0.00</b><span>total cost</span></div>
+        <div class="stat"><b id="stat-left">—</b><span>budget remaining</span></div>
+        <div class="stat"><b id="stat-run">—</b><span>run id</span></div>
+      </div>
+      <div class="tables">
+        <div class="panel">
+          <h2>By phase</h2>
+          <table>
+            <thead><tr><th>Phase</th><th class="num">Steps</th><th class="num">Cost</th></tr></thead>
+            <tbody id="by-phase"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>By model</h2>
+          <table>
+            <thead><tr><th>Model</th><th class="num">Calls</th><th class="num">Cost</th></tr></thead>
+            <tbody id="by-model"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </header>
+  <div class="layout">
+    <ol id="steps"></ol>
+    <article id="detail" class="detail"><p class="empty">Load a JSONL file or paste a run.</p></article>
+  </div>
+  <script>
+    const PHASES = ["plan", "explore", "journey", "adversarial", "review", "report"];
+    const fileInput = document.getElementById("file");
+    const paste = document.getElementById("paste");
+    const errorBox = document.getElementById("error");
+    const summary = document.getElementById("summary");
+    const stepList = document.getElementById("steps");
+    const detail = document.getElementById("detail");
+    let steps = [];
+    let selected = 0;
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => loadText(String(reader.result), file.name);
+      reader.onerror = () => showError("Could not read that file.");
+      reader.readAsText(file);
+    });
+
+    document.getElementById("load-paste").addEventListener("click", () => {
+      loadText(paste.value, "paste");
+    });
+
+    function showError(text) {
+      errorBox.textContent = text || "";
+    }
+
+    function loadText(text, label) {
+      const parsed = [];
+      const problems = [];
+      text.split(/\r?\n/).forEach((line, index) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        try {
+          const obj = JSON.parse(trimmed);
+          if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+            problems.push(label + " line " + (index + 1) + ": not an object");
+            return;
+          }
+          parsed.push(obj);
+        } catch (err) {
+          problems.push(label + " line " + (index + 1) + ": invalid JSON");
+        }
+      });
+      steps = parsed;
+      selected = 0;
+      showError(problems.join("\n"));
+      render();
+    }
+
+    function money(value) {
+      if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+      let text = value.toFixed(6).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+      if (!text.includes(".")) text += ".00";
+      else if (text.split(".")[1].length === 1) text += "0";
+      return "$" + text;
+    }
+
+    function filename(path) {
+      if (typeof path !== "string" || !path) return "";
+      const parts = path.split(/[/\\]/);
+      return parts[parts.length - 1] || path;
+    }
+
+    function num(value) {
+      return typeof value === "number" && Number.isFinite(value) ? value : 0;
+    }
+
+    function text(value) {
+      if (value === null || value === undefined || value === "") return "—";
+      return String(value);
+    }
+
+    function el(tag, className, content) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (content !== undefined) node.textContent = content;
+      return node;
+    }
+
+    function render() {
+      stepList.replaceChildren();
+      if (!steps.length) {
+        summary.hidden = true;
+        detail.replaceChildren(el("p", "empty", "No steps in that input."));
+        return;
+      }
+      summary.hidden = false;
+      const runId = steps[0].run_id;
+      const total = steps.reduce((sum, step) => sum + num(step.model_call && step.model_call.cost_usd), 0);
+      const last = steps[steps.length - 1];
+      document.getElementById("stat-steps").textContent = String(steps.length);
+      document.getElementById("stat-cost").textContent = money(total);
+      document.getElementById("stat-left").textContent = money(typeof last.budget_remaining_usd === "number" ? last.budget_remaining_usd : NaN);
+      document.getElementById("stat-run").textContent = text(runId);
+      renderTotals();
+      steps.forEach((step, index) => {
+        const button = el("button", "step" + (index === selected ? " selected" : ""));
+        button.type = "button";
+        const top = el("div", "top");
+        const label = el("span");
+        label.append(el("span", "phase", text(step.phase)), document.createTextNode("  #" + text(step.step)));
+        top.append(label, el("span", "mono", money(step.model_call && step.model_call.cost_usd)));
+        button.append(top, el("p", null, text(step.intent)));
+        button.addEventListener("click", () => {
+          selected = index;
+          render();
+        });
+        const item = el("li");
+        item.append(button);
+        stepList.append(item);
+      });
+      renderDetail(steps[selected]);
+    }
+
+    function addRow(body, cells) {
+      const row = document.createElement("tr");
+      cells.forEach((cell, index) => {
+        const node = el(index === 0 ? "td" : "td", index === 0 ? null : "num", cell);
+        row.append(node);
+      });
+      body.append(row);
+    }
+
+    function renderTotals() {
+      const phaseBody = document.getElementById("by-phase");
+      const modelBody = document.getElementById("by-model");
+      phaseBody.replaceChildren();
+      modelBody.replaceChildren();
+      const phases = new Map();
+      const models = new Map();
+      steps.forEach((step) => {
+        const phase = String(step.phase ?? "—");
+        const call = step.model_call || {};
+        const model = String(call.model ?? "—");
+        const amount = num(call.cost_usd);
+        const phaseRow = phases.get(phase) || { count: 0, cost: 0 };
+        phaseRow.count += 1;
+        phaseRow.cost += amount;
+        phases.set(phase, phaseRow);
+        const modelRow = models.get(model) || { count: 0, cost: 0 };
+        modelRow.count += 1;
+        modelRow.cost += amount;
+        models.set(model, modelRow);
+      });
+      const phaseNames = [
+        ...PHASES.filter((name) => phases.has(name)),
+        ...[...phases.keys()].filter((name) => !PHASES.includes(name)),
+      ];
+      phaseNames.forEach((name) => {
+        const row = phases.get(name);
+        addRow(phaseBody, [name, String(row.count), money(row.cost)]);
+      });
+      [...models.keys()].sort().forEach((name) => {
+        const row = models.get(name);
+        addRow(modelBody, [name, String(row.count), money(row.cost)]);
+      });
+    }
+
+    function renderList(items, renderItem) {
+      if (!items || !items.length) return el("span", "empty", "none");
+      const list = el("ul", "plain");
+      items.forEach((item) => list.append(el("li", null, renderItem(item))));
+      return list;
+    }
+
+    function renderDetail(step) {
+      detail.replaceChildren();
+      if (!step) return;
+      const call = step.model_call || {};
+      const action = step.action || {};
+      const obs = step.observation || {};
+      detail.append(el("h2", null, "Step " + text(step.step) + " · " + text(step.phase)));
+      const list = document.createElement("dl");
+      const rows = [
+        ["Intent", text(step.intent)],
+        ["Action", actionText(action)],
+        ["URL", text(obs.url)],
+        ["Status", text(obs.status)],
+        ["Outcome", text(step.outcome)],
+        ["Findings", (step.finding_ids || []).join(", ") || "none"],
+        ["When", text(step.ts)],
+        ["Model", text(call.model)],
+        ["Tokens", tokenText(call)],
+        ["Cost", money(call.cost_usd)],
+        ["Latency", call.latency_ms === undefined ? "—" : text(call.latency_ms) + " ms"],
+        ["Budget left", money(step.budget_remaining_usd)],
+      ];
+      rows.forEach(([name, value]) => {
+        list.append(el("dt", null, name));
+        const dd = el("dd");
+        if (name === "URL" || name === "Action" || name === "Tokens") dd.className = "mono";
+        dd.textContent = value;
+        list.append(dd);
+      });
+      detail.append(list);
+      detail.append(el("h3", null, "Console errors"));
+      detail.append(renderList(obs.console_errors, (item) => String(item)));
+      detail.append(el("h3", null, "Failed requests"));
+      detail.append(renderList(obs.failed_requests, failedText));
+      const name = filename(obs.screenshot);
+      if (name) {
+        const note = el("p", "shot");
+        note.textContent = "Screenshot file: " + name + " (image bytes are not in the trace)";
+        detail.append(note);
+      }
+    }
+
+    function actionText(action) {
+      const type = text(action.type);
+      const target = action.target === null || action.target === undefined || action.target === "" ? "" : " target=" + action.target;
+      const value = action.value === null || action.value === undefined || action.value === "" ? "" : " value=" + action.value;
+      return type + target + value;
+    }
+
+    function tokenText(call) {
+      if (!call || call.input_tokens === undefined) return "—";
+      return "in " + text(call.input_tokens) + " (cached " + text(call.cached_input_tokens) + "), out " + text(call.output_tokens);
+    }
+
+    function failedText(item) {
+      if (typeof item === "string") return item;
+      if (!item || typeof item !== "object") return String(item);
+      const bits = [];
+      if (item.method) bits.push(item.method);
+      if (item.status !== undefined && item.status !== null) bits.push(String(item.status));
+      if (item.url) bits.push(item.url);
+      if (item.error) bits.push(item.error);
+      return bits.join(" ") || JSON.stringify(item);
+    }
+  </script>
+</body>
+</html>

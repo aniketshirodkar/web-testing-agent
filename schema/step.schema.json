@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "step.schema.json",
+  "title": "Web testing agent trace step",
+  "description": "One JSON object in a run JSONL file. Extra keys are allowed. Missing required keys are an error.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "run_id",
+    "step",
+    "ts",
+    "phase",
+    "intent",
+    "action",
+    "observation",
+    "model_call",
+    "budget_remaining_usd",
+    "outcome",
+    "finding_ids"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id shared by every step in one run."
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index of this step within the run."
+    },
+    "ts": {
+      "type": "string",
+      "minLength": 1,
+      "description": "When the step was recorded. ISO-8601 is recommended."
+    },
+    "phase": {
+      "type": "string",
+      "enum": ["plan", "explore", "journey", "adversarial", "review", "report"]
+    },
+    "intent": {
+      "type": "string",
+      "description": "What the agent was trying to do."
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "target", "value"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "click",
+            "type",
+            "select",
+            "navigate",
+            "back",
+            "refresh",
+            "new_tab",
+            "switch_tab",
+            "wait",
+            "none"
+          ]
+        },
+        "target": {
+          "type": ["string", "null"],
+          "description": "Selector, URL, or other target. Null when the action has none."
+        },
+        "value": {
+          "type": ["string", "null"],
+          "description": "Typed or selected text. Null when the action has none."
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["url", "status", "screenshot", "console_errors", "failed_requests"],
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "status": {
+          "type": ["integer", "string", "null"],
+          "description": "Page or navigation status."
+        },
+        "screenshot": {
+          "type": ["string", "null"],
+          "description": "Path of a screenshot file. The bytes are not embedded. Null if none was taken."
+        },
+        "console_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failed_requests": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "url": {"type": "string"},
+                  "method": {"type": "string"},
+                  "status": {"type": ["integer", "string", "null"]},
+                  "error": {"type": "string"}
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "model_call": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "model",
+        "input_tokens",
+        "cached_input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "latency_ms"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Full prompt size. Includes cached_input_tokens."
+        },
+        "cached_input_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Subset of input_tokens billed at the cached rate."
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "latency_ms": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "budget_remaining_usd": {
+      "type": "number",
+      "description": "USD left in the run cap after this step."
+    },
+    "outcome": {
+      "type": "string"
+    },
+    "finding_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
