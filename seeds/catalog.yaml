@@ -1,7 +1,8 @@
 # Ground truth for the black-box trial. The agent under test must not receive this file.
-# `seeds` has 12 entries. Two v1 entries are marked fixed_in: v2.
-# seed-11 and v2_extra are release: v2 and are not in the defects/target-a patch.
-# status is not_deployed: nothing here has been swapped into the running stack.
+# `seeds` has 12 entries. seed-02 and seed-05 are fixed in the v2 source (fixed_in: v2).
+# seed-11 and v2_extra are release: v2 and are in the defects/target-a-v2 source.
+# status is not_deployed: v2 is source-only and is not the running app.
+# The running stack is still the official v1.5.1 images.
 
 seeds:
   - id: seed-01
@@ -28,8 +29,9 @@ seeds:
     release: v1
     fixed_in: v2
     status: not_deployed
+    note: Fixed in v2 on defects/target-a-v2. The empty localStorage JSON.parse was removed. Not deployed. v2 is source-only and is not the running app.
     expected: Opening a project's work item list does not log a console error.
-    actual: The page JSON.parses an empty localStorage value and logs "Unable to read work item display properties". The list still renders.
+    actual: Fixed in v2 source. Opening a project's work item list does not JSON.parse an empty localStorage value and does not log "Unable to read work item display properties". Previously the page did, while the list still rendered.
     patch: apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/page.tsx
     oracle: seeds/oracles/seed_02_console_error.py
 
@@ -72,8 +74,9 @@ seeds:
     release: v1
     fixed_in: v2
     status: not_deployed
+    note: Fixed in v2 on defects/target-a-v2. MinValueValidator(0) is back on archive_in, and the customize-months field has min 1 again. Not deployed. v2 is source-only and is not the running app.
     expected: Project archive_in is rejected when it is below 0. The customize-months form blocks it, and the API rejects it.
-    actual: The auto-archive months field has no minimum, and the model no longer rejects negatives. Submitting -1 saves archive_in=-1. Auto-close still requires 1 to 12.
+    actual: Fixed in v2 source. archive_in again rejects values below 0, and the customize-months field has a minimum of 1. Previously the field had no minimum and the model saved archive_in=-1. Auto-close still requires 1 to 12.
     patch:
       - apps/api/plane/db/models/project.py
       - apps/web/components/automation/select-month-modal.tsx
@@ -161,7 +164,7 @@ seeds:
     release: v2
     status: not_deployed
     expected: After a work item is created, the success toast View action opens that work item.
-    actual: Not in the v1 patch. The underlying bug to ship in v2 is in useCreateIssueToastActions. The primary action href is workItemLink today. v2 points that href at /{workspace}/settings, so View leaves the new work item and opens workspace settings. The work item itself is created correctly.
+    actual: In the v2 source, useCreateIssueToastActions sets the primary View href to /{workspace}/settings instead of workItemLink. View leaves the new work item and opens workspace settings. The work item itself is created correctly. Not deployed. v2 is source-only and is not the running app.
     patch: apps/web/components/issues/create-issue-toast-action-items.tsx
     oracle: null
 
@@ -182,7 +185,7 @@ seeds:
       - apps/api/plane/app/views/issue/base.py
     oracle: seeds/oracles/seed_12_decoy_guest_create.py
 
-# Extra bug held for v2. Not one of the 12, and not in the defects/target-a patch.
+# Extra bug in the v2 source. Not one of the 12. Not deployed.
 v2_extra:
   id: seed-v2-01
   title: A guest can invite someone to the project
@@ -194,6 +197,18 @@ v2_extra:
   release: v2
   status: not_deployed
   expected: Only a project admin can invite. A guest POST to the project invitations endpoint returns 403.
-  actual: Not in the v1 patch. v2 would add ROLE.GUEST to ProjectInvitationsViewset.create, so a guest can send a project invitation. The brief forbids that change.
+  actual: In the v2 source, ProjectInvitationsViewset.create allows ROLE.GUEST as well as ROLE.ADMIN, so a project guest can send a project invitation. The brief forbids that change. Not deployed. v2 is source-only and is not the running app.
   patch: apps/api/plane/app/views/project/invite.py
   oracle: null
+
+# Visible navigation-label move in the v2 source. Not a functional defect. Not deployed.
+ui_string:
+  id: ui-string-v2
+  title: Project navigation label Cycles now reads Sprints
+  old: Cycles
+  new: Sprints
+  where: packages/i18n/src/locales/en/navigation.json (sidebar.cycles)
+  routes_unchanged: /cycles
+  release: v2
+  status: not_deployed
+  note: English project sidebar and project tab label only. Auth forms were not changed. v2 is source-only and is not the running app.

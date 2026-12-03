@@ -4,6 +4,8 @@ Ground truth for the black-box trial. The agent under test must not be given thi
 
 `catalog.yaml` lists **12** entries under `seeds`. Every entry has `status: not_deployed`. Nothing in this step was loaded into the running app at http://localhost:8080. That stack is still the official v1.5.1 images.
 
+The Plane branch `defects/target-a-v2` is the v2 source. It was not built and it was not swapped into the running containers. v2 is source-only and is not the running app.
+
 ## What is in v1
 
 The Plane branch `defects/target-a` (from snapshot `7112bcca`) carries the v1 code defects: seed-01 through seed-10. seed-12 is a decoy. It is correct behavior already in v1.5.1, so it has no functional change. Do not count a report that a guest cannot create a work item. The guest defect is seed-09.
@@ -14,14 +16,17 @@ The Plane branch `defects/target-a` (from snapshot `7112bcca`) carries the v1 co
 | Form fuzzer (axe on seed-04) | seed-04, seed-05 | seed-01, seed-08, seed-10 |
 | Journey agent | seed-06, seed-07, seed-08, seed-09, seed-10 | seed-04 (no axe), seed-12 (not a bug) |
 
-seed-02 and seed-05 are `fixed_in: v2`. A later v2 image would remove those two and keep the other v1 defects.
+seed-02 and seed-05 are `fixed_in: v2`. The v2 source removes those two and keeps the other v1 defects. They are fixed in source only. They are not deployed.
 
-## Held for v2
+## What the v2 source adds
 
-These are not in `defects/target-a`:
+These are in `defects/target-a-v2`. They are not deployed. v2 is source-only and is not the running app.
 
-- **seed-11** (`release: v2`). The underlying bug is the success toast in `apps/web/components/issues/create-issue-toast-action-items.tsx`. v2 points the View action at `/{workspace}/settings` instead of the new work item.
-- **seed-v2-01** (`v2_extra`, `release: v2`). A guest can invite someone to the project. v2 would add the guest role to `ProjectInvitationsViewset.create` in `apps/api/plane/app/views/project/invite.py`.
+- **seed-11** (`release: v2`, `status: not_deployed`). The success toast in `apps/web/components/issues/create-issue-toast-action-items.tsx` points the View action at `/{workspace}/settings` instead of the new work item.
+- **seed-v2-01** (`v2_extra`, `release: v2`, `status: not_deployed`). `ProjectInvitationsViewset.create` in `apps/api/plane/app/views/project/invite.py` allows `ROLE.GUEST`, so a project guest can create an invitation.
+- **UI string** (`status: not_deployed`). The English project navigation label `sidebar.cycles` in `packages/i18n/src/locales/en/navigation.json` changed from `Cycles` to `Sprints`. The `/cycles` route is unchanged. Auth forms were not changed.
+
+seed-12 is unchanged. A guest still cannot create a work item.
 
 ## Oracles
 
@@ -44,7 +49,7 @@ seed-04 and seed-06 need Playwright (`playwright` Python package and Chromium). 
 
 ## Building images later
 
-Do not do this as part of seeding. The running containers stay on the official images until a later step swaps them.
+Do not do this as part of seeding. The running containers stay on the official images. v2 was not built and those containers were not recreated. v2 is source-only and is not the running app.
 
 Patches are only in the web app and the API. There is no migration. `archive_in` lost a Python validator, not a database constraint. Leave proxy, space, admin, live, Postgres, Redis, RabbitMQ, and MinIO alone. Leave `worker`, `beat-worker`, and `migrator` on `makeplane/plane-backend:v1.5.1`. They do not serve these bugs.
 
