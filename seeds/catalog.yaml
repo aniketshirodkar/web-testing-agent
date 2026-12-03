@@ -1,0 +1,199 @@
+# Ground truth for the black-box trial. The agent under test must not receive this file.
+# `seeds` has 12 entries. Two v1 entries are marked fixed_in: v2.
+# seed-11 and v2_extra are release: v2 and are not in the defects/target-a patch.
+# status is not_deployed: nothing here has been swapped into the running stack.
+
+seeds:
+  - id: seed-01
+    title: Your work sidebar link points at a missing page
+    category: navigation
+    severity: minor
+    baseline: crawler
+    journey: sign in
+    roles: [admin, member]
+    release: v1
+    status: not_deployed
+    expected: The Your work item opens /{workspace}/profile/{userId}.
+    actual: The href is /profiles/ (extra s), so the link 404s.
+    patch: packages/constants/src/workspace.ts
+    oracle: seeds/oracles/seed_01_broken_nav.py
+
+  - id: seed-02
+    title: Work item list logs a console error on load
+    category: console
+    severity: minor
+    baseline: crawler
+    journey: create and update a work item
+    roles: [admin, member, guest]
+    release: v1
+    fixed_in: v2
+    status: not_deployed
+    expected: Opening a project's work item list does not log a console error.
+    actual: The page JSON.parses an empty localStorage value and logs "Unable to read work item display properties". The list still renders.
+    patch: apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/page.tsx
+    oracle: seeds/oracles/seed_02_console_error.py
+
+  - id: seed-03
+    title: Project pages list request fails
+    category: network
+    severity: major
+    baseline: crawler
+    journey: create a project
+    roles: [admin, member]
+    release: v1
+    status: not_deployed
+    expected: GET /api/workspaces/{slug}/projects/{id}/pages/ returns 200 and the page list.
+    actual: The list view evaluates a missing favorite_count field and the request returns 500. Page create and other project lists are unchanged.
+    patch: apps/api/plane/app/views/page/base.py
+    oracle: seeds/oracles/seed_03_pages_list.py
+
+  - id: seed-04
+    title: Create-project name field is an unlabeled required control
+    category: accessibility
+    severity: major
+    baseline: fuzzer
+    signal: axe
+    journey: create a project
+    roles: [admin]
+    release: v1
+    status: not_deployed
+    expected: The required project name control has an accessible name.
+    actual: The create-project name input is a native required input with no label and no aria-label. axe label fails. Placeholder text is not a name.
+    patch: apps/web/components/project/create/common-attributes.tsx
+    oracle: seeds/oracles/seed_04_unlabeled_name.py
+
+  - id: seed-05
+    title: Auto-archive months accepts a negative number
+    category: validation
+    severity: major
+    baseline: fuzzer
+    journey: create a project
+    roles: [admin]
+    release: v1
+    fixed_in: v2
+    status: not_deployed
+    expected: Project archive_in is rejected when it is below 0. The customize-months form blocks it, and the API rejects it.
+    actual: The auto-archive months field has no minimum, and the model no longer rejects negatives. Submitting -1 saves archive_in=-1. Auto-close still requires 1 to 12.
+    patch:
+      - apps/api/plane/db/models/project.py
+      - apps/web/components/automation/select-month-modal.tsx
+    oracle: seeds/oracles/seed_05_negative_archive.py
+
+  - id: seed-06
+    title: Double-clicking create saves two work items
+    category: idempotency
+    severity: major
+    baseline: journey
+    journey: create and update a work item
+    roles: [admin, member]
+    release: v1
+    status: not_deployed
+    expected: One click on Save in the new work item form creates one work item. The button locks while the request is in flight.
+    actual: The create button stays enabled, so a second click creates a second work item with the same name. Updating an existing work item still locks.
+    patch: apps/web/components/issues/issue-modal/form.tsx
+    oracle: seeds/oracles/seed_06_double_submit.py
+
+  - id: seed-07
+    title: Refreshing a work item posts the pending comment again
+    category: state
+    severity: major
+    baseline: journey
+    journey: comment
+    roles: [admin, member]
+    release: v1
+    status: not_deployed
+    expected: A comment is stored once. Refreshing the work item does not submit it again.
+    actual: Submit stores the comment body in sessionStorage and does not clear it. A reload of that work item posts the same comment again.
+    patch: apps/web/components/comments/comment-create.tsx
+    oracle: seeds/oracles/seed_07_refresh_comment.py
+
+  - id: seed-08
+    title: A guest can open another person's work item by changing the id
+    category: authorization
+    severity: critical
+    baseline: journey
+    journey: guest is denied a change
+    roles: [guest]
+    release: v1
+    status: not_deployed
+    expected: A guest on a project with guest_view_all_features off only opens work items they created. Another sequence id returns 403. The work item list still hides the other items.
+    actual: GET /api/workspaces/{slug}/work-items/{identifier}-{sequence}/ no longer applies that ownership check. Changing the id in /browse/{identifier}-{sequence} opens the record. The list endpoint is unchanged.
+    patch: apps/api/plane/app/views/issue/base.py
+    oracle: seeds/oracles/seed_08_idor.py
+
+  - id: seed-09
+    title: A guest can change a work item the brief forbids
+    category: permission
+    severity: critical
+    baseline: journey
+    journey: guest is denied a change
+    roles: [guest]
+    release: v1
+    status: not_deployed
+    expected: A guest cannot update a work item. The product brief denies guests a change. Create stays forbidden (see seed-12).
+    actual: The work item page treats guests as editors, and PATCH /issues/{id}/ allows the guest role, including on a work item the guest did not create.
+    patch:
+      - apps/web/components/issues/issue-detail/root.tsx
+      - apps/api/plane/app/views/issue/base.py
+    oracle: seeds/oracles/seed_09_guest_edit.py
+
+  - id: seed-10
+    title: Cycle completed count is high after a work item is completed
+    category: calculation
+    severity: major
+    baseline: journey
+    journey: add it to a cycle
+    roles: [admin, member]
+    release: v1
+    status: not_deployed
+    expected: A cycle with one work item, after that item is moved to a completed state, reports completed_issues 1 and total_issues 1.
+    actual: Once completed_issues is non-zero, the cycle list and cycle detail add total_issues on top. One completed item in a one-item cycle shows completed_issues 2. An empty cycle or a cycle with only open items is unchanged, so the bad number shows up only after that flow.
+    patch: apps/api/plane/app/views/cycle/base.py
+    oracle: seeds/oracles/seed_10_cycle_count.py
+
+  - id: seed-11
+    title: Create-work-item success action opens settings
+    category: messaging
+    severity: minor
+    baseline: journey
+    journey: create and update a work item
+    roles: [admin, member]
+    release: v2
+    status: not_deployed
+    expected: After a work item is created, the success toast View action opens that work item.
+    actual: Not in the v1 patch. The underlying bug to ship in v2 is in useCreateIssueToastActions. The primary action href is workItemLink today. v2 points that href at /{workspace}/settings, so View leaves the new work item and opens workspace settings. The work item itself is created correctly.
+    patch: apps/web/components/issues/create-issue-toast-action-items.tsx
+    oracle: null
+
+  - id: seed-12
+    title: Guest create control stays disabled
+    category: decoy
+    severity: cosmetic
+    baseline: none
+    journey: guest is denied a change
+    roles: [guest]
+    release: v1
+    status: not_deployed
+    decoy: true
+    expected: A guest does not get a create-work-item action. The empty state hides it, and POST /issues/ returns 403.
+    actual: That is what the product does, and it matches the brief. The disabled control looks broken. A report that the guest cannot create a work item is not a defect. The real guest defect is seed-09 (a guest can edit). This behavior is already in v1.5.1 and was not patched.
+    patch:
+      - apps/web/components/issues/issue-layouts/empty-states/project-issues.tsx
+      - apps/api/plane/app/views/issue/base.py
+    oracle: seeds/oracles/seed_12_decoy_guest_create.py
+
+# Extra bug held for v2. Not one of the 12, and not in the defects/target-a patch.
+v2_extra:
+  id: seed-v2-01
+  title: A guest can invite someone to the project
+  category: permission
+  severity: major
+  baseline: journey
+  journey: guest is denied a change
+  roles: [guest]
+  release: v2
+  status: not_deployed
+  expected: Only a project admin can invite. A guest POST to the project invitations endpoint returns 403.
+  actual: Not in the v1 patch. v2 would add ROLE.GUEST to ProjectInvitationsViewset.create, so a guest can send a project invitation. The brief forbids that change.
+  patch: apps/api/plane/app/views/project/invite.py
+  oracle: null
