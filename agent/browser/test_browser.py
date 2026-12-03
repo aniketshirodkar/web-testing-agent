@@ -301,6 +301,7 @@ class ValidateActionTests(unittest.TestCase):
             {"type": "new_tab", "target": None, "value": None},
             {"type": "switch_tab", "target": 1, "value": None},
             {"type": "switch_tab", "target": None, "value": "inbox"},
+            {"type": "switch_role", "target": "admin", "value": None},
             {"type": "wait", "target": None, "value": 200},
             {"type": "wait", "target": "Save", "value": "1000"},
             {"type": "none", "target": None, "value": None},
@@ -332,6 +333,10 @@ class ValidateActionTests(unittest.TestCase):
             validate_action({"type": "navigate", "target": None, "value": None})
         with self.assertRaises(ValueError):
             validate_action({"type": "switch_tab", "target": "", "value": None})
+        with self.assertRaises(ValueError):
+            validate_action({"type": "switch_role", "target": "owner", "value": None})
+        with self.assertRaises(ValueError):
+            validate_action({"type": "switch_role", "target": None, "value": "admin"})
         with self.assertRaises(ValueError):
             validate_action({"type": "wait", "target": None, "value": "soon"})
         with self.assertRaises(ValueError):
@@ -442,6 +447,33 @@ class FakeSessionTests(unittest.TestCase):
         self.session.start("member")
         self.assertEqual(self.session.do(_none())["console_errors"], ["member-boom"])
 
+    def test_switch_role_uses_start_and_keeps_contexts(self):
+        guest_context = self.browser.contexts[0]
+        obs = self.session.do({"type": "switch_role", "target": "admin", "value": None})
+        self.assertEqual(self.session.role, "admin")
+        self.assertEqual(obs["url"], "about:blank")
+        self.assertNotIn("duration_ms", obs)
+        self.assertEqual(len(self.browser.contexts), 2)
+        admin_context = self.browser.contexts[1]
+        self.session.do({"type": "switch_role", "target": "guest", "value": ""})
+        self.assertEqual(self.session.role, "guest")
+        self.assertIs(self.session._slots["guest"]["context"], guest_context)
+        self.assertIs(self.session._slots["admin"]["context"], admin_context)
+        self.assertEqual(len(self.browser.contexts), 2)
+        with self.assertRaises(ValueError):
+            self.session.do({"type": "switch_role", "target": "owner", "value": None})
+        self.assertEqual(self.session.role, "guest")
+
+    def test_switch_role_can_be_the_first_call(self):
+        session = BrowserSession(self.tmp.name, base_url="http://localhost:8080")
+        session._browser = FakeBrowser()
+        session._playwright = FakePlaywright()
+        obs = session.do({"type": "switch_role", "target": "member", "value": None})
+        self.assertEqual(session.role, "member")
+        self.assertEqual(obs["url"], "about:blank")
+        self.assertNotIn("duration_ms", obs)
+        session.stop()
+
     def test_stop_closes_contexts(self):
         contexts = list(self.browser.contexts)
         self.session.stop()
@@ -505,6 +537,8 @@ class FakeSessionTests(unittest.TestCase):
         self.assertEqual(self.page.url, "http://localhost:8080/login")
         self.assertEqual(obs["status"], 201)
         self.assertEqual(obs["failed_requests"], [])
+        self.assertIsInstance(obs["duration_ms"], int)
+        self.assertGreaterEqual(obs["duration_ms"], 0)
         self.page.status_for_nav = 404
         obs = self.session.do({"type": "navigate", "target": "http://localhost:8080/missing", "value": None})
         self.assertEqual(obs["status"], 404)
@@ -512,10 +546,13 @@ class FakeSessionTests(unittest.TestCase):
         back = self.session.do({"type": "back", "target": None, "value": None})
         self.assertEqual(back["url"], "http://localhost:8080/login")
         self.assertEqual(back["status"], 404)
+        self.assertIsInstance(back["duration_ms"], int)
         self.page.status_for_nav = 200
         refreshed = self.session.do({"type": "refresh", "target": None, "value": None})
         self.assertEqual(refreshed["status"], 200)
         self.assertEqual(refreshed["url"], "http://localhost:8080/login")
+        self.assertIsInstance(refreshed["duration_ms"], int)
+        self.assertNotIn("duration_ms", self.session.do(_none()))
 
     def test_console_and_failed_requests_since_previous_action(self):
         self.session.do(_none())
@@ -567,6 +604,7 @@ class FakeSessionTests(unittest.TestCase):
         )
         self.assertEqual(opened["url"], "http://localhost:8080/other")
         self.assertEqual(opened["status"], 200)
+        self.assertNotIn("duration_ms", opened)
         self.assertEqual(len(self.page.context.pages), 2)
         back = self.session.do({"type": "switch_tab", "target": 0, "value": None})
         self.assertEqual(back["url"], "about:blank")

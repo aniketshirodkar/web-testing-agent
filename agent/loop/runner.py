@@ -6,13 +6,16 @@ caller passes a ModelClient that has XAI_API_KEY.
 """
 
 import json
+import os
 import re
 import time
+import urllib.parse
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from agent.findings.gate import keep_if_replay_fails
 from agent.findings.model import Finding
 from agent.loop.model import ModelResponse, conservative_worst_case_usd
 from agent.loop.shape import (
@@ -31,13 +34,18 @@ DEFAULT_MAX_STEPS = 40
 REAL_RUN_MAX_STEPS = 200
 
 ACTION_PHASES = ("plan", "explore", "journey", "adversarial")
+_KNOWN_ROLES = ("admin", "member", "guest")
+_DEFAULT_BASE_URL = "http://localhost:8080"
 
 _PHASE_NOTE = {
     "plan": "Choose the first move, or type none once the plan is in intent.",
     "explore": "Open the app and look around. type none when the main surfaces are seen.",
     "journey": (
-        "Walk the journeys in order. Put the journey name in intent. "
-        "type none when each journey has been attempted."
+        "Walk the journeys in order. When a step finishes a journey, set "
+        "journey_completed to that journey's exact name. The step must land "
+        "on a real page, not the base origin and not a sign-in URL. "
+        "Sign in counts only after admin, member, and guest have each opened "
+        "a /qa/ page. type none when each journey has been attempted."
     ),
     "adversarial": (
         "Leave the happy path. back, refresh, new_tab, and switch_tab are "
@@ -52,20 +60,27 @@ _ACTION_SYSTEM = (
     "You are a black-box QA agent. Reply with one JSON object only, no markdown. "
     'Shape: {"type","target","value","intent"}. '
     "type is one of: click, type, select, navigate, back, refresh, new_tab, "
-    "switch_tab, wait, none. "
-    "target is a selector or URL. value is text to type or an option to select. "
+    "switch_tab, switch_role, wait, none. "
+    "target is a selector or URL. switch_role target is admin, member, or guest. "
+    "value is text to type or an option to select. "
     "Use empty strings when a field is unused. "
-    "intent is one short sentence. Use none when this phase is finished."
+    "intent is one short sentence. "
+    "Set journey_completed to a journey's exact name on the step that finishes it. "
+    "Use none when this phase is finished."
 )
 
 _REVIEW_SYSTEM = (
     "You are reviewing a QA run. Reply with one JSON object only. "
     '{"type":"none","target":"","value":"","intent":"...","findings":[...]} '
+    "Look for broken behavior, wrong data, console and network errors, dead ends, "
+    "confusing copy, accessibility, layout, slow pages, and basic security hygiene. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
     "category, role, account_email, steps, expected, actual, evidence, "
     "replay_script, and confidence from 0 to 1. "
     "steps are numbered and start from a fresh session, not from the current page. "
-    "evidence has screenshot_paths, console, network, and trace_step_ids."
+    "evidence has screenshot_paths, console, network, and trace_step_ids. "
+    "replay_script is Python source, or a path to a script, that exits non-zero "
+    "when the bug is present."
 )
 
 _REPORT_SYSTEM = (
@@ -105,12 +120,17 @@ def run(
     run_id: str | None = None,
     live: bool = False,
     clock: Callable[[], float] | None = None,
+    memory=None,
+    memory_mode: str = "warm",
+    use_memory: bool = True,
 ) -> RunResult:
     """Walk plan, explore, journey, adversarial, review, report.
 
     Stops before a model call whose worst-case cost would exceed the
     remaining budget. Always writes a QA summary, including on that stop.
     max_steps defaults to 40. live=True raises it, still inside the time cap.
+    memory, when set, is snapshotted with begin_run. Warm memory is placed
+    in the prompt unless use_memory is false or memory_mode is cold.
     """
     if max_steps is None:
         max_steps = REAL_RUN_MAX_STEPS if live else DEFAULT_MAX_STEPS
@@ -138,6 +158,16 @@ def run(
     last_projection: float | None = None
     started = clock()
     error: Exception | None = None
+    memory_text = ""
+    memory_started = False
+    active_role = _observed_role(browser, "")
+
+    if memory is not None:
+        memory.begin_run()
+        memory_started = True
+        if use_memory and memory_mode == "warm":
+            loaded = memory.load("warm", "both")
+            memory_text = loaded if isinstance(loaded, str) else ""
 
     try:
         while phase_index < len(PHASES):
@@ -149,7 +179,9 @@ def run(
                 stop_reason = "time_cap"
                 break
             purpose = _purpose(phase)
-            messages = _messages(purpose, phase, brief, journeys, history)
+            messages = _messages(
+                purpose, phase, brief, journeys, history, memory_text
+            )
             prompt_characters = sum(len(item.get("content") or "") for item in messages)
             projected = _project(worst_case_cost, prompt_characters)
             last_projection = projected
@@ -167,13 +199,14 @@ def run(
             spent += cost
             remaining = max(0.0, budget - spent)
             step_count += 1
-            record, advance, new_findings, reported_next = _apply_response(
+            record, advance, new_findings, reported_next, active_role = _apply_response(
                 response=response,
                 phase=phase,
                 browser=browser,
                 run_id=run_id,
                 step=step_count,
                 budget_remaining=remaining,
+                role=active_role,
             )
             findings.extend(new_findings)
             if reported_next:
@@ -191,8 +224,10 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
-        covered = _covered_journeys(journeys, history)
+        findings = _keep_findings(findings, trace_path)
+        covered = _covered_journeys(journeys, history, _base_url(browser))
         upcoming = _next_tests(journeys, covered, next_tests, stop_reason)
+        phase_costs, model_costs = _cost_rollups(history)
         write_summary(
             summary_path,
             run_id=run_id,
@@ -210,7 +245,11 @@ def run(
             next_tests=upcoming,
             step_cap=max_steps,
             worst_case_usd=last_projection,
+            cost_by_phase=phase_costs,
+            cost_by_model=model_costs,
         )
+        if memory_started:
+            _write_memory_diff(memory, trace_path)
 
     return RunResult(
         run_id=run_id,
@@ -243,7 +282,14 @@ def _project(worst_case_cost: float | Callable[[], float] | None, prompt_charact
     return float(worst_case_cost)
 
 
-def _messages(purpose: str, phase: str, brief: str, journeys: list[str], history: list[dict]) -> list[dict]:
+def _messages(
+    purpose: str,
+    phase: str,
+    brief: str,
+    journeys: list[str],
+    history: list[dict],
+    memory_text: str,
+) -> list[dict]:
     if purpose == "review":
         system = _REVIEW_SYSTEM
         window = history[-80:]
@@ -258,6 +304,7 @@ def _messages(purpose: str, phase: str, brief: str, journeys: list[str], history
         "phase_note": _PHASE_NOTE[phase],
         "brief": brief,
         "journeys": journeys,
+        "memory": memory_text,
         "history": [_compact(item) for item in window],
     }
     return [
@@ -268,9 +315,10 @@ def _messages(purpose: str, phase: str, brief: str, journeys: list[str], history
 
 def _compact(record: dict) -> dict:
     observation = record["observation"]
-    return {
+    compact = {
         "step": record["step"],
         "phase": record["phase"],
+        "role": record.get("role") or "",
         "intent": record["intent"],
         "action": record["action"],
         "url": observation.get("url"),
@@ -281,6 +329,10 @@ def _compact(record: dict) -> dict:
         "outcome": record["outcome"],
         "finding_ids": record["finding_ids"],
     }
+    duration = observation.get("duration_ms")
+    if isinstance(duration, (int, float)) and not isinstance(duration, bool):
+        compact["duration_ms"] = duration
+    return compact
 
 
 def _coerce_response(response) -> ModelResponse:
@@ -295,7 +347,16 @@ def _coerce_response(response) -> ModelResponse:
     )
 
 
-def _apply_response(*, response: ModelResponse, phase: str, browser, run_id: str, step: int, budget_remaining: float):
+def _apply_response(
+    *,
+    response: ModelResponse,
+    phase: str,
+    browser,
+    run_id: str,
+    step: int,
+    budget_remaining: float,
+    role: str,
+):
     model_call = {
         "model": response.model,
         "input_tokens": response.input_tokens,
@@ -310,6 +371,7 @@ def _apply_response(*, response: ModelResponse, phase: str, browser, run_id: str
         payload = None
     if not isinstance(payload, dict) or "type" not in payload:
         snippet = (response.content or "").replace("\n", " ")[:180]
+        current = _observed_role(browser, role)
         record = trace_step(
             run_id=run_id,
             step=step,
@@ -322,8 +384,9 @@ def _apply_response(*, response: ModelResponse, phase: str, browser, run_id: str
             budget_remaining_usd=budget_remaining,
             outcome="parse_error",
             finding_ids=[],
+            role=current,
         )
-        return record, False, [], None
+        return record, False, [], None, current
 
     action = {
         "type": "" if payload.get("type") is None else str(payload.get("type")),
@@ -339,6 +402,8 @@ def _apply_response(*, response: ModelResponse, phase: str, browser, run_id: str
     else:
         try:
             observation = browser.do(dict(action))
+            # switch_role is a real action. Other unknown types still go to
+            # the browser and stay invalid_action, as the adversarial step does.
             outcome = "ok" if action["type"] in ACTION_TYPES else "invalid_action"
         except Exception as exc:
             observation = blank_observation()
@@ -347,6 +412,10 @@ def _apply_response(*, response: ModelResponse, phase: str, browser, run_id: str
             outcome = "browser_error"
     if finding_error and not finding_ids and outcome in ("ok", "phase_done"):
         outcome = "invalid_finding"
+    fallback = role
+    if outcome == "ok" and action["type"] == "switch_role" and action["target"] in _KNOWN_ROLES:
+        fallback = action["target"]
+    current = _observed_role(browser, fallback)
     record = trace_step(
         run_id=run_id,
         step=step,
@@ -359,8 +428,12 @@ def _apply_response(*, response: ModelResponse, phase: str, browser, run_id: str
         budget_remaining_usd=budget_remaining,
         outcome=outcome,
         finding_ids=finding_ids,
+        role=current,
     )
-    return record, action["type"] == "none", new_findings, reported_next
+    completed = payload.get("journey_completed")
+    if isinstance(completed, str) and completed:
+        record["journey_completed"] = completed
+    return record, action["type"] == "none", new_findings, reported_next, current
 
 
 def _parse_json(content: str) -> dict:
@@ -412,9 +485,89 @@ def _take_next(payload: dict) -> list[str] | None:
     return None
 
 
-def _covered_journeys(journeys: list[str], history: list[dict]) -> list[str]:
-    intents = "\n".join(str(item.get("intent") or "") for item in history).lower()
-    return [journey for journey in journeys if journey.lower() in intents]
+def _observed_role(browser, fallback: str) -> str:
+    reported = getattr(browser, "role", None)
+    if isinstance(reported, str) and reported in _KNOWN_ROLES:
+        return reported
+    if isinstance(fallback, str) and fallback in _KNOWN_ROLES:
+        return fallback
+    return ""
+
+
+def _base_url(browser) -> str:
+    reported = getattr(browser, "base_url", None)
+    if isinstance(reported, str) and reported.strip():
+        return reported.strip()
+    return _DEFAULT_BASE_URL
+
+
+def _covered_journeys(journeys: list[str], history: list[dict], base_url: str) -> list[str]:
+    # A name in an intent is not coverage. Sign-in also needs every role in /qa/.
+    roles_ready = _sign_in_roles_ready(history)
+    covered = []
+    for journey in journeys:
+        if not _journey_marked(journey, history, base_url):
+            continue
+        if _is_sign_in_journey(journey) and not roles_ready:
+            continue
+        covered.append(journey)
+    return covered
+
+
+def _is_sign_in_journey(name: str) -> bool:
+    return " ".join(name.casefold().split()) == "sign in"
+
+
+def _journey_marked(journey: str, history: list[dict], base_url: str) -> bool:
+    for step in history:
+        if step.get("journey_completed") != journey:
+            continue
+        if step.get("outcome") != "ok":
+            continue
+        url = (step.get("observation") or {}).get("url")
+        if _url_shows_progress(url, base_url):
+            return True
+    return False
+
+
+def _url_shows_progress(url, base_url: str) -> bool:
+    if not isinstance(url, str) or url.strip() == "":
+        return False
+    if "sign-in" in url:
+        return False
+    if _is_base_origin(url, base_url):
+        return False
+    return True
+
+
+def _is_base_origin(url: str, base: str) -> bool:
+    left = urllib.parse.urlsplit(url.strip())
+    right = urllib.parse.urlsplit(base.strip())
+    if left.scheme.casefold() != right.scheme.casefold():
+        return False
+    if not left.hostname or not right.hostname:
+        return False
+    if left.hostname.casefold() != right.hostname.casefold():
+        return False
+    if left.port != right.port:
+        return False
+    if left.query != right.query or left.fragment != right.fragment:
+        return False
+    return left.path.rstrip("/") == right.path.rstrip("/")
+
+
+def _sign_in_roles_ready(history: list[dict]) -> bool:
+    seen = set()
+    for step in history:
+        if step.get("outcome") != "ok":
+            continue
+        role = step.get("role")
+        if role not in _KNOWN_ROLES:
+            continue
+        url = (step.get("observation") or {}).get("url")
+        if isinstance(url, str) and "/qa/" in url and "sign-in" not in url:
+            seen.add(role)
+    return seen == set(_KNOWN_ROLES)
 
 
 def _next_tests(journeys, covered, model_next, stop_reason) -> list[str]:
@@ -429,6 +582,111 @@ def _next_tests(journeys, covered, model_next, stop_reason) -> list[str]:
     if not items:
         items.append("No further journeys were left open by this run.")
     return items[:8]
+
+
+def _cost_rollups(history: list[dict]) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+    phase_totals: dict[str, float] = {}
+    phase_order: list[str] = []
+    model_totals: dict[str, float] = {}
+    model_order: list[str] = []
+    for record in history:
+        call = record.get("model_call") or {}
+        cost = float(call.get("cost_usd") or 0)
+        phase = str(record.get("phase") or "")
+        model_name = str(call.get("model") or "")
+        if phase not in phase_totals:
+            phase_totals[phase] = 0.0
+            phase_order.append(phase)
+        phase_totals[phase] += cost
+        if model_name not in model_totals:
+            model_totals[model_name] = 0.0
+            model_order.append(model_name)
+        model_totals[model_name] += cost
+    return (
+        [(name, phase_totals[name]) for name in phase_order],
+        [(name, model_totals[name]) for name in model_order],
+    )
+
+
+def _keep_findings(findings: list[Finding], trace_path: str) -> list[Finding]:
+    directory = os.path.dirname(trace_path) or "."
+    replays_dir = os.path.join(directory, "replays")
+    kept: list[Finding] = []
+    seen: set[tuple[str, str, str]] = set()
+    for finding in findings:
+        try:
+            path = _materialize_replay(finding, replays_dir)
+            if not path:
+                continue
+            if not keep_if_replay_fails(path):
+                continue
+        except Exception:
+            continue
+        key = (
+            _normalize_finding_text(finding.title),
+            _normalize_finding_text(finding.category),
+            _normalize_finding_text(finding.actual),
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        finding.replay_script = path
+        kept.append(finding)
+    return kept
+
+
+def _normalize_finding_text(text: str) -> str:
+    return " ".join(str(text).casefold().split())
+
+
+def _materialize_replay(finding: Finding, replays_dir: str) -> str | None:
+    raw = finding.replay_script
+    if not isinstance(raw, str) or raw.strip() == "":
+        return None
+    candidate = raw.strip()
+    if os.path.isfile(candidate):
+        return os.path.abspath(candidate)
+    # A missing path is not source. An empty or missing script drops the finding.
+    if _looks_like_path(candidate):
+        return None
+    os.makedirs(replays_dir, exist_ok=True)
+    path = _unique_replay_path(replays_dir, finding.id)
+    text = raw if raw.endswith("\n") else raw + "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    return path
+
+
+def _looks_like_path(text: str) -> bool:
+    if "\n" in text or "\r" in text:
+        return False
+    if text.startswith(("/", "./", "../", "~")):
+        return True
+    if "/" in text or "\\" in text:
+        return True
+    return text.endswith((".py", ".sh", ".bash", ".zsh", ".js"))
+
+
+def _unique_replay_path(directory: str, finding_id: str) -> str:
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", finding_id).strip(".-") or "finding"
+    path = os.path.join(directory, safe + ".py")
+    number = 2
+    while os.path.exists(path):
+        path = os.path.join(directory, f"{safe}-{number}.py")
+        number += 1
+    return path
+
+
+def _write_memory_diff(memory, trace_path: str) -> None:
+    diff = memory.diff_since_start()
+    if not isinstance(diff, str) or diff.strip() == "":
+        return
+    directory = os.path.dirname(trace_path) or "."
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "memory.diff")
+    text = diff if diff.endswith("\n") else diff + "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
 
 
 def _now() -> str:

@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 
+from agent.memory import MemoryStore
 from agent.loop.model import (
     FAST_MODEL,
     STRONG_MODEL,
@@ -75,7 +76,38 @@ class FakeBrowser:
         }
 
 
-def _script():
+def _finding(finding_id, title, replay_script, actual="The title was saved", category="access control"):
+    return {
+        "id": finding_id,
+        "title": title,
+        "severity": "major",
+        "category": category,
+        "role": "guest",
+        "account_email": "guest@example.com",
+        "steps": [
+            "Open a fresh session",
+            "Sign in as guest@example.com",
+            "Open a work item",
+            "Change the title",
+        ],
+        "expected": "The guest is denied the change",
+        "actual": actual,
+        "evidence": {
+            "screenshot_paths": ["shots/step.png"],
+            "console": [],
+            "network": [],
+            "trace_step_ids": [4],
+        },
+        "replay_script": replay_script,
+        "confidence": 0.7,
+    }
+
+
+def _script(fail_replay=None, pass_replay=None):
+    if fail_replay is None:
+        fail_replay = "import sys\nsys.exit(1)\n"
+    if pass_replay is None:
+        pass_replay = "import sys\nsys.exit(0)\n"
     return [
         {"type": "none", "target": "", "value": "", "intent": "plan the run from the brief"},
         {
@@ -98,30 +130,13 @@ def _script():
             "value": "",
             "intent": "review the run",
             "findings": [
-                {
-                    "id": "f-guest",
-                    "title": "Guest can edit a work item",
-                    "severity": "major",
-                    "category": "access control",
-                    "role": "guest",
-                    "account_email": "guest@example.com",
-                    "steps": [
-                        "Open a fresh session",
-                        "Sign in as guest@example.com",
-                        "Open a work item",
-                        "Change the title",
-                    ],
-                    "expected": "The guest is denied the change",
-                    "actual": "The title was saved",
-                    "evidence": {
-                        "screenshot_paths": ["shots/step.png"],
-                        "console": [],
-                        "network": [],
-                        "trace_step_ids": [4],
-                    },
-                    "replay_script": "replays/f-guest.py",
-                    "confidence": 0.7,
-                }
+                _finding("f-guest", "Guest can edit a work item", fail_replay),
+                _finding(
+                    "f-clean",
+                    "Clean pass should vanish",
+                    pass_replay,
+                    actual="Nothing was saved",
+                ),
             ],
         },
         {
@@ -146,7 +161,13 @@ class LoopTests(unittest.TestCase):
             return handle.read()
 
     def test_short_run_writes_valid_jsonl(self):
-        model = FakeModel(_script())
+        fail_path = os.path.join(self.tmpdir.name, "fail.py")
+        pass_path = os.path.join(self.tmpdir.name, "pass.py")
+        with open(fail_path, "w", encoding="utf-8") as handle:
+            handle.write("import sys\nsys.exit(1)\n")
+        with open(pass_path, "w", encoding="utf-8") as handle:
+            handle.write("import sys\nsys.exit(0)\n")
+        model = FakeModel(_script(fail_path, pass_path))
         browser = FakeBrowser()
         result = run(
             BRIEF,
@@ -165,7 +186,8 @@ class LoopTests(unittest.TestCase):
         rows = [json.loads(line) for line in lines]
         phases = []
         for index, row in enumerate(rows, start=1):
-            self.assertEqual(list(row.keys()), list(TRACE_KEYS))
+            self.assertEqual(list(row.keys()), [*TRACE_KEYS, "role"])
+            self.assertEqual(row["role"], "")
             self.assertEqual(row["step"], index)
             self.assertEqual(row["run_id"], result.run_id)
             self.assertLessEqual(row["budget_remaining_usd"], BUDGET_CAP_USD)
@@ -190,16 +212,35 @@ class LoopTests(unittest.TestCase):
         purposes = [call["purpose"] for call in model.calls]
         self.assertTrue(all(purpose == "action" for purpose in purposes[:-2]))
         self.assertEqual(purposes[-2:], ["review", "report"])
-        self.assertEqual(rows[10]["finding_ids"], ["f-guest"])
+        self.assertEqual(rows[10]["finding_ids"], ["f-guest", "f-clean"])
+        self.assertEqual([item.id for item in result.findings], ["f-guest"])
         self.assertEqual(result.findings[0].steps[0], "1. Open a fresh session")
         summary = self._text(self.summary_path)
         self.assertIn("## Coverage", summary)
         self.assertIn("## Top findings", summary)
         self.assertIn("## Cost", summary)
+        self.assertIn("## Cost by phase", summary)
+        self.assertIn("## Cost by model", summary)
+        self.assertIn("- plan: $0.000000", summary)
+        self.assertIn("- fake: $0.000000", summary)
         self.assertIn("## What to test next", summary)
         self.assertIn("Stop: completed", summary)
+        self.assertIn("- Journeys covered: none", summary)
         self.assertIn("sign in", summary)
         self.assertIn("guest is denied a change", summary)
+        self.assertIn("Guest can edit a work item", summary)
+        self.assertNotIn("Clean pass should vanish", summary)
+        review = model.calls[-2]["messages"][0]["content"]
+        self.assertIn("one JSON object only", review)
+        self.assertIn(
+            "broken behavior, wrong data, console and network errors, dead ends, "
+            "confusing copy, accessibility, layout, slow pages, and basic security hygiene",
+            review,
+        )
+        action = model.calls[0]["messages"][0]["content"]
+        self.assertIn("switch_role", action)
+        body = json.loads(model.calls[0]["messages"][1]["content"])
+        self.assertEqual(body["memory"], "")
 
     def test_budget_stop_writes_summary_without_a_model_call(self):
         model = FakeModel(_script())
@@ -225,6 +266,8 @@ class LoopTests(unittest.TestCase):
         self.assertIn("## Top findings", summary)
         self.assertIn("## Cost", summary)
         self.assertIn("## What to test next", summary)
+        self.assertIn("## Cost by phase\n\n- none\n", summary)
+        self.assertIn("## Cost by model\n\n- none\n", summary)
         self.assertIn("sign in", summary)
         self.assertIn("worst-case cost exceeded", summary)
 
@@ -248,6 +291,9 @@ class LoopTests(unittest.TestCase):
         summary = self._text(self.summary_path)
         self.assertIn("Stop: budget", summary)
         self.assertIn("partial", summary)
+        self.assertIn("- plan: $1.500000", summary)
+        self.assertIn("- explore: $1.500000", summary)
+        self.assertIn("- fake: $3.000000", summary)
 
     def test_time_cap_writes_summary_without_a_model_call(self):
         reads = {"n": 0}
@@ -330,6 +376,375 @@ class LoopTests(unittest.TestCase):
         writer = TraceWriter(self.trace_path)
         with self.assertRaises(ValueError):
             writer.append({"run_id": "x"})
+
+    def test_switch_role_is_recorded_and_unknown_types_still_run(self):
+        model = FakeModel(
+            [
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "use admin"},
+                {"type": "destroy", "target": "body", "value": "", "intent": "still unknown"},
+                {"type": "none", "target": "", "value": "", "intent": "done"},
+            ]
+        )
+        browser = FakeBrowser()
+        result = run(
+            BRIEF,
+            ["sign in"],
+            browser=browser,
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            max_steps=3,
+        )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.stop_reason, "max_steps")
+        self.assertEqual(rows[0]["outcome"], "ok")
+        self.assertEqual(rows[0]["role"], "admin")
+        self.assertEqual(rows[1]["action"]["type"], "destroy")
+        self.assertEqual(rows[1]["outcome"], "invalid_action")
+        self.assertEqual(rows[1]["role"], "admin")
+        self.assertEqual([call["type"] for call in browser.calls], ["switch_role", "destroy"])
+
+    def test_existing_browser_role_is_recorded(self):
+        browser = FakeBrowser()
+        browser.role = "guest"
+        model = FakeModel([{"type": "none", "target": "", "value": "", "intent": "plan"}])
+        run(
+            BRIEF,
+            ["sign in"],
+            browser=browser,
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            max_steps=1,
+        )
+        row = json.loads(self._text(self.trace_path).splitlines()[0])
+        self.assertEqual(row["role"], "guest")
+
+    def test_intent_text_and_bad_urls_do_not_cover_a_journey(self):
+        browser = PageBrowser()
+        browser.base_url = "http://localhost:8080/"
+        model = FakeModel(
+            [
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080",
+                    "value": "",
+                    "intent": "sign in",
+                    "journey_completed": "create a project",
+                },
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/",
+                    "value": "",
+                    "intent": "create a project",
+                    "journey_completed": "create a project",
+                },
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/sign-in",
+                    "value": "",
+                    "intent": "sign in",
+                    "journey_completed": "sign in",
+                },
+                {
+                    "type": "navigate",
+                    "target": "",
+                    "value": "",
+                    "intent": "create a project",
+                    "journey_completed": "create a project",
+                },
+                {"type": "none", "target": "", "value": "", "intent": "sign in", "journey_completed": "sign in"},
+            ]
+            + [{"type": "none", "target": "", "value": "", "intent": "done"}] * 5
+        )
+        run(
+            BRIEF,
+            ["sign in", "create a project"],
+            browser=browser,
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        summary = self._text(self.summary_path)
+        covered = _line(summary, "- Journeys covered:")
+        self.assertIn("none", covered)
+        self.assertNotIn("sign in", covered)
+        self.assertNotIn("create a project", covered)
+
+    def test_sign_in_coverage_needs_every_role_and_an_exact_completion(self):
+        journeys = ["Sign in", "Create a project"]
+        browser = PageBrowser()
+        model = FakeModel(
+            [
+                {"type": "none", "target": "", "value": "", "intent": "plan Sign in"},
+                {"type": "none", "target": "", "value": "", "intent": "explore"},
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/projects",
+                    "value": "",
+                    "intent": "Sign in",
+                },
+                {"type": "switch_role", "target": "member", "value": "", "intent": "member"},
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/inbox",
+                    "value": "",
+                    "intent": "Sign in",
+                    "journey_completed": "sign in",
+                },
+                {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/work-items",
+                    "value": "",
+                    "intent": "guest reached qa",
+                    "journey_completed": "Sign in",
+                },
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/projects/new",
+                    "value": "",
+                    "intent": "Create a project is only in the intent",
+                    "journey_completed": "Create a project",
+                },
+                {"type": "none", "target": "", "value": "", "intent": "journeys done", "journey_completed": "Comment"},
+            ]
+            + [{"type": "none", "target": "", "value": "", "intent": "done"}] * 3
+        )
+        run(
+            BRIEF,
+            journeys,
+            browser=browser,
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        summary = self._text(self.summary_path)
+        covered = _line(summary, "- Journeys covered:")
+        self.assertIn("Sign in", covered)
+        self.assertIn("Create a project", covered)
+        missed = _line(summary, "- Journeys not covered:")
+        self.assertIn("none", missed)
+
+        # Without the guest /qa/ step, Sign in is not covered. The wrong
+        # journey_completed string on the member step does not count either.
+        browser = PageBrowser()
+        model = FakeModel(
+            [
+                {"type": "none", "target": "", "value": "", "intent": "plan"},
+                {"type": "none", "target": "", "value": "", "intent": "explore"},
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/projects",
+                    "value": "",
+                    "intent": "Sign in",
+                },
+                {"type": "switch_role", "target": "member", "value": "", "intent": "member"},
+                {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/inbox",
+                    "value": "",
+                    "intent": "Sign in",
+                    "journey_completed": "Sign in",
+                },
+                {"type": "none", "target": "", "value": "", "intent": "stop"},
+            ]
+            + [{"type": "none", "target": "", "value": "", "intent": "done"}] * 3
+        )
+        run(
+            BRIEF,
+            journeys,
+            browser=browser,
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        covered = _line(self._text(self.summary_path), "- Journeys covered:")
+        self.assertNotIn("Sign in", covered)
+
+    def test_replay_gate_drops_passes_duplicates_and_errors(self):
+        fail_path = os.path.join(self.tmpdir.name, "fail.py")
+        pass_path = os.path.join(self.tmpdir.name, "pass.py")
+        boom_path = os.path.join(self.tmpdir.name, "boom.py")
+        with open(fail_path, "w", encoding="utf-8") as handle:
+            handle.write("import sys\nsys.exit(1)\n")
+        with open(pass_path, "w", encoding="utf-8") as handle:
+            handle.write("import sys\nsys.exit(0)\n")
+        with open(boom_path, "w", encoding="utf-8") as handle:
+            handle.write("#!/no/such/interpreter-wta\nprint('hi')\n")
+        findings = [
+            _finding("f-kept", "Kept defect", fail_path),
+            _finding("f-source", "Kept source", "import sys\nsys.exit(1)\n", actual="source bug"),
+            _finding("f-dup", "KEPT   defect", fail_path, category="Access   CONTROL"),
+            _finding("f-pass", "Dropped pass", pass_path, actual="clean"),
+            _finding("f-missing", "Dropped missing", "replays/missing.py", actual="gone"),
+            _finding("f-empty", "Dropped empty", "  ", actual="blank"),
+            _finding("f-boom", "Dropped boom", boom_path, actual="exploded"),
+        ]
+        model = FakeModel(_review_script(findings))
+        result = run(
+            BRIEF,
+            ["sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        self.assertEqual(result.stop_reason, "completed")
+        self.assertEqual([item.id for item in result.findings], ["f-kept", "f-source"])
+        summary = self._text(self.summary_path)
+        self.assertIn("Kept defect", summary)
+        self.assertIn("Kept source", summary)
+        self.assertNotIn("Dropped pass", summary)
+        self.assertNotIn("Dropped missing", summary)
+        self.assertNotIn("Dropped empty", summary)
+        self.assertNotIn("Dropped boom", summary)
+        self.assertNotIn("f-dup", summary)
+        replay = os.path.join(self.tmpdir.name, "replays")
+        self.assertTrue(any(name.endswith(".py") for name in os.listdir(replay)))
+
+    def test_warm_memory_is_prompted_and_cold_does_not_delete(self):
+        root = os.path.join(self.tmpdir.name, "memory")
+        store = MemoryStore(root)
+        store.save_note("app", "Workspace map", "workspace projects live under qa")
+        note = os.path.join(root, "app", "workspace-map.md")
+        before = self._text(note)
+        model = FakeModel([{"type": "none", "target": "", "value": "", "intent": "plan"}])
+        run(
+            BRIEF,
+            ["sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            max_steps=1,
+            memory=store,
+        )
+        body = json.loads(model.calls[0]["messages"][1]["content"])
+        self.assertIn("workspace projects live under qa", body["memory"])
+        self.assertFalse(os.path.exists(os.path.join(self.tmpdir.name, "memory.diff")))
+        self.assertEqual(self._text(note), before)
+
+        cold = FakeModel([{"type": "none", "target": "", "value": "", "intent": "plan"}])
+        run(
+            BRIEF,
+            ["sign in"],
+            browser=FakeBrowser(),
+            model=cold,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            max_steps=1,
+            memory=store,
+            memory_mode="cold",
+        )
+        cold_body = json.loads(cold.calls[0]["messages"][1]["content"])
+        self.assertEqual(cold_body["memory"], "")
+        self.assertEqual(self._text(note), before)
+
+        off = FakeModel([{"type": "none", "target": "", "value": "", "intent": "plan"}])
+        run(
+            BRIEF,
+            ["sign in"],
+            browser=FakeBrowser(),
+            model=off,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            max_steps=1,
+            memory=store,
+            memory_mode="warm",
+            use_memory=False,
+        )
+        off_body = json.loads(off.calls[0]["messages"][1]["content"])
+        self.assertEqual(off_body["memory"], "")
+        self.assertEqual(self._text(note), before)
+
+    def test_memory_diff_is_written_beside_the_trace(self):
+        root = os.path.join(self.tmpdir.name, "memory")
+        store = MemoryStore(root)
+        store.save_note("app", "Existing", "already known")
+        trace = os.path.join(self.tmpdir.name, "run", "trace.jsonl")
+        summary = os.path.join(self.tmpdir.name, "run", "summary.md")
+
+        class NoteModel(FakeModel):
+            def complete(self, messages, *, purpose, timeout=120):
+                if not self.calls:
+                    store.save_note(
+                        "policy",
+                        "Refresh twice",
+                        "Refresh after a save and read the value again.",
+                    )
+                return super().complete(messages, purpose=purpose, timeout=timeout)
+
+        model = NoteModel([{"type": "none", "target": "", "value": "", "intent": "plan"}])
+        run(
+            BRIEF,
+            ["sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=trace,
+            summary_path=summary,
+            max_steps=1,
+            memory=store,
+            use_memory=False,
+        )
+        diff_path = os.path.join(self.tmpdir.name, "run", "memory.diff")
+        self.assertTrue(os.path.isfile(diff_path))
+        self.assertIn("Refresh twice", self._text(diff_path))
+        body = json.loads(model.calls[0]["messages"][1]["content"])
+        self.assertEqual(body["memory"], "")
+
+
+class PageBrowser:
+    def __init__(self):
+        self.calls = []
+        self.base_url = "http://localhost:8080"
+        self.role = None
+
+    def do(self, action):
+        self.calls.append(dict(action))
+        kind = action.get("type")
+        if kind == "switch_role":
+            self.role = action.get("target")
+            url = "about:blank"
+        elif kind == "navigate":
+            url = action.get("target") or ""
+        else:
+            url = "http://localhost:8080/qa/stay"
+        return {
+            "url": url,
+            "status": 200,
+            "screenshot": "shots/step.png",
+            "console_errors": [],
+            "failed_requests": [],
+        }
+
+
+def _review_script(findings):
+    steps = []
+    for intent in ("plan", "explore", "journey", "adversarial"):
+        steps.append({"type": "none", "target": "", "value": "", "intent": intent})
+    steps.append(
+        {"type": "none", "target": "", "value": "", "intent": "review", "findings": findings}
+    )
+    steps.append(
+        {
+            "type": "none",
+            "target": "",
+            "value": "",
+            "intent": "report",
+            "what_to_test_next": ["left"],
+        }
+    )
+    return steps
+
+
+def _line(summary: str, prefix: str) -> str:
+    for line in summary.splitlines():
+        if line.startswith(prefix):
+            return line
+    raise AssertionError(prefix)
 
 
 if __name__ == "__main__":

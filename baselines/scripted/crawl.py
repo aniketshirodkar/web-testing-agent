@@ -9,6 +9,7 @@ Fixture pages stand in for a browser with comments:
 Same-origin links only. depth_limit counts the start page as depth 0.
 Folder mode does not use a browser or the network. URL mode fetches
 HTML with urllib unless a fetcher is injected. Tests use the folder.
+Default for an http URL stays urllib; pass --browser to force Playwright (the matrix does).
 """
 
 from __future__ import annotations
@@ -176,10 +177,10 @@ def _finding(title, severity, category, expected, actual, evidence, replay_hint)
     }
 
 
-def _failed_severity(status: str) -> str:
+def _failed_severity(status) -> str:
     try:
         code = int(status)
-    except ValueError:
+    except (TypeError, ValueError):
         return "minor"
     return "major" if code >= 500 else "minor"
 
@@ -392,8 +393,9 @@ def _clean_url(url: str) -> str:
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
 
 
-def _same_origin_links(page_url: str, hrefs):
-    origin = _origin(page_url)
+def _same_origin_links(page_url: str, hrefs, *, origin=None):
+    if origin is None:
+        origin = _origin(page_url)
     for href in hrefs:
         raw = (href or "").strip()
         if not raw or raw.startswith("#") or raw.lower().startswith(_SKIP_HREF_PREFIXES):
@@ -479,12 +481,530 @@ def crawl(source, depth_limit=5, fetcher=None):
     return _crawl_files(Path(source), depth_limit)
 
 
+_GOTO_TIMEOUT_MS = 30_000
+_SETTLE_TIMEOUT_MS = 3_000
+_FILL_TIMEOUT_MS = 5_000
+_CONSOLE_TEXT_LIMIT = 2_000
+
+# Rendered DOM snapshot. Chromium uses a placeholder as the name when nothing else names the control.
+_SNAPSHOT_JS = """() => {
+  const skipLabel = new Set(["hidden", "submit", "button", "reset", "image"]);
+  const textTypes = new Set(["text", "search", "email", "url", "tel", "number"]);
+
+  function shown(el) {
+    if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) {
+      return false;
+    }
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden";
+  }
+
+  function labelText(node) {
+    return ((node && (node.innerText || node.textContent)) || "").trim();
+  }
+
+  function accessibleName(el) {
+    const aria = (el.getAttribute("aria-label") || "").trim();
+    if (aria) return aria;
+    const labelledby = (el.getAttribute("aria-labelledby") || "").trim();
+    if (labelledby) {
+      const parts = [];
+      for (const id of labelledby.split(/\\s+/)) {
+        if (!id) continue;
+        const text = labelText(document.getElementById(id));
+        if (text) parts.push(text);
+      }
+      if (parts.length) return parts.join(" ");
+    }
+    if (el.id) {
+      let label = null;
+      try {
+        label = document.querySelector("label[for='" + CSS.escape(el.id) + "']");
+      } catch (err) {
+        label = null;
+      }
+      const via = labelText(label);
+      if (via) return via;
+    }
+    const wrap = el.closest ? el.closest("label") : null;
+    const wrapped = labelText(wrap);
+    if (wrapped) return wrapped;
+    const title = (el.getAttribute("title") || "").trim();
+    if (title) return title;
+    return (el.getAttribute("placeholder") || "").trim();
+  }
+
+  function fieldName(el) {
+    const name = (el.getAttribute("name") || "").trim();
+    if (name) return name;
+    const id = (el.getAttribute("id") || "").trim();
+    if (id) return id;
+    const aria = (el.getAttribute("aria-label") || "").trim();
+    if (aria) return aria;
+    const placeholder = (el.getAttribute("placeholder") || "").trim();
+    if (placeholder) return placeholder;
+    return "";
+  }
+
+  const links = [];
+  for (const anchor of document.querySelectorAll("a[href]")) {
+    const raw = anchor.getAttribute("href") || "";
+    const href = anchor.href && /^https?:/i.test(anchor.href) ? anchor.href : raw;
+    if (href) links.push(String(href));
+  }
+
+  const images = [];
+  for (const img of document.querySelectorAll("img")) {
+    if (img.hasAttribute("alt")) continue;
+    images.push(img.getAttribute("src") || "(no src)");
+  }
+
+  const unlabeled = [];
+  const fields = [];
+  let marker = 0;
+  for (const el of document.querySelectorAll("input, textarea, select")) {
+    const tag = el.tagName.toLowerCase();
+    let type = tag;
+    if (tag === "input") type = (el.getAttribute("type") || "text").toLowerCase();
+    if (!skipLabel.has(type) && !accessibleName(el)) {
+      unlabeled.push({
+        tag: tag,
+        type: type,
+        name: (el.getAttribute("name") || "").trim(),
+        id: (el.getAttribute("id") || "").trim(),
+      });
+    }
+    const textLike = tag === "textarea" || (tag === "input" && textTypes.has(type));
+    if (!textLike || el.disabled || el.readOnly || !shown(el)) continue;
+    const id = String(marker);
+    marker += 1;
+    el.setAttribute("data-scripted-fuzz", id);
+    fields.push({
+      selector: "[data-scripted-fuzz=\\"" + id + "\\"]",
+      name: fieldName(el),
+      type: type,
+      value: el.value || "",
+    });
+  }
+
+  return {
+    links: links,
+    images_missing_alt: images,
+    unlabeled_inputs: unlabeled,
+    text_fields: fields,
+  };
+}"""
+
+
+def _check_page_limit(page_limit) -> int:
+    if not isinstance(page_limit, int) or isinstance(page_limit, bool):
+        raise TypeError("page_limit must be an int")
+    if page_limit < 1:
+        raise ValueError("page_limit must be >= 1")
+    return page_limit
+
+
+def _status_of(response):
+    if response is None or isinstance(response, bool):
+        return None
+    if isinstance(response, int):
+        return response
+    status = getattr(response, "status", None)
+    if status is None or isinstance(status, bool):
+        return None
+    try:
+        return int(status)
+    except (TypeError, ValueError):
+        return None
+
+
+def _page_url(page, fallback: str) -> str:
+    try:
+        current = page.url
+    except Exception:
+        return fallback
+    if isinstance(current, str) and current.startswith(("http://", "https://")):
+        return current
+    return fallback
+
+
+def _is_navigation_response(response) -> bool:
+    request = getattr(response, "request", None)
+    if request is None:
+        return False
+    check = getattr(request, "is_navigation_request", None)
+    if not callable(check):
+        return False
+    try:
+        return bool(check())
+    except Exception:
+        return False
+
+
+def _clip(text: str) -> str:
+    if len(text) > _CONSOLE_TEXT_LIMIT:
+        return text[:_CONSOLE_TEXT_LIMIT] + "…"
+    return text
+
+
+def _message_text(msg) -> str:
+    text = getattr(msg, "text", "")
+    if callable(text):
+        try:
+            text = text()
+        except Exception:
+            text = ""
+    return _clip(str(text or "").strip())
+
+
+def _dedupe(items):
+    seen = set()
+    result = []
+    for item in items:
+        if item in seen:
+            continue
+        seen.add(item)
+        result.append(item)
+    return result
+
+
+def _close_quietly(obj) -> None:
+    closer = getattr(obj, "close", None)
+    if not callable(closer):
+        return
+    try:
+        closer()
+    except Exception:
+        return
+
+
+def _handle_dialog(dialog) -> None:
+    # beforeunload accept leaves the page and does not save. A confirm or
+    # prompt is cancelled so fuzz values are not saved.
+    kind = getattr(dialog, "type", "") or ""
+    try:
+        if kind in {"confirm", "prompt"}:
+            dialog.dismiss()
+        else:
+            dialog.accept()
+    except Exception:
+        return
+
+
+def _settle(page) -> None:
+    wait = getattr(page, "wait_for_load_state", None)
+    if not callable(wait):
+        return
+    try:
+        wait("networkidle", timeout=_SETTLE_TIMEOUT_MS)
+    except Exception:
+        return
+
+
+def _listen(page, event, handler) -> None:
+    try:
+        page.on(event, handler)
+    except Exception:
+        return
+
+
+def _snapshot(page) -> dict:
+    evaluate = getattr(page, "evaluate", None)
+    if not callable(evaluate):
+        return {}
+    try:
+        raw = evaluate(_SNAPSHOT_JS)
+    except Exception:
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _probe_status(page, url: str):
+    """Document status via the context request API, without navigating."""
+    api = getattr(page, "request", None)
+    get = getattr(api, "get", None) if api is not None else None
+    if not callable(get):
+        return None
+    try:
+        response = get(url, timeout=_GOTO_TIMEOUT_MS)
+    except Exception:
+        return None
+    return _status_of(response)
+
+
+def _restore(locator, value: str) -> None:
+    try:
+        locator.fill(value, timeout=_FILL_TIMEOUT_MS)
+    except Exception:
+        return
+
+
+def _fuzz_fields(page, fields) -> list[dict]:
+    """Write FUZZ_VALUES into each text field and restore it. Never submit."""
+    done = []
+    if not isinstance(fields, list) or not hasattr(page, "locator"):
+        return done
+    for field in fields:
+        if not isinstance(field, dict):
+            continue
+        selector = field.get("selector") or ""
+        if not isinstance(selector, str) or not selector:
+            continue
+        name = str(field.get("name") or "").strip() or "(unnamed)"
+        original = field.get("value")
+        original = "" if original is None else str(original)
+        locator = page.locator(selector)
+        try:
+            for value in FUZZ_VALUES:
+                # Fill only. Do not press Enter, submit, or click save.
+                locator.fill(value, timeout=_FILL_TIMEOUT_MS)
+        except Exception:
+            _restore(locator, original)
+            continue
+        _restore(locator, original)
+        done.append({"name": name, "values": list(FUZZ_VALUES)})
+    return done
+
+
+def _dom_list(dom, key) -> list:
+    if not isinstance(dom, dict):
+        return []
+    value = dom.get(key)
+    return value if isinstance(value, list) else []
+
+
+def _rendered_findings(label, console_errors, failed, dom, fuzzed) -> list[dict]:
+    findings = []
+    for message in console_errors:
+        findings.append(_finding(
+            title=f"Console error on {label}",
+            severity="major",
+            category="console_error",
+            expected="The page records no console errors",
+            actual=message,
+            evidence=f"{label} console error: {message}",
+            replay_hint=f"Open {label} and read the console error",
+        ))
+    for failed_url, status in failed:
+        findings.append(_finding(
+            title=f"Failed request {failed_url} on {label}",
+            severity=_failed_severity(status),
+            category="failed_request",
+            expected="Recorded requests succeed",
+            actual=f"{failed_url} returned {status}",
+            evidence=f"{label} request {failed_url} returned {status}",
+            replay_hint=f"Open {label} and reload while watching {failed_url}",
+        ))
+    for src in _dom_list(dom, "images_missing_alt"):
+        shown = str(src or "(no src)")
+        findings.append(_finding(
+            title=f"Image without alt on {label}",
+            severity="cosmetic",
+            category="accessibility",
+            expected="Every img has an alt attribute",
+            actual=f"img src={shown} has no alt attribute",
+            evidence=f"{label} img src={shown}",
+            replay_hint=f"Open {label} and inspect the img without alt",
+        ))
+    for control in _dom_list(dom, "unlabeled_inputs"):
+        if not isinstance(control, dict):
+            continue
+        tag = str(control.get("tag") or "input")
+        ctype = str(control.get("type") or "text")
+        name = str(control.get("name") or "")
+        control_id = str(control.get("id") or "")
+        shown = name or control_id or "(unnamed)"
+        findings.append(_finding(
+            title=f"Input without an accessible name on {label}",
+            severity="major",
+            category="accessibility",
+            expected="Every input has an accessible name",
+            actual=f"<{tag} name={name} type={ctype}> has no accessible name",
+            evidence=f"{label} input name={shown} type={ctype}",
+            replay_hint=f"Open {label} and inspect the unlabeled input named {shown}",
+        ))
+    for field in fuzzed:
+        name = field["name"]
+        values = field["values"]
+        shown = ", ".join(repr(value) for value in values)
+        findings.append(_finding(
+            title=f"Form fuzz record for {name} on {label}",
+            severity="cosmetic",
+            category="form_fuzz",
+            expected="The field is submitted with a well-formed value",
+            actual=f"Filled {name} with {shown} and did not submit",
+            evidence={
+                "page": label,
+                "field": name,
+                "values": values,
+                "submitted": False,
+            },
+            replay_hint=(
+                f"Open {label} and fill {name} with the recorded values without submitting"
+            ),
+        ))
+    return findings
+
+
+def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list[dict]:
+    console_buf = []
+    failed_buf = []
+
+    def on_console(msg):
+        try:
+            if getattr(msg, "type", None) != "error":
+                return
+            console_buf.append(_message_text(msg) or "(empty)")
+        except Exception:
+            return
+
+    def on_pageerror(err):
+        try:
+            console_buf.append(_clip(str(err).strip()) or "(empty)")
+        except Exception:
+            return
+
+    def on_response(response):
+        try:
+            status = int(response.status)
+        except Exception:
+            return
+        if status < 400 or _is_navigation_response(response):
+            return
+        failed_url = _clip(str(getattr(response, "url", "") or ""))
+        failed_buf.append((failed_url, status))
+
+    _listen(page, "console", on_console)
+    _listen(page, "pageerror", on_pageerror)
+    _listen(page, "response", on_response)
+    _listen(page, "dialog", _handle_dialog)
+
+    origin = _origin(start)
+    queue = [(start, 0, start)]
+    seen = set()
+    queued = {start}
+    findings = []
+    visited = 0
+    while queue and visited < page_limit:
+        url, depth, source = queue.pop(0)
+        if url in seen:
+            continue
+        seen.add(url)
+        visited += 1
+        console_buf.clear()
+        failed_buf.clear()
+        try:
+            response = page.goto(url, wait_until="domcontentloaded", timeout=_GOTO_TIMEOUT_MS)
+        except Exception as exc:
+            findings.append(_broken(source, url, f"navigation failed: {_clip(str(exc))}"))
+            continue
+        _settle(page)
+        status = _status_of(response)
+        if status is not None and status >= 400:
+            findings.append(_broken(source, url, f"HTTP {status}"))
+            continue
+        final = _clean_url(_page_url(page, url))
+        if _origin(final) != origin:
+            continue
+        seen.add(final)
+        dom = _snapshot(page)
+        # Copy before fuzz so junk values are not reported as page errors.
+        console_errors = _dedupe(console_buf)
+        failed = _dedupe(failed_buf)
+        fuzzed = _fuzz_fields(page, dom.get("text_fields") or [])
+        label = final or url
+        findings.extend(_rendered_findings(label, console_errors, failed, dom, fuzzed))
+        # Probe every same-origin link. page_limit only caps rendered pages.
+        links = list(_same_origin_links(label, _dom_list(dom, "links"), origin=origin))
+        for link in links:
+            if link in seen or link in queued:
+                continue
+            probed = _probe_status(page, link)
+            if probed is not None and probed >= 400:
+                findings.append(_broken(label, link, f"HTTP {probed}"))
+                seen.add(link)
+                continue
+            if depth >= depth_limit or len(queue) >= page_limit - visited:
+                continue
+            queued.add(link)
+            queue.append((link, depth + 1, label))
+    return findings
+
+
+def _stop_quietly(obj) -> None:
+    stopper = getattr(obj, "stop", None)
+    if not callable(stopper):
+        return
+    try:
+        stopper()
+    except Exception:
+        return
+
+
+def _launch_browser():
+    from playwright.sync_api import sync_playwright
+
+    playwright = sync_playwright().start()
+    try:
+        browser = playwright.chromium.launch(headless=True)
+    except Exception:
+        _stop_quietly(playwright)
+        raise
+    return playwright, browser
+
+
+def crawl_browser(url, *, page_limit=8, browser=None, depth_limit=5):
+    """Render same-origin pages in Chromium and return findings.
+
+    page_limit caps rendered pages. depth_limit counts the start page as
+    depth 0. browser, when set, is used as-is and not closed. Otherwise a
+    headless Chromium is launched and closed before this returns. Text
+    fields are filled with FUZZ_VALUES and left unsubmitted.
+    """
+    if not _is_url(url):
+        raise ValueError("crawl_browser requires an http(s) URL")
+    depth_limit = _check_depth(depth_limit)
+    page_limit = _check_page_limit(page_limit)
+    start = _clean_url(url)
+    if browser is not None:
+        page = browser.new_page()
+        try:
+            return _crawl_rendered(page, start, page_limit, depth_limit)
+        finally:
+            _close_quietly(page)
+    playwright, owned = _launch_browser()
+    try:
+        page = owned.new_page()
+        try:
+            return _crawl_rendered(page, start, page_limit, depth_limit)
+        finally:
+            _close_quietly(page)
+    finally:
+        _close_quietly(owned)
+        _stop_quietly(playwright)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Crawl saved HTML or a base URL and print findings")
     parser.add_argument("source", help="Fixture directory, HTML file, or base URL")
     parser.add_argument("--depth-limit", type=int, default=5)
+    parser.add_argument("--page-limit", type=int, default=8)
+    parser.add_argument(
+        "--browser",
+        action="store_true",
+        help="Force Playwright for an http(s) URL. The default URL fetch stays urllib.",
+    )
     args = parser.parse_args(argv)
-    findings = crawl(args.source, depth_limit=args.depth_limit)
+    if args.browser:
+        if not _is_url(args.source):
+            parser.error("--browser requires an http(s) URL")
+        findings = crawl_browser(
+            args.source,
+            page_limit=args.page_limit,
+            depth_limit=args.depth_limit,
+        )
+    else:
+        findings = crawl(args.source, depth_limit=args.depth_limit)
     json.dump(findings, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0
