@@ -42,7 +42,7 @@ Tests sit next to the code as `test_*.py`, except `agent/memory/tests/`. `runs/`
 
 The agent is a black-box loop. It does not read the app source. Phases, in order: plan, explore, journey, adversarial, review, report.
 
-Each run writes one JSONL trace, one JSON object per line. Screenshots are files the trace points at. `viewer/index.html` reads a JSONL file.
+Each run writes one JSONL trace, one JSON object per line. Screenshots are files the trace points at. `docs/how-it-works.md` is the plain-language walkthrough. `viewer/index.html` is the run UI the assignment asked for: a static page that loads a run folder and shows each step's screenshot.
 
 The browser sends bounded accessibility snapshots to the model and resolves controls by accessible name.
 
@@ -91,7 +91,17 @@ docker build -t web-testing-agent .
 docker run --rm -e XAI_API_KEY -v "$PWD/runs:/app/runs" -v "$PWD/memory:/app/memory" web-testing-agent python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
 ```
 
-`python -m agent.smoke` remains the no-model sign-in check. It signs in as the member, writes `runs/smoke/trace.jsonl` and `runs/smoke/summary.md`, and does not call a model. Open `viewer/index.html` and load that JSONL file.
+`python -m agent.smoke` remains the no-model sign-in check. It signs in as the member, writes `runs/smoke/trace.jsonl` and `runs/smoke/summary.md`, and does not call a model.
+
+## Browse a run
+
+The assignment asked for a way to browse a run and view screenshots. A static HTML page is enough. That page is `viewer/index.html`.
+
+```bash
+python3 -m http.server 8765
+```
+
+Open http://localhost:8765/viewer/. Under **Run folder with screenshots**, choose `runs/<run_id>` (the folder that contains `trace.jsonl` and `shots/`). Click a step to see intent, action, cost, console, and the PNG. Details are in `viewer/README.md`.
 
 ```bash
 .venv/bin/python -m agent.smoke

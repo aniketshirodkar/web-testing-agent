@@ -118,6 +118,8 @@
     ul.plain { margin: 0; padding-left: 18px; }
     .empty { color: var(--muted); }
     .shot { margin-top: 8px; padding: 8px 10px; background: var(--warn-soft); border-radius: 8px; color: var(--warn); }
+    .shot-img { margin-top: 10px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+    pre { white-space: pre-wrap; font-size: 12px; max-height: 240px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 8px; }
     @media (max-width: 800px) {
       .loader, .stats, .tables, .layout { grid-template-columns: 1fr; }
     }
@@ -130,6 +132,9 @@
     <div class="loader">
       <label>JSONL file
         <input id="file" type="file" accept=".jsonl,.json,.txt,text/plain,application/json">
+      </label>
+      <label>Run folder with screenshots
+        <input id="folder" type="file" webkitdirectory multiple>
       </label>
       <label>or paste
         <textarea id="paste" placeholder="Paste JSONL here. One step per line."></textarea>
@@ -177,7 +182,24 @@
     let steps = [];
     let selected = 0;
 
+    const images = new Map();
+    function clearImages() {
+      images.forEach(url => URL.revokeObjectURL(url));
+      images.clear();
+    }
+    document.getElementById("folder").addEventListener("change", async event => {
+      clearImages();
+      const files = Array.from(event.target.files);
+      const trace = files.find(f => f.webkitRelativePath.split("/").length === 2 && f.name === "trace.jsonl");
+      if (!trace) return showError("Choose the folder containing trace.jsonl.");
+      for (const file of files) {
+        const path = file.webkitRelativePath.split("/").slice(1).join("/");
+        if (/^shots\/[^/]+\.png$/i.test(path)) images.set(path, URL.createObjectURL(file));
+      }
+      loadText(await trace.text(), trace.name);
+    });
     fileInput.addEventListener("change", () => {
+      clearImages();
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -187,6 +209,7 @@
     });
 
     document.getElementById("load-paste").addEventListener("click", () => {
+      clearImages();
       loadText(paste.value, "paste");
     });
 
@@ -367,8 +390,16 @@
       detail.append(renderList(obs.console_errors, (item) => String(item)));
       detail.append(el("h3", null, "Failed requests"));
       detail.append(renderList(obs.failed_requests, failedText));
+      if (obs.driver_error) detail.append(el("p", null, "Browser action: " + obs.driver_error));
+      if (obs.accessibility_summary) detail.append(el("pre", null, obs.accessibility_summary));
       const name = filename(obs.screenshot);
-      if (name) {
+      if (images.has(obs.screenshot)) {
+        const image = document.createElement("img");
+        image.src = images.get(obs.screenshot);
+        image.alt = "Screenshot at step " + step.step;
+        image.className = "shot-img";
+        detail.append(image);
+      } else if (name) {
         const note = el("p", "shot");
         note.textContent = "Screenshot file: " + name + " (image bytes are not in the trace)";
         detail.append(note);
@@ -378,7 +409,9 @@
     function actionText(action) {
       const type = text(action.type);
       const target = action.target === null || action.target === undefined || action.target === "" ? "" : " target=" + action.target;
-      const value = action.value === null || action.value === undefined || action.value === "" ? "" : " value=" + action.value;
+      const rawValue = action.value === null || action.value === undefined || action.value === "" ? "" : String(action.value);
+      const hideValue = /password/i.test(String(action.target || "")) || /WTA_PASSWORD|\$\{/.test(rawValue);
+      const value = !rawValue ? "" : (hideValue ? " value=<redacted>" : " value=" + rawValue);
       return type + target + value;
     }
 
