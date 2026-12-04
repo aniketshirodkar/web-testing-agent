@@ -1,5 +1,6 @@
 """Replay gate tests. The scripts are local files, not Plane."""
 
+import ast
 import json
 import os
 import tempfile
@@ -8,6 +9,35 @@ from pathlib import Path
 
 from agent.findings.gate import keep_if_replay_fails, replay_result
 from agent.findings.model import Finding
+
+
+def _blank_observation(url="http://localhost:8080/", **fields):
+    observation = {
+        "url": url,
+        "console_errors": [],
+        "failed_requests": [],
+        "accessibility_summary": "",
+    }
+    observation.update(fields)
+    return observation
+
+
+def _history_step(step, role, action, outcome="ok", **observation):
+    return {
+        "step": step,
+        "role": role,
+        "outcome": outcome,
+        "action": action,
+        "observation": _blank_observation(**observation),
+    }
+
+
+def _spec_from_script(path):
+    source = Path(path).read_text(encoding="utf-8")
+    marker = "\nSPEC = "
+    start = source.rindex(marker) + len(marker)
+    end = source.index("\nif __name__", start)
+    return ast.literal_eval(source[start:end])
 
 
 class ReplayGateTests(unittest.TestCase):
@@ -173,6 +203,125 @@ class ReplayGateTests(unittest.TestCase):
         self.assertIn("'type': 'navigate'", source)
         self.assertIn("'target': 'Email'", source)
         self.assertIn("'target': 'Projects'", source)
+
+    def test_replay_inserts_navigate_and_role_signin_before_selected_email(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "member", {"type": "type", "target": "Email", "value": "m@example.com"}),
+            _history_step(2, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "member", {"type": "type", "target": "Password", "value": "member-pw"}),
+            _history_step(4, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(5, "guest", {"type": "type", "target": "Email", "value": "old-guest@example.com"}),
+            _history_step(6, "guest", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(7, "guest", {"type": "type", "target": "Password", "value": "old-pw"}),
+            _history_step(8, "guest", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(9, "guest", {"type": "type", "target": "Email", "value": "guest@example.com"}),
+            _history_step(10, "guest", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(11, "guest", {"type": "type", "target": "Password", "value": "guest-pw"}),
+            _history_step(12, "guest", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                13,
+                "guest",
+                {"type": "click", "target": "Projects", "value": ""},
+                url="http://localhost:8080/qa/projects/",
+                console_errors=["Unable to read work item display properties"],
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "guest-email-first",
+                "title": "Guest parse error",
+                "severity": "minor",
+                "category": "console",
+                "role": "guest",
+                "account_email": "guest@example.com",
+                "steps": ["Type email", "Open Projects"],
+                "expected": "No console error",
+                "actual": "Unable to read work item display properties",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": ["Unable to read work item display properties"],
+                    "network": [],
+                    "trace_step_ids": [13],
+                },
+                "replay_script": json.dumps(
+                    {
+                        "steps": [9, 10, 11, 12, 13],
+                        "field": "console_errors",
+                        "contains": "Unable to read work item display properties",
+                    }
+                ),
+                "confidence": 0.4,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_replay(finding, history, "http://localhost:8080", directory)
+            actions = _spec_from_script(path)["actions"]
+        original = [dict(row["action"]) for row in history[8:13]]
+        self.assertEqual(actions[0], {"type": "navigate", "target": "http://localhost:8080", "value": ""})
+        self.assertEqual(
+            [row.get("target") for row in actions[1:5]],
+            ["Email", "Continue", "Password", "Go to workspace"],
+        )
+        self.assertEqual(actions[1]["value"], "guest@example.com")
+        self.assertEqual(actions[1:], original)
+
+    def test_make_replay_omits_browser_error_actions(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "member", {"type": "type", "target": "Email", "value": "m@example.com"}),
+            _history_step(2, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "member", {"type": "type", "target": "Password", "value": "pw"}),
+            _history_step(4, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                5,
+                "member",
+                {"type": "click", "target": "Broken control", "value": ""},
+                outcome="browser_error",
+            ),
+            _history_step(
+                6,
+                "member",
+                {"type": "click", "target": "Projects", "value": ""},
+                url="http://localhost:8080/qa/projects/",
+                console_errors=["Unable to read work item display properties"],
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "skip-browser-error",
+                "title": "Parse error",
+                "severity": "minor",
+                "category": "console",
+                "role": "member",
+                "account_email": "m@example.com",
+                "steps": ["Sign in", "Open Projects"],
+                "expected": "No console error",
+                "actual": "Unable to read work item display properties",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": ["Unable to read work item display properties"],
+                    "network": [],
+                    "trace_step_ids": [6],
+                },
+                "replay_script": json.dumps(
+                    {
+                        "steps": [5, 6],
+                        "field": "console_errors",
+                        "contains": "Unable to read work item display properties",
+                    }
+                ),
+                "confidence": 0.4,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_replay(finding, history, "http://localhost:8080", directory)
+            actions = _spec_from_script(path)["actions"]
+        targets = [row.get("target") for row in actions]
+        self.assertNotIn("Broken control", targets)
+        self.assertIn("Projects", targets)
 
 
 if __name__ == "__main__":
