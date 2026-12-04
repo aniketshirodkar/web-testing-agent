@@ -1,0 +1,93 @@
+"""Verify Plane journeys from ordered, passive browser observations."""
+
+import re
+from urllib.parse import urlsplit
+
+PROJECTS = re.compile(r"/api/workspaces/qa/projects/")
+ITEMS = re.compile(r"/api/workspaces/qa/projects/[^/]+/(?:issues|work-items)/")
+COMMENTS = re.compile(ITEMS.pattern + r"[^/]+/comments/")
+CYCLE = re.compile(r"/api/workspaces/qa/projects/[^/]+/cycles/[^/]+/cycle-issues/")
+
+
+def covered_journeys(journeys, history, base_url, brief):
+    # The brief identifies which account an authenticated /me response represents.
+    accounts = {}
+    for line in brief.splitlines():
+        cells = [cell.strip().lower() for cell in line.strip("| ").split("|")]
+        if len(cells) >= 2 and cells[0].split() and "@" in cells[1]:
+            accounts[cells[0].split()[-1]] = cells[1]
+    origin = urlsplit(base_url)
+    identities = {}
+    signed_in = set()
+    done = set()
+    created = {}
+    reopened = set()
+    read_only_items = set()
+    account_ids = {}
+    pending = {}
+    cycle_members = {}
+    for step in history:
+        obs = step["observation"]
+        page = urlsplit(obs.get("url") or "")
+        role = step.get("role")
+        if (page.scheme, page.netloc) != (origin.scheme, origin.netloc):
+            continue
+        for event in obs.get("journey_events", []):
+            path, method, status = event["path"], event["method"], event["status"]
+            rows = event["rows"]
+            if path == "/api/users/me/":
+                identities[role] = bool(status == 200 and rows and accounts.get(role)
+                                        and rows[0].get("email") == accounts[role])
+                if identities[role]:
+                    account_ids[role] = rows[0].get("id")
+            if not identities.get(role):
+                continue
+            if role == "guest" and method == "GET" and status == 200 and rows:
+                owner = rows[0].get("created_by")
+                if owner and account_ids.get(role) and owner != account_ids[role]:
+                    read_only_items.add(path)
+            if role == "guest" and path in read_only_items and method in ("PUT", "PATCH") and status == 403:
+                if re.fullmatch(ITEMS.pattern + r"[^/]+/", path):
+                    done.add("guest is denied a change")
+            if not 200 <= status < 300 or role not in ("admin", "member"):
+                continue
+            if method == "POST" and rows and rows[0].get("id"):
+                row = rows[0]
+                if PROJECTS.fullmatch(path):
+                    pending[role, path, row["id"]] = ("create a project", {"name": row.get("name")})
+                elif ITEMS.fullmatch(path) and row.get("name") and row.get("description_html"):
+                    created[role, path + row["id"] + "/"] = row
+                elif COMMENTS.fullmatch(path):
+                    pending[role, path, row["id"]] = ("comment", {})
+            if method == "POST" and CYCLE.fullmatch(path):
+                before = cycle_members.get((role, path))
+                for issue in event.get("added", []):
+                    if before is None or issue in before:
+                        continue
+                    pending[role, path, issue] = ("add a work item to a cycle", {})
+            if method in ("PATCH", "PUT") and (role, path) in reopened:
+                initial = created[role, path]
+                changed = {k: v for k, v in event.get("changes", {}).items()
+                           if initial.get(k) != v}
+                if changed:
+                    pending[role, path, initial["id"]] = ("create and update a work item", changed)
+            if method == "GET":
+                if CYCLE.fullmatch(path) and event.get("complete_list"):
+                    cycle_members[role, path] = {row.get("issue") or row.get("id") for row in rows}
+                if path.endswith("/projects/details/"):
+                    path = path.removesuffix("details/")
+                elif path.endswith("/history/"):
+                    path = path.removesuffix("history/") + "comments/"
+                for row in rows:
+                    initial = created.get((role, path))
+                    if initial and initial["id"] == row.get("id"):
+                        reopened.add((role, path))
+                    for identifier in (row.get("id"), row.get("issue")):
+                        check = pending.get((role, path, identifier))
+                        if check and all(v and row.get(k) == v for k, v in check[1].items()):
+                            done.add(check[0])
+        if identities.get(role) and page.path.startswith("/qa/") and step["outcome"] == "ok":
+            signed_in.add(role)
+    if signed_in >= {"admin", "member", "guest"}:
+        done.add("sign in")
+    return [name for name in journeys if name.casefold() in done]

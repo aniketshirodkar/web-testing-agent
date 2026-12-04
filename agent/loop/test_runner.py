@@ -4,10 +4,12 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from agent.memory import MemoryStore
 from agent.loop.model import (
     FAST_MODEL,
+    REVIEW_MODEL,
     STRONG_MODEL,
     MissingApiKeyError,
     ModelClient,
@@ -71,7 +73,7 @@ class FakeBrowser:
             "url": "http://localhost:8080/",
             "status": 200,
             "screenshot": "shots/step.png",
-            "console_errors": [],
+            "console_errors": ["fixture error"],
             "failed_requests": [],
         }
 
@@ -160,14 +162,10 @@ class LoopTests(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             return handle.read()
 
-    def test_short_run_writes_valid_jsonl(self):
-        fail_path = os.path.join(self.tmpdir.name, "fail.py")
-        pass_path = os.path.join(self.tmpdir.name, "pass.py")
-        with open(fail_path, "w", encoding="utf-8") as handle:
-            handle.write("import sys\nsys.exit(1)\n")
-        with open(pass_path, "w", encoding="utf-8") as handle:
-            handle.write("import sys\nsys.exit(0)\n")
-        model = FakeModel(_script(fail_path, pass_path))
+    @patch("agent.loop.runner.replay_result", return_value="reproduced")
+    def test_short_run_writes_valid_jsonl(self, replay):
+        plan = json.dumps({"steps": [2, 4], "field": "console_errors", "contains": "fixture error"})
+        model = FakeModel(_script(plan, "invalid replay"))
         browser = FakeBrowser()
         result = run(
             BRIEF,
@@ -214,6 +212,9 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(purposes[-2:], ["review", "report"])
         self.assertEqual(rows[10]["finding_ids"], ["f-guest", "f-clean"])
         self.assertEqual([item.id for item in result.findings], ["f-guest"])
+        stored = json.loads(self._text(os.path.join(self.tmpdir.name, "findings.json")))
+        self.assertEqual(stored, [result.findings[0].to_dict()])
+        self.assertTrue(os.path.isfile(os.path.join(self.tmpdir.name, stored[0]["replay_script"])))
         self.assertEqual(result.findings[0].steps[0], "1. Open a fresh session")
         summary = self._text(self.summary_path)
         self.assertIn("## Coverage", summary)
@@ -318,6 +319,20 @@ class LoopTests(unittest.TestCase):
         self.assertIn("Stop: time_cap", summary)
         self.assertIn("partial", summary)
 
+    def test_replays_use_remaining_run_time(self):
+        from pathlib import Path
+        from agent.findings.model import Finding
+        from agent.loop.runner import _keep_findings
+        findings = [Finding.from_dict(_finding("one", "First", "unused")),
+                    Finding.from_dict(_finding("two", "Second", "unused"))]
+        with patch("agent.loop.runner.make_replay", return_value=Path("replay.py")), \
+             patch("agent.loop.runner.replay_result", return_value="inconclusive") as gate:
+            kept, verdicts = _keep_findings(findings, Path("."), [], "http://localhost", 100,
+                                            iter([97, 98, 101]).__next__)
+        self.assertEqual(kept, [])
+        self.assertEqual([v["verdict"] for v in verdicts], ["inconclusive", "inconclusive"])
+        gate.assert_called_once_with(Path("replay.py"), timeout=2)
+
     def test_max_steps_stops_a_model_that_never_finishes(self):
         model = FakeModel(
             [{"type": "wait", "target": "", "value": "", "intent": "spin"}] * 10
@@ -336,6 +351,28 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(len(model.calls), 3)
         self.assertIn("Stop: max_steps", self._text(self.summary_path))
 
+    def test_naive_protocol_has_one_task_and_no_phase_or_journey_prompts(self):
+        model = FakeModel([{"type": "none"}])
+        result = run("test this app and report bugs", [], naive=True, browser=FakeBrowser(),
+                     model=model, trace_path=self.trace_path, summary_path=self.summary_path)
+        messages = model.calls[0]["messages"]
+        self.assertEqual([m["content"] for m in messages if m["role"] == "user"],
+                         ["test this app and report bugs"])
+        self.assertNotIn("phase_note", str(messages))
+        self.assertNotIn("Create a project", str(messages))
+        self.assertEqual(result.phases_completed, ["explore"])
+        self.assertEqual([c["purpose"] for c in model.calls], ["action"])
+
+    def test_model_request_uses_reserved_output_limit(self):
+        from agent.loop.model import DEFAULT_WORST_OUTPUT_TOKENS
+        with patch("urllib.request.urlopen") as endpoint:
+            endpoint.return_value.__enter__.return_value.read.return_value = (
+                b'{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":5,"completion_tokens":1}}')
+            ModelClient(api_key="fixture").complete([{"role": "user", "content": "test"}], purpose="review")
+        payload = json.loads(endpoint.call_args.args[0].data)
+        self.assertEqual(payload["max_tokens"], DEFAULT_WORST_OUTPUT_TOKENS)
+        self.assertEqual(payload["model"], "grok-4.6")
+
     def test_missing_api_key_raises_before_any_network_call(self):
         previous = os.environ.pop("XAI_API_KEY", None)
         try:
@@ -350,9 +387,10 @@ class LoopTests(unittest.TestCase):
 
     def test_documented_model_ids_and_prices(self):
         self.assertEqual(FAST_MODEL, "grok-4.3")
+        self.assertEqual(REVIEW_MODEL, "grok-4.6")
         self.assertEqual(STRONG_MODEL, "grok-4.7")
         self.assertEqual(model_for_purpose("action"), FAST_MODEL)
-        self.assertEqual(model_for_purpose("review"), STRONG_MODEL)
+        self.assertEqual(model_for_purpose("review"), REVIEW_MODEL)
         self.assertEqual(model_for_purpose("finding"), STRONG_MODEL)
         self.assertEqual(model_for_purpose("report"), STRONG_MODEL)
         # Short-context rates (prompt under 200k tokens).
@@ -522,10 +560,9 @@ class LoopTests(unittest.TestCase):
         )
         summary = self._text(self.summary_path)
         covered = _line(summary, "- Journeys covered:")
-        self.assertIn("Sign in", covered)
-        self.assertIn("Create a project", covered)
+        self.assertIn("none", covered)
         missed = _line(summary, "- Journeys not covered:")
-        self.assertIn("none", missed)
+        self.assertIn("Create a project", missed)
 
         # Without the guest /qa/ step, Sign in is not covered. The wrong
         # journey_completed string on the member step does not count either.
@@ -564,46 +601,14 @@ class LoopTests(unittest.TestCase):
         covered = _line(self._text(self.summary_path), "- Journeys covered:")
         self.assertNotIn("Sign in", covered)
 
-    def test_replay_gate_drops_passes_duplicates_and_errors(self):
-        fail_path = os.path.join(self.tmpdir.name, "fail.py")
-        pass_path = os.path.join(self.tmpdir.name, "pass.py")
-        boom_path = os.path.join(self.tmpdir.name, "boom.py")
-        with open(fail_path, "w", encoding="utf-8") as handle:
-            handle.write("import sys\nsys.exit(1)\n")
-        with open(pass_path, "w", encoding="utf-8") as handle:
-            handle.write("import sys\nsys.exit(0)\n")
-        with open(boom_path, "w", encoding="utf-8") as handle:
-            handle.write("#!/no/such/interpreter-wta\nprint('hi')\n")
-        findings = [
-            _finding("f-kept", "Kept defect", fail_path),
-            _finding("f-source", "Kept source", "import sys\nsys.exit(1)\n", actual="source bug"),
-            _finding("f-dup", "KEPT   defect", fail_path, category="Access   CONTROL"),
-            _finding("f-pass", "Dropped pass", pass_path, actual="clean"),
-            _finding("f-missing", "Dropped missing", "replays/missing.py", actual="gone"),
-            _finding("f-empty", "Dropped empty", "  ", actual="blank"),
-            _finding("f-boom", "Dropped boom", boom_path, actual="exploded"),
-        ]
-        model = FakeModel(_review_script(findings))
-        result = run(
-            BRIEF,
-            ["sign in"],
-            browser=FakeBrowser(),
-            model=model,
-            trace_path=self.trace_path,
-            summary_path=self.summary_path,
-        )
-        self.assertEqual(result.stop_reason, "completed")
-        self.assertEqual([item.id for item in result.findings], ["f-kept", "f-source"])
-        summary = self._text(self.summary_path)
-        self.assertIn("Kept defect", summary)
-        self.assertIn("Kept source", summary)
-        self.assertNotIn("Dropped pass", summary)
-        self.assertNotIn("Dropped missing", summary)
-        self.assertNotIn("Dropped empty", summary)
-        self.assertNotIn("Dropped boom", summary)
-        self.assertNotIn("f-dup", summary)
-        replay = os.path.join(self.tmpdir.name, "replays")
-        self.assertTrue(any(name.endswith(".py") for name in os.listdir(replay)))
+    def test_model_source_and_local_paths_are_inconclusive(self):
+        proposals = [_finding("source", "Source", "raise SystemExit(42)"),
+                     _finding("file", "Local file", __file__)]
+        result = run(BRIEF, [], browser=FakeBrowser(), model=FakeModel(_review_script(proposals)),
+                     trace_path=self.trace_path, summary_path=self.summary_path)
+        self.assertFalse(result.findings)
+        verdicts = json.loads(self._text(os.path.join(self.tmpdir.name, "replay-results.json")))
+        self.assertEqual([row["verdict"] for row in verdicts], ["inconclusive"] * 2)
 
     def test_warm_memory_is_prompted_and_cold_does_not_delete(self):
         root = os.path.join(self.tmpdir.name, "memory")
@@ -667,33 +672,18 @@ class LoopTests(unittest.TestCase):
         trace = os.path.join(self.tmpdir.name, "run", "trace.jsonl")
         summary = os.path.join(self.tmpdir.name, "run", "summary.md")
 
-        class NoteModel(FakeModel):
-            def complete(self, messages, *, purpose, timeout=120):
-                if not self.calls:
-                    store.save_note(
-                        "policy",
-                        "Refresh twice",
-                        "Refresh after a save and read the value again.",
-                    )
-                return super().complete(messages, purpose=purpose, timeout=timeout)
-
-        model = NoteModel([{"type": "none", "target": "", "value": "", "intent": "plan"}])
-        run(
-            BRIEF,
-            ["sign in"],
-            browser=FakeBrowser(),
-            model=model,
-            trace_path=trace,
-            summary_path=summary,
-            max_steps=1,
-            memory=store,
-            use_memory=False,
-        )
-        diff_path = os.path.join(self.tmpdir.name, "run", "memory.diff")
-        self.assertTrue(os.path.isfile(diff_path))
-        self.assertIn("Refresh twice", self._text(diff_path))
-        body = json.loads(model.calls[0]["messages"][1]["content"])
-        self.assertEqual(body["memory"], "")
+        class VisiblePage(PageBrowser):
+            def do(self, action):
+                return dict(super().do(action), accessibility_summary='button "Save project"')
+        model = FakeModel([{"type": "navigate", "target": "http://localhost:8080/qa/projects"},
+                           {"type": "none"}])
+        run(BRIEF, [], browser=VisiblePage(), model=model, trace_path=trace,
+            summary_path=summary, max_steps=2, memory=store)
+        body = json.loads(model.calls[1]["messages"][1]["content"])
+        self.assertIn("Save project", body["history"][0]["accessibility_summary"])
+        self.assertIn("/qa/projects", self._text(os.path.join(self.tmpdir.name, "run", "memory.diff")))
+        snapshot = MemoryStore(os.path.join(self.tmpdir.name, "run", "memory"))
+        self.assertEqual(snapshot.load("warm", "both"), store.load("warm", "both"))
 
 
 class PageBrowser:

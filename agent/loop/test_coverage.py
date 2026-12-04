@@ -1,0 +1,54 @@
+import unittest
+
+from agent.loop.coverage import covered_journeys
+
+BASE = "http://app.test"
+BRIEF = "| Workspace member | m@example.com | pw |\n| Workspace guest | g@example.com | pw |"
+PROJECTS = "/api/workspaces/qa/projects/"
+
+
+def event(method, path, rows, status=200, **extra):
+    return dict(method=method, path=path, rows=rows, status=status, **extra)
+
+
+def step(role, *events):
+    return {"role": role, "outcome": "ok", "action": {"type": "wait"},
+            "journey_completed": "Create a project",
+            "observation": {"url": BASE + "/qa/projects/", "journey_events": events}}
+
+
+class CoverageTest(unittest.TestCase):
+    def test_create_requires_same_role_authenticated_write_and_readback(self):
+        name = ["Create a project"]
+        project = {"id": "abc", "name": "QA project"}
+        login = event("GET", "/api/users/me/", [{"email": "m@example.com"}])
+        create = event("POST", PROJECTS, [project], 201)
+        observe = event("GET", PROJECTS + "details/", [project])
+        history = [step("member", login, create)]
+        self.assertEqual(covered_journeys(name, history, BASE, BRIEF), [])
+        self.assertEqual(covered_journeys(name, history + [step("guest", observe)], BASE, BRIEF), [])
+        self.assertEqual(covered_journeys(name, history + [step("member", observe)], BASE, BRIEF), name)
+        self.assertEqual(covered_journeys(name, [step("guest")], BASE, BRIEF), [])
+
+    def test_work_item_update_requires_matching_persisted_value(self):
+        names = ["Create and update a work item"]
+        items = PROJECTS + "p/issues/"
+        item = {"id": "i", "name": "Before", "description_html": "<p>desc</p>"}
+        updated = dict(item, name="After")
+        history = [step("member", event("GET", "/api/users/me/", [{"email": "m@example.com"}]),
+                        event("POST", items, [item], 201), event("GET", items + "i/", [item]),
+                        event("PATCH", items + "i/", [updated], changes={"name": "After"}))]
+        self.assertEqual(covered_journeys(names, history + [step("member", event("GET", items+"i/", [item]))], BASE, BRIEF), [])
+        self.assertEqual(covered_journeys(names, history + [step("member", event("GET", items+"i/", [updated]))], BASE, BRIEF), names)
+
+    def test_cycle_requires_new_membership_and_readback(self):
+        names = ["Add a work item to a cycle"]
+        path = PROJECTS + "p/cycles/c/cycle-issues/"
+        login = event("GET", "/api/users/me/", [{"email": "m@example.com"}])
+        add = event("POST", path, [], 201, added=["i"])
+        listing = event("GET", path, [{"issue": "i"}], complete_list=True)
+        prior_empty = event("GET", path, [], complete_list=True)
+        def covered(before):
+            return covered_journeys(names, [step("member", login, before, add, listing)], BASE, BRIEF)
+        self.assertEqual(covered(prior_empty), names)
+        self.assertEqual(covered(listing), [])

@@ -167,17 +167,7 @@ class NaiveBaselineTest(unittest.TestCase):
         client.assert_called_once_with()
         self.assertEqual(seen["brief"], "test this app and report bugs")
         self.assertEqual(seen["journeys"], list(JOURNEYS))
-        self.assertEqual(
-            seen["journeys"],
-            [
-                "Sign in",
-                "Create a project",
-                "Create and update a work item",
-                "Comment",
-                "Add a work item to a cycle",
-                "Guest is denied a change",
-            ],
-        )
+        self.assertEqual(seen["journeys"], [])
         self.assertEqual(seen["model"], "model")
         self.assertEqual(seen["budget_usd"], 4.00)
         self.assertEqual(seen["time_cap_s"], 40 * 60)

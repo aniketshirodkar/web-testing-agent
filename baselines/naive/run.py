@@ -15,14 +15,7 @@ PROMPT_PATH = Path(__file__).with_name("prompt.txt")
 DEFAULT_TARGET = "http://localhost:8080"
 DEFAULT_RUNS_DIR = Path(__file__).resolve().parents[2] / "runs" / "naive"
 
-JOURNEYS = (
-    "Sign in",
-    "Create a project",
-    "Create and update a work item",
-    "Comment",
-    "Add a work item to a cycle",
-    "Guest is denied a change",
-)
+JOURNEYS = ()
 
 
 def load_prompt() -> str:
@@ -55,6 +48,8 @@ def _accepts(run_fn, name: str) -> bool:
 def _runner_extras(run_fn, *, target: str) -> dict:
     """Flags the shared runner understands. Omitted when the signature lacks them."""
     extra = {}
+    if _accepts(run_fn, "naive"):
+        extra["naive"] = True
     if _accepts(run_fn, "use_memory"):
         extra["use_memory"] = False
     if _accepts(run_fn, "memory_mode"):

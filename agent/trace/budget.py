@@ -15,6 +15,8 @@ is billed at the long-context rates for every token in that request.
 Global endpoint only (https://api.x.ai/v1). The US regional 1.1x premium,
 batch discounts, and priority 2x multiplier are not applied.
 
+    grok-4.6  <200k   input $2.00   cached input $0.50   output $6.00
+    grok-4.6  >=200k  input $4.00   cached input $1.00   output $12.00
     grok-4.7  <200k   input $2.00   cached input $0.50   output $6.00
     grok-4.7  >=200k  input $4.00   cached input $1.00   output $12.00
     grok-4.3  <200k   input $1.25   cached input $0.20   output $2.50
@@ -33,6 +35,10 @@ LONG_CONTEXT_FROM = 200_000
 # model id -> short/long rates. Each rate triple is
 # (input, cached_input, output) USD per 1,000,000 tokens.
 PRICE_TABLE: dict[str, dict[str, tuple[Decimal, Decimal, Decimal]]] = {
+    "grok-4.6": {
+        "short": (Decimal("2.00"), Decimal("0.50"), Decimal("6.00")),
+        "long": (Decimal("4.00"), Decimal("1.00"), Decimal("12.00")),
+    },
     "grok-4.7": {
         "short": (Decimal("2.00"), Decimal("0.50"), Decimal("6.00")),
         "long": (Decimal("4.00"), Decimal("1.00"), Decimal("12.00")),

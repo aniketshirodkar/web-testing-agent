@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from agent.findings.gate import keep_if_replay_fails
+from agent.findings.gate import keep_if_replay_fails, replay_result
 from agent.findings.model import Finding
 
 
@@ -17,16 +17,26 @@ class ReplayGateTests(unittest.TestCase):
         return handle.name
 
     def test_failing_script_is_kept(self):
-        path = self._write("import sys\nsys.exit(1)\n")
+        path = self._write("import sys\nsys.exit(42)\n")
         self.assertTrue(keep_if_replay_fails(path))
 
     def test_passing_script_is_rejected(self):
         path = self._write("print('reproduced nothing')\n")
         self.assertFalse(keep_if_replay_fails(path))
 
-    def test_missing_script_raises(self):
-        with self.assertRaises(FileNotFoundError):
-            keep_if_replay_fails("/tmp/does-not-exist-wta-replay.py")
+    def test_crash_or_missing_script_is_inconclusive(self):
+        self.assertEqual(replay_result("/tmp/does-not-exist-wta-replay.py"), "inconclusive")
+        self.assertEqual(replay_result(self._write("raise RuntimeError('setup')")), "inconclusive")
+
+    def test_isolated_environment(self):
+        path = self._write("import os, sys\nassert 'XAI_API_KEY' not in os.environ\nassert 'PYTHONPATH' not in os.environ\nassert 'seeds' not in os.environ['PATH']\nsys.exit(42)")
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"XAI_API_KEY": "fixture", "PYTHONPATH": "seeds", "PATH": "/fixture/seeds"}):
+            self.assertEqual(replay_result(path), "reproduced")
+
+    def test_timeout_before_browser_start_is_inconclusive(self):
+        self.assertEqual(replay_result(self._write("import time\ntime.sleep(15)"), timeout=0.05),
+                         "inconclusive")
 
     def test_finding_shape_numbers_fresh_session_steps(self):
         finding = Finding.from_dict(

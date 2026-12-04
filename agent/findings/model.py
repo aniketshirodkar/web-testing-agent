@@ -1,5 +1,6 @@
 """Finding shape. A finding is not confirmed until the replay gate keeps it."""
 
+import json
 import re
 from dataclasses import dataclass, field
 
@@ -117,7 +118,8 @@ class Finding:
             expected="" if raw.get("expected") is None else str(raw.get("expected")),
             actual="" if raw.get("actual") is None else str(raw.get("actual")),
             evidence=evidence,
-            replay_script="" if raw.get("replay_script") is None else str(raw.get("replay_script")),
+            replay_script=(json.dumps(raw["replay_script"]) if isinstance(raw.get("replay_script"), dict)
+                           else str(raw.get("replay_script") or "")),
             confidence=float(confidence),
         )
 

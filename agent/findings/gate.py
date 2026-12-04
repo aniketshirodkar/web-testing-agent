@@ -1,39 +1,48 @@
-"""Keep a finding only when its replay script fails on a restored app."""
+"""Execute a generated UI replay with a fresh working directory and environment."""
 
 import os
-import shlex
+from pathlib import Path
+import signal
 import subprocess
 import sys
+import tempfile
+
+# Only the explicit defect predicate in the generated replay returns this code.
+REPRODUCED = 42
 
 
-def keep_if_replay_fails(script_path: str) -> bool:
-    """Run script_path. Return True only when the process exits non-zero.
+def replay_result(script_path, timeout=60):
+    path = Path(script_path).resolve()
+    if not path.is_file() or timeout <= 0:
+        return "inconclusive"
+    env = {key: os.environ[key] for key in (
+        "SYSTEMROOT", "PLAYWRIGHT_BROWSERS_PATH", "LANG"
+    ) if key in os.environ}
+    if "PLAYWRIGHT_BROWSERS_PATH" not in env:
+        cache = Path.home() / ("Library/Caches" if sys.platform == "darwin" else ".cache")
+        env["PLAYWRIGHT_BROWSERS_PATH"] = str(cache / "ms-playwright")
+    with tempfile.TemporaryDirectory() as directory:
+        env.update(HOME=directory, TMPDIR=directory, PATH=os.defpath)
+        try:
+            process = subprocess.Popen(
+                [sys.executable, "-I", str(path)], cwd=directory, env=env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            try:
+                status = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                return "inconclusive"
+            finally:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+        except OSError:
+            return "inconclusive"
+    return {REPRODUCED: "reproduced", 0: "absent"}.get(status, "inconclusive")
 
-    Exit 0 means the script did not reproduce the bug, so the finding is
-    not kept. A missing script raises FileNotFoundError. Tests pass a tiny
-    local script; this does not start Plane.
-    """
-    path = os.path.abspath(os.fspath(script_path))
-    if not os.path.isfile(path):
-        raise FileNotFoundError(f"replay script not found: {path}")
-    completed = subprocess.run(
-        _command(path),
-        cwd=os.path.dirname(path) or None,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    return completed.returncode != 0
 
-
-def _command(path: str) -> list[str]:
-    with open(path, "rb") as handle:
-        first = handle.readline(256)
-    if first.startswith(b"#!"):
-        interpreter = first[2:].decode("utf-8", "replace").strip()
-        if interpreter:
-            return [*shlex.split(interpreter), path]
-    if path.endswith(".py"):
-        return [sys.executable, path]
-    return ["/bin/bash", path]
+def keep_if_replay_fails(script_path, timeout=60):
+    return replay_result(script_path, timeout) == "reproduced"

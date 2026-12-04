@@ -45,7 +45,7 @@ seed-12 is unchanged. A guest still cannot create a work item.
 
 Exit `1` while the defect is present. Exit `0` when the behavior is correct. Exit `2` when an account, a tool, or a setup step is missing. The decoy script exits `1` only if a guest is allowed to create a work item. That would mean the correct denial had been removed.
 
-They are **unverified**. They were not run against localhost:8080, because several of them create or change projects, work items, and comments. The check that was run is `python3 -m py_compile` on the oracle files and on the patched API modules.
+The table above records the original v1 check. The revised seed-04 oracle opens the project list and checks the browser-computed name. Seed-06 double-clicks the submit control and counts distinct persisted IDs while the request context is live. Both revised scripts exited 2 at Chromium startup in the restricted review workspace. Their defect status remains unconfirmed.
 
 Accounts come from the environment, not from this repo. Do not commit them.
 

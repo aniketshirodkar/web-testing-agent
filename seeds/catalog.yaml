@@ -61,7 +61,7 @@ seeds:
     release: v1
     status: deployed
     expected: The required project name control has an accessible name.
-    actual: The create-project name input is a native required input with no label and no aria-label. axe label fails. Placeholder text is not a name.
+    actual: The required input has a placeholder and lacks an explicit label. Whether its computed accessible name is empty requires live verification.
     patch: apps/web/components/project/create/common-attributes.tsx
     oracle: seeds/oracles/seed_04_unlabeled_name.py
 

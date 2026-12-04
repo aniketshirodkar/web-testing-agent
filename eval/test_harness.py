@@ -75,8 +75,8 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(recall_rows[0], ["config", "run", "recall", "cost"])
         self.assertEqual(curve_rows[0], ["run_index", "recall", "cost"])
         self.assertEqual(len(recall_rows), 13)
-        self.assertEqual(len(curve_rows), 13)
-        self.assertEqual([row[0] for row in curve_rows[1:]], [str(i) for i in range(1, 13)])
+        self.assertEqual(len(curve_rows), 4)
+        self.assertEqual([row[0] for row in curve_rows[1:]], [str(i) for i in range(1, 4)])
         scripted_costs = [float(row[3]) for row in recall_rows[1:] if row[0] == "scripted"]
         self.assertEqual(scripted_costs, [0.0, 0.0, 0.0])
         for row, record in zip(recall_rows[1:], result["rows"]):

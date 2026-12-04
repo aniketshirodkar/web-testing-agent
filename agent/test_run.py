@@ -199,7 +199,7 @@ class RunEntrypointTest(unittest.TestCase):
         self._execute(runner, mode="cold")
         self.assertEqual(runner.kwargs, {"memory_mode": "cold", "brief": load_brief("cold")})
 
-    def test_naive_prompt_is_one_sentence_and_still_passes_journeys(self):
+    def test_naive_prompt_is_one_sentence_and_omits_journeys(self):
         runner = _runner_with_memory()
         self._execute(runner, mode="naive")
         raw = NAIVE_PROMPT_PATH.read_text(encoding="utf-8")
@@ -211,7 +211,7 @@ class RunEntrypointTest(unittest.TestCase):
         self.assertNotEqual(runner.captured["brief"], load_brief("warm"))
         self.assertFalse(runner.captured["use_memory"])
         self.assertEqual(runner.captured["memory_mode"], "cold")
-        self.assertEqual(runner.captured["journeys"], list(JOURNEYS))
+        self.assertEqual(runner.captured["journeys"], [])
 
     def test_memory_kwargs_are_omitted_when_the_signature_rejects_them(self):
         runner = _runner_without_memory()

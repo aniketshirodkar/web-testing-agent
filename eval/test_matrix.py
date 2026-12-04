@@ -57,6 +57,16 @@ class MatrixTest(unittest.TestCase):
             text = (out_dir / "results.md").read_text(encoding="utf-8")
             self.assertIn("| tiny | 1 |", text)
 
+    def test_execute_with_key_still_reports_not_run(self):
+        from unittest.mock import patch
+        from eval.matrix import main
+        from contextlib import redirect_stdout
+        from io import StringIO
+        output = StringIO()
+        with patch.dict(os.environ, {"XAI_API_KEY": "fixture"}), redirect_stdout(output):
+            self.assertEqual(main(["--execute"]), 2)
+        self.assertIn("NOT_RUN", output.getvalue())
+
     def test_execute_without_key_exits_2(self):
         proc = subprocess.run(
             [sys.executable, "-m", "eval.matrix", "--execute"],

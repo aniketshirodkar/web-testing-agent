@@ -11,7 +11,7 @@ discovered. A run number may be given as "run"; otherwise it is assigned
 within the config.
 
 Writes results.md, recall_vs_cost.csv (config, run, recall, cost), and
-learning_curve.csv (run_index, recall, cost). run_index is the 1-based
+learning_curve.csv (run_index, recall, cost). Its index is the 1-based
 position of the run in the file. Plots PNGs with matplotlib when it
 imports. If matplotlib is missing, writes the same charts with a small
 stdlib PNG encoder. CSVs are always written.
@@ -231,11 +231,17 @@ def write_recall_vs_cost_csv(path, rows):
             writer.writerow([row["config"], row["run"], _csv_number(row["recall"]), _csv_number(row["cost"])])
 
 
+def learning_runs(rows):
+    """Only successive warm runs share the retained store."""
+    warm = (row for row in rows if row["config"] == "warm")
+    return [dict(row, run_index=index) for index, row in enumerate(warm, 1)]
+
+
 def write_learning_curve_csv(path, rows):
     with Path(path).open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["run_index", "recall", "cost"])
-        for row in rows:
+        for row in learning_runs(rows):
             writer.writerow([row["run_index"], _csv_number(row["recall"]), _csv_number(row["cost"])])
 
 
@@ -327,13 +333,13 @@ def _write_matplotlib_charts(out_dir, rows):
     plt.close(figure)
 
     figure, axis = plt.subplots(figsize=(7.2, 4.6))
-    pairs = _finite_pairs(rows, "run_index", "recall")
+    pairs = _finite_pairs(learning_runs(rows), "run_index", "recall")
     if pairs:
         xs, ys = zip(*pairs)
         axis.plot(xs, ys, marker="o", color="#1f77b4")
     axis.set_xlabel("run index")
     axis.set_ylabel("seeded recall")
-    axis.set_title("Recall across recorded runs")
+    axis.set_title("Recall across warm agent runs")
     axis.set_ylim(-0.05, 1.05)
     axis.grid(True, alpha=0.3)
     figure.tight_layout()
@@ -466,7 +472,7 @@ def _write_stdlib_charts(out_dir, rows):
     _draw_scatter(out_dir / "recall_vs_cost.png", rows, "cost", "recall", y_floor=-0.05, y_ceiling=1.05)
     _draw_scatter(
         out_dir / "learning_curve.png",
-        rows,
+        learning_runs(rows),
         "run_index",
         "recall",
         y_floor=-0.05,

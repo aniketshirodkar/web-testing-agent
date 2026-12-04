@@ -28,11 +28,11 @@ def _write_site(root, files):
 
 
 class FixtureCrawlTest(unittest.TestCase):
-    def test_fixture_finds_the_four_issues(self):
+    def test_fixture_finds_the_observable_issues(self):
         findings = crawl(FIXTURES)
         self.assertEqual(
             [item["category"] for item in findings],
-            ["broken_link", "console_error", "accessibility", "form_fuzz"],
+            ["broken_link", "console_error", "accessibility"],
         )
         for finding in findings:
             self.assertTrue(REQUIRED <= set(finding))
@@ -40,7 +40,7 @@ class FixtureCrawlTest(unittest.TestCase):
             self.assertNotIn("example.com", json.dumps(finding))
         json.dumps(findings)
 
-        broken, console, access, form = findings
+        broken, console, access = findings
         self.assertIn("missing.html", broken["actual"])
         self.assertEqual(broken["severity"], "minor")
         self.assertEqual(
@@ -52,26 +52,13 @@ class FixtureCrawlTest(unittest.TestCase):
         self.assertIn("no label", access["actual"])
         self.assertEqual(access["severity"], "major")
 
-        evidence = form["evidence"]
-        self.assertEqual(evidence["page"], "form.html")
-        self.assertEqual(evidence["method"], "post")
-        self.assertEqual(evidence["action"], "/contact")
-        self.assertEqual(evidence["fields"], ["email", "note"])
-        self.assertEqual(len(evidence["payloads"]), 4)
-        self.assertEqual(FUZZ_VALUES, ("", "a" * 200, "-1", "'><x>"))
-        for payload, value in zip(evidence["payloads"], FUZZ_VALUES):
-            self.assertEqual(payload, {"email": value, "note": value})
-        self.assertEqual(len(evidence["payloads"][1]["email"]), 200)
-        self.assertEqual(set(evidence["payloads"][1]["email"]), {"a"})
-        self.assertEqual(form["severity"], "cosmetic")
-
     def test_depth_limit_stops_at_the_start_page(self):
         only_start = crawl(FIXTURES, depth_limit=0)
         self.assertEqual([item["category"] for item in only_start], ["broken_link"])
         reached = crawl(FIXTURES, depth_limit=1)
         self.assertEqual(
             Counter(item["category"] for item in reached),
-            Counter(broken_link=1, console_error=1, accessibility=1, form_fuzz=1),
+            Counter(broken_link=1, console_error=1, accessibility=1),
         )
 
     def test_negative_depth_is_rejected(self):
@@ -85,7 +72,7 @@ class FixtureCrawlTest(unittest.TestCase):
         with mock.patch("baselines.scripted.crawl._urllib_fetch", boom):
             with mock.patch("urllib.request.urlopen", boom):
                 findings = crawl(FIXTURES)
-        self.assertEqual(len(findings), 4)
+        self.assertEqual(len(findings), 3)
 
     def test_other_checks_and_same_origin_on_a_temp_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -367,22 +354,24 @@ class BrowserCrawlTest(unittest.TestCase):
         self.assertTrue(REQUIRED <= set(console))
         self.assertNotIn("ignore-me", json.dumps(findings))
 
-        form = next(item for item in findings if item["category"] == "form_fuzz")
-        self.assertEqual(form["severity"], "cosmetic")
-        self.assertEqual(form["evidence"]["field"], "email")
-        self.assertEqual(form["evidence"]["values"], list(FUZZ_VALUES))
-        self.assertFalse(form["evidence"]["submitted"])
-        self.assertEqual(form["evidence"]["values"][0], "")
-        self.assertEqual(len(form["evidence"]["values"][1]), 200)
-        self.assertEqual(set(form["evidence"]["values"][1]), {"a"})
-        self.assertEqual(form["evidence"]["values"][2], "-1")
-        self.assertTrue(any(char in form["evidence"]["values"][3] for char in "'\""))
-        self.assertIn("email", form["actual"])
-        self.assertIn("did not submit", form["actual"])
+        self.assertFalse(any(item["category"] == "form_fuzz" for item in findings))
         filled = [value for selector, value in page.fills]
         self.assertEqual(filled[:4], list(FUZZ_VALUES))
         self.assertEqual(filled[4:], [""])
         self.assertTrue(all(selector == 'input[name="email"]' for selector, _value in page.fills))
+
+    def test_exception_during_fill_is_attributed_to_field_once(self):
+        page = _Page({START: {"status": 200, "dom": _empty_dom(text_fields=[
+            {"selector": "input", "name": "email", "value": ""}])}})
+        def fill(locator, value, **kwargs):
+            if value == "-1":
+                for handler in page.handlers["pageerror"]:
+                    handler("Cannot render validation message")
+        with mock.patch.object(_Locator, "fill", fill):
+            findings = crawl_browser(START, browser=_Browser(page))
+        self.assertEqual([f["category"] for f in findings], ["form_fuzz"])
+        self.assertEqual(findings[0]["evidence"]["field"], "email")
+        self.assertEqual(findings[0]["evidence"]["value"], "-1")
 
     def test_collects_network_a11y_and_broken_documents(self):
         page = _Page({
@@ -586,7 +575,7 @@ class BrowserCrawlTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(
             [item["category"] for item in json.loads(stdout.getvalue())],
-            ["broken_link", "console_error", "accessibility", "form_fuzz"],
+            ["broken_link", "console_error", "accessibility"],
         )
 
         with mock.patch("baselines.scripted.crawl.crawl", return_value=[]) as crawled, \

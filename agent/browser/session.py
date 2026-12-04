@@ -7,6 +7,7 @@ the run-relative path ``shots/NNN.png``.
 
 from __future__ import annotations
 
+import re
 import time
 import urllib.parse
 from pathlib import Path
@@ -215,6 +216,7 @@ class BrowserSession:
         self._last_screenshot: Path | None = None
         self._playwright = None
         self._browser = None
+        self._journey_events = {}
         self._slots: dict[str, dict] = {}
         self._role: str | None = None
         self._wired: set[int] = set()
@@ -305,6 +307,7 @@ class BrowserSession:
                 playwright.stop()
             except Exception:
                 pass
+        self._journey_events.clear()
         self._wired.clear()
         self._console.clear()
         self._failed.clear()
@@ -469,6 +472,8 @@ class BrowserSession:
             "console_errors": console_errors,
             "failed_requests": failed_requests,
             "accessibility_summary": summary,
+            **({"journey_events": self._journey_events.pop(id(page.context))}
+               if id(page.context) in self._journey_events else {}),
         }
 
     def _shoot(self, page) -> str:
@@ -482,7 +487,10 @@ class BrowserSession:
 
     def _accessibility(self, page) -> str:
         try:
-            text = page.aria_snapshot(timeout=self.timeout_ms) or ""
+            snapshot = getattr(page, "aria_snapshot", None)
+            if snapshot is None:
+                snapshot = page.locator("body").aria_snapshot
+            text = snapshot(timeout=self.timeout_ms) or ""
         except Exception:
             text = ""
         return _truncate(text, _A11Y_LIMIT_BYTES)
@@ -516,6 +524,7 @@ class BrowserSession:
         self._wired.add(key)
         page.on("console", self._on_console)
         page.on("response", self._on_response)
+        page.on("requestfinished", self._on_finished)
         page.on("dialog", _accept_dialog)
 
     def _on_console(self, msg) -> None:
@@ -531,6 +540,61 @@ class BrowserSession:
             self._console.append((_context_id(page), text))
         except Exception:
             return
+
+    def _on_finished(self, request):
+        """Store minimal facts for scoring. Ignore all unrelated response bodies."""
+        url = urllib.parse.urlsplit(request.url)
+        origin = urllib.parse.urlsplit(self.base_url)
+        if (url.scheme, url.netloc) != (origin.scheme, origin.netloc):
+            return
+        path = url.path
+        if not (path == "/api/users/me/" or re.fullmatch(
+            r"/api/workspaces/[^/]+/projects/(?:details/|[^/]+/(?:"
+            r"(?:issues|work-items)/(?:[^/]+/(?:(?:comments|history)/)?)?|cycles/[^/]+/cycle-issues/))?", path
+        )):
+            return
+        try:
+            owner = _context_id(request.frame.page)
+        except Exception:
+            return
+        if owner is None:
+            return
+        response = request.response()
+        if response is None:
+            return
+        try:
+            body = response.json()
+        except Exception:
+            body = None
+        rows = body.get("results", [body]) if isinstance(body, dict) else body
+
+        def fields(row):
+            result = {}
+            for key in ("id", "name", "state", "description_html", "issue", "email", "created_by"):
+                value = row.get(key)
+                if isinstance(value, str):
+                    result[key] = value.lower() if key == "email" else value[:2048]
+            return result
+
+        event = {"method": request.method, "path": path, "status": response.status,
+                 "rows": [fields(row) for row in rows[:250] if isinstance(row, dict)]
+                         if isinstance(rows, list) else []}
+        if request.method == "GET" and path.endswith("/cycle-issues/"):
+            event["complete_list"] = isinstance(body, list) and len(body) <= 250
+        if request.method in ("POST", "PUT", "PATCH"):
+            try:
+                data = request.post_data_json
+            except Exception:
+                data = None
+            if isinstance(data, dict):
+                event["changes"] = {k: v for k, v in fields(data).items()
+                                    if k in ("name", "state", "description_html")}
+                issues = data.get("issues")
+                if isinstance(issues, list):
+                    event["added"] = [v for v in issues[:100] if isinstance(v, str)]
+        bucket = self._journey_events.setdefault(owner, [])
+        if len(bucket) < 128:
+            bucket.append(event)
 
     def _on_response(self, response) -> None:
         try:
@@ -624,11 +688,13 @@ def _url_source(target, value) -> str | None:
 
 
 def _resolve_url(base_url: str, raw: str) -> str:
-    text = raw.strip()
-    if text.startswith(("http://", "https://", "about:")):
-        return text
-    base = base_url.rstrip("/") + "/"
-    return urllib.parse.urljoin(base, text.lstrip("/"))
+    base = urllib.parse.urlsplit(base_url)
+    destination = urllib.parse.urljoin(base_url.rstrip("/") + "/", raw.strip())
+    target = urllib.parse.urlsplit(destination)
+    if (target.scheme not in ("http", "https") or (target.scheme, target.netloc) !=
+            (base.scheme, base.netloc) or "\\" in destination or target.username is not None):
+        raise ValueError("Navigation must stay on the configured application origin")
+    return destination
 
 
 def _parse_wait_ms(value) -> int:

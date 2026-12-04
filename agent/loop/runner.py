@@ -7,16 +7,18 @@ caller passes a ModelClient that has XAI_API_KEY.
 
 import json
 import os
-import re
 import time
 import urllib.parse
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 
-from agent.findings.gate import keep_if_replay_fails
+from agent.findings.gate import replay_result
+from agent.findings.replay import make_replay
 from agent.findings.model import Finding
+from agent.loop.coverage import covered_journeys
 from agent.loop.model import ModelResponse, conservative_worst_case_usd
 from agent.loop.shape import (
     ACTION_TYPES,
@@ -41,16 +43,12 @@ _PHASE_NOTE = {
     "plan": "Choose the first move, or type none once the plan is in intent.",
     "explore": "Open the app and look around. type none when the main surfaces are seen.",
     "journey": (
-        "Walk the journeys in order. When a step finishes a journey, set "
-        "journey_completed to that journey's exact name. The step must land "
-        "on a real page, not the base origin and not a sign-in URL. "
-        "Sign in counts only after admin, member, and guest have each opened "
-        "a /qa/ page. type none when each journey has been attempted."
+        "Walk the brief's journeys through the visible UI. Reopen the list or item to confirm saved "
+        "changes and verify the account for each role. Use none after attempting the journeys."
     ),
     "adversarial": (
-        "Leave the happy path. back, refresh, new_tab, and switch_tab are "
-        "allowed, and so is an action type outside the supported list. "
-        "type none when finished."
+        "Exercise ordinary UI edge cases: invalid form input, back, refresh, double submit and two tabs. "
+        "Use visible controls and application links. Use none when finished."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -65,7 +63,6 @@ _ACTION_SYSTEM = (
     "value is text to type or an option to select. "
     "Use empty strings when a field is unused. "
     "intent is one short sentence. "
-    "Set journey_completed to a journey's exact name on the step that finishes it. "
     "Use none when this phase is finished."
 )
 
@@ -79,14 +76,26 @@ _REVIEW_SYSTEM = (
     "replay_script, and confidence from 0 to 1. "
     "steps are numbered and start from a fresh session, not from the current page. "
     "evidence has screenshot_paths, console, network, and trace_step_ids. "
-    "replay_script is Python source, or a path to a script, that exits non-zero "
-    "when the bug is present."
+    'replay_script is a JSON string encoding {"steps":[1,2],"field":"console_errors","contains":"exact observed symptom"}. '
+    "Select successful recorded UI steps starting at fresh browser navigation, including sign-in. "
+    "End on the evidence step. Use accessibility_summary, console_errors or failed_requests."
+)
+
+_BROWSER_PROTOCOL = (
+    'Browser interface: return JSON with type, target, value and intent. '
+    'Supported operations: click, type, select, navigate, back, refresh, new_tab, switch_tab, switch_role, wait. '
+    'To finish return type none and findings with id, title, severity, category, role, account_email, steps, '
+    'expected, actual, evidence, confidence and replay_script. Evidence includes trace_step_ids. '
+    'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests",'
+    'contains:"observed symptom"}.'
 )
 
 _REPORT_SYSTEM = (
     "You are closing a QA run. Reply with one JSON object only. "
     '{"type":"none","target":"","value":"","intent":"...","what_to_test_next":["..."]} '
-    "what_to_test_next is a short list of journeys or risks still worth running."
+    "what_to_test_next is a short list of journeys or risks still worth running. "
+    "Optionally include memory_notes, each with layer (app or policy), title, body, and trace_step_ids. "
+    "Describe a UI lesson supported by the cited steps. Keep policy transferable. Omit credentials and personal data."
 )
 
 
@@ -123,6 +132,7 @@ def run(
     memory=None,
     memory_mode: str = "warm",
     use_memory: bool = True,
+    naive: bool = False,
 ) -> RunResult:
     """Walk plan, explore, journey, adversarial, review, report.
 
@@ -162,7 +172,13 @@ def run(
     memory_started = False
     active_role = _observed_role(browser, "")
 
-    if memory is not None:
+    phases = ("explore",) if naive else PHASES
+    directory = Path(trace_path).parent
+    if memory is not None and use_memory:
+        if memory_mode == "warm":
+            memory.snapshot(directory / "memory-start")
+        else:
+            (directory / "memory-start").mkdir(exist_ok=True)
         memory.begin_run()
         memory_started = True
         if use_memory and memory_mode == "warm":
@@ -170,8 +186,8 @@ def run(
             memory_text = loaded if isinstance(loaded, str) else ""
 
     try:
-        while phase_index < len(PHASES):
-            phase = PHASES[phase_index]
+        while phase_index < len(phases):
+            phase = phases[phase_index]
             if step_count >= max_steps:
                 stop_reason = "max_steps"
                 break
@@ -182,7 +198,16 @@ def run(
             messages = _messages(
                 purpose, phase, brief, journeys, history, memory_text
             )
-            prompt_characters = sum(len(item.get("content") or "") for item in messages)
+            if naive:
+                messages = [
+                    {"role": "system", "content": _BROWSER_PROTOCOL},
+                    {"role": "user", "content": brief},
+                    {"role": "system", "content": json.dumps({
+                        "browser_url": _base_url(browser),
+                        "observations": [_compact(row) for row in history[-10:]],
+                    })},
+                ]
+            prompt_characters = sum(len(item["content"].encode("utf-8")) + 64 for item in messages) + 256
             projected = _project(worst_case_cost, prompt_characters)
             last_projection = projected
             remaining = max(0.0, budget - spent)
@@ -224,8 +249,12 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
-        findings = _keep_findings(findings, trace_path)
-        covered = _covered_journeys(journeys, history, _base_url(browser))
+        findings, verdicts = _keep_findings(findings, directory, history, _base_url(browser), started + time_cap, clock)
+        if clock() - started >= time_cap and stop_reason == "completed":
+            stop_reason = "time_cap"
+        for filename, data in (("findings.json", [f.to_dict() for f in findings]), ("replay-results.json", verdicts)):
+            (directory / filename).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        covered = covered_journeys(journeys, history, _base_url(browser), brief)
         upcoming = _next_tests(journeys, covered, next_tests, stop_reason)
         phase_costs, model_costs = _cost_rollups(history)
         write_summary(
@@ -249,6 +278,9 @@ def run(
             cost_by_model=model_costs,
         )
         if memory_started:
+            _retain(memory, history, covered, _base_url(browser), brief)
+            if (directory / "memory").resolve() != Path(memory.root).resolve():
+                memory.snapshot(directory / "memory")
             _write_memory_diff(memory, trace_path)
 
     return RunResult(
@@ -324,6 +356,7 @@ def _compact(record: dict) -> dict:
         "url": observation.get("url"),
         "status": observation.get("status"),
         "screenshot": observation.get("screenshot"),
+        "accessibility_summary": observation.get("accessibility_summary", ""),
         "console_errors": list(observation.get("console_errors") or [])[:5],
         "failed_requests": list(observation.get("failed_requests") or [])[:5],
         "outcome": record["outcome"],
@@ -430,6 +463,8 @@ def _apply_response(
         finding_ids=finding_ids,
         role=current,
     )
+    if phase == "report" and isinstance(payload.get("memory_notes"), list):
+        record["memory_notes"] = payload["memory_notes"][:4]
     completed = payload.get("journey_completed")
     if isinstance(completed, str) and completed:
         record["journey_completed"] = completed
@@ -501,75 +536,6 @@ def _base_url(browser) -> str:
     return _DEFAULT_BASE_URL
 
 
-def _covered_journeys(journeys: list[str], history: list[dict], base_url: str) -> list[str]:
-    # A name in an intent is not coverage. Sign-in also needs every role in /qa/.
-    roles_ready = _sign_in_roles_ready(history)
-    covered = []
-    for journey in journeys:
-        if not _journey_marked(journey, history, base_url):
-            continue
-        if _is_sign_in_journey(journey) and not roles_ready:
-            continue
-        covered.append(journey)
-    return covered
-
-
-def _is_sign_in_journey(name: str) -> bool:
-    return " ".join(name.casefold().split()) == "sign in"
-
-
-def _journey_marked(journey: str, history: list[dict], base_url: str) -> bool:
-    for step in history:
-        if step.get("journey_completed") != journey:
-            continue
-        if step.get("outcome") != "ok":
-            continue
-        url = (step.get("observation") or {}).get("url")
-        if _url_shows_progress(url, base_url):
-            return True
-    return False
-
-
-def _url_shows_progress(url, base_url: str) -> bool:
-    if not isinstance(url, str) or url.strip() == "":
-        return False
-    if "sign-in" in url:
-        return False
-    if _is_base_origin(url, base_url):
-        return False
-    return True
-
-
-def _is_base_origin(url: str, base: str) -> bool:
-    left = urllib.parse.urlsplit(url.strip())
-    right = urllib.parse.urlsplit(base.strip())
-    if left.scheme.casefold() != right.scheme.casefold():
-        return False
-    if not left.hostname or not right.hostname:
-        return False
-    if left.hostname.casefold() != right.hostname.casefold():
-        return False
-    if left.port != right.port:
-        return False
-    if left.query != right.query or left.fragment != right.fragment:
-        return False
-    return left.path.rstrip("/") == right.path.rstrip("/")
-
-
-def _sign_in_roles_ready(history: list[dict]) -> bool:
-    seen = set()
-    for step in history:
-        if step.get("outcome") != "ok":
-            continue
-        role = step.get("role")
-        if role not in _KNOWN_ROLES:
-            continue
-        url = (step.get("observation") or {}).get("url")
-        if isinstance(url, str) and "/qa/" in url and "sign-in" not in url:
-            seen.add(role)
-    return seen == set(_KNOWN_ROLES)
-
-
 def _next_tests(journeys, covered, model_next, stop_reason) -> list[str]:
     covered_set = set(covered)
     missed = [journey for journey in journeys if journey not in covered_set]
@@ -608,73 +574,66 @@ def _cost_rollups(history: list[dict]) -> tuple[list[tuple[str, float]], list[tu
     )
 
 
-def _keep_findings(findings: list[Finding], trace_path: str) -> list[Finding]:
-    directory = os.path.dirname(trace_path) or "."
-    replays_dir = os.path.join(directory, "replays")
-    kept: list[Finding] = []
-    seen: set[tuple[str, str, str]] = set()
+def _keep_findings(findings, directory, history, base_url, deadline, clock):
+    kept = []
+    verdicts = []
+    seen = set()
     for finding in findings:
-        try:
-            path = _materialize_replay(finding, replays_dir)
-            if not path:
-                continue
-            if not keep_if_replay_fails(path):
-                continue
-        except Exception:
-            continue
-        key = (
-            _normalize_finding_text(finding.title),
-            _normalize_finding_text(finding.category),
-            _normalize_finding_text(finding.actual),
-        )
+        verdict = "inconclusive"
+        key = tuple(" ".join(value.casefold().split()) for value in
+                    (finding.title, finding.category, finding.actual))
         if key in seen:
+            verdict = "duplicate"
+        elif clock() < deadline:
+            path = make_replay(finding, history, base_url, directory / "replays")
+            if path:
+                verdict = replay_result(path, timeout=min(60, deadline - clock()))
+                if verdict == "reproduced":
+                    seen.add(key)
+                    finding.replay_script = str(path.relative_to(directory))
+                    kept.append(finding)
+        verdicts.append({"id": finding.id, "verdict": verdict})
+    return kept, verdicts
+
+
+def _retain(memory, history, covered, base_url, brief):
+    routes = set()
+    origin = urllib.parse.urlsplit(base_url)
+    for row in history:
+        obs = row["observation"]
+        url = urllib.parse.urlsplit(obs.get("url") or "")
+        if (row["outcome"] == "ok" and (url.scheme, url.netloc) == (origin.scheme, origin.netloc)
+                and obs.get("accessibility_summary") and obs.get("status") in (None, 200)):
+            routes.add(url.path or "/")
+    if routes:
+        body = "Observed UI paths:\n" + "\n".join("- " + route for route in sorted(routes)[:30])
+        if covered:
+            body += "\nVerified journeys: " + ", ".join(covered)
+        if body not in memory.load("warm", "app"):
+            try:
+                memory.save_note("app", "Observed pages and completed journeys", body)
+            except ValueError:
+                pass
+    evidence = {row["step"] for row in history if row["outcome"] == "ok"}
+    sensitive = {cell.strip() for line in brief.splitlines() if "@" in line
+                 for cell in line.strip("|").split("|")[1:3] if cell.strip()}
+    for note in history[-1].get("memory_notes", []) if history else []:
+        if not isinstance(note, dict) or note.get("layer") not in ("app", "policy"):
             continue
-        seen.add(key)
-        finding.replay_script = path
-        kept.append(finding)
-    return kept
-
-
-def _normalize_finding_text(text: str) -> str:
-    return " ".join(str(text).casefold().split())
-
-
-def _materialize_replay(finding: Finding, replays_dir: str) -> str | None:
-    raw = finding.replay_script
-    if not isinstance(raw, str) or raw.strip() == "":
-        return None
-    candidate = raw.strip()
-    if os.path.isfile(candidate):
-        return os.path.abspath(candidate)
-    # A missing path is not source. An empty or missing script drops the finding.
-    if _looks_like_path(candidate):
-        return None
-    os.makedirs(replays_dir, exist_ok=True)
-    path = _unique_replay_path(replays_dir, finding.id)
-    text = raw if raw.endswith("\n") else raw + "\n"
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
-    return path
-
-
-def _looks_like_path(text: str) -> bool:
-    if "\n" in text or "\r" in text:
-        return False
-    if text.startswith(("/", "./", "../", "~")):
-        return True
-    if "/" in text or "\\" in text:
-        return True
-    return text.endswith((".py", ".sh", ".bash", ".zsh", ".js"))
-
-
-def _unique_replay_path(directory: str, finding_id: str) -> str:
-    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", finding_id).strip(".-") or "finding"
-    path = os.path.join(directory, safe + ".py")
-    number = 2
-    while os.path.exists(path):
-        path = os.path.join(directory, f"{safe}-{number}.py")
-        number += 1
-    return path
+        ids = note.get("trace_step_ids")
+        if not isinstance(ids, list) or not ids or any(type(i) is not int or i not in evidence for i in ids):
+            continue
+        title, body = note.get("title"), note.get("body")
+        if not isinstance(title, str) or not isinstance(body, str):
+            continue
+        if len(title) > 90 or len(body) > 800 or any(secret in title + body for secret in sensitive):
+            continue
+        layer = note["layer"]
+        if body not in memory.load("warm", layer):
+            try:
+                memory.save_note(layer, title, body)
+            except ValueError:
+                continue
 
 
 def _write_memory_diff(memory, trace_path: str) -> None:

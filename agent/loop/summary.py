@@ -120,9 +120,9 @@ def _render(
         ),
     )[:5]
     if not top:
-        lines.append("None. A finding is listed only when its replay script exits non-zero.")
+        lines.append("None. A finding is listed only when its replay observes the reported symptom.")
     else:
-        lines.append("Kept because each replay script exited non-zero.")
+        lines.append("Kept because each replay observed the reported symptom.")
         lines.append("")
         for index, finding in enumerate(top, start=1):
             title = _clip(finding.get("title") or finding.get("id") or "untitled", 120)

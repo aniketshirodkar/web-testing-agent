@@ -1,8 +1,8 @@
 # Findings
 
-A finding is a single defect written so someone else can replay it from a fresh session. The loop may propose findings during review. A finding is kept only after its replay script exits non-zero on a restored app.
+The runner saves every confirmed report in `findings.json` and the verdict for each candidate in `replay-results.json`. Replay plans select successful action step IDs from the trace and one observed symptom in the final step. The runner builds a standalone Python script using the same Playwright adapter. Each replay starts in a fresh browser context against the configured instance and shares its current database state.
 
-`keep_if_replay_fails(script_path)` runs that script and returns true only when the exit code is non-zero. Exit 0 means the bug did not reproduce, so the finding is dropped. The gate does not start Plane. Tests pass a tiny local script.
+Run an exported script with `python -I replays/<id>.py` from the run directory with Playwright and Chromium installed. Exit 42 confirms the recorded symptom, exit 0 indicates absence, and exit 2 indicates an inconclusive run. The gate treats other exits, crashes and timeouts as inconclusive. A human determines whether the symptom constitutes a valid defect.
 
 Fields:
 
@@ -20,5 +20,3 @@ Fields:
 | evidence | Screenshot paths, console lines, network failures, and trace step ids |
 | replay_script | Path of the script the gate runs |
 | confidence | Number from 0 to 1 |
-
-The QA summary can list proposed findings before the gate runs. Treat those as unconfirmed until `keep_if_replay_fails` returns true.

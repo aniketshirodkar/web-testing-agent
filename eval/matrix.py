@@ -1,27 +1,19 @@
 """Score a JSON run file with the eval harness.
 
 ``--runs`` and ``--out`` only score. ``--execute`` does not start the live
-matrix and does not open a socket. Live runs wait until the entrypoint lands.
+matrix. Exit code 2 means no experiment ran.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 
-_LIVE_MESSAGE = "Live execution is not run from this command until the entrypoint lands."
-
-
-def _api_key_present():
-    return bool(os.environ.get("XAI_API_KEY", "").strip())
+_LIVE_MESSAGE = "NOT_RUN: the scored matrix is not run from this command. Use --runs to score recorded runs."
 
 
 def _execute():
-    """Check the key and refuse live execution. No socket is opened."""
     print(_LIVE_MESSAGE)
-    if not _api_key_present():
-        return 2
-    return 0
+    return 2
 
 
 def main(argv=None):

@@ -6,8 +6,8 @@ model pages linked there:
 
 - grok-4.3 is the fast model ("Fast, reliable model with strong tool
   calling and instruction following"). Action choice uses it.
-- grok-4.7 is the stronger model (flagship; "the most capable model
-  we've built"). Review and finding text use it.
+- grok-4.6 reviews the run. grok-4.7 is the flagship and writes the
+  closing report. Both use the same text rates on the 2026-12-03 models page.
 
 Prices below are the text rates on that page, USD per token.
 A prompt of 200_000 tokens or more is billed entirely at the long-context
@@ -25,11 +25,12 @@ BASE_URL = "https://api.x.ai/v1"
 CHAT_COMPLETIONS_PATH = "/chat/completions"
 
 FAST_MODEL = "grok-4.3"
+REVIEW_MODEL = "grok-4.6"
 STRONG_MODEL = "grok-4.7"
 
 MODEL_FOR_PURPOSE = {
     "action": FAST_MODEL,
-    "review": STRONG_MODEL,
+    "review": REVIEW_MODEL,
     "finding": STRONG_MODEL,
     "report": STRONG_MODEL,
 }
@@ -45,6 +46,14 @@ RATES = {
         "input_long": 2.50 / 1_000_000,
         "cached_input_long": 0.40 / 1_000_000,
         "output_long": 5.00 / 1_000_000,
+    },
+    "grok-4.6": {
+        "input": 2.00 / 1_000_000,
+        "cached_input": 0.50 / 1_000_000,
+        "output": 6.00 / 1_000_000,
+        "input_long": 4.00 / 1_000_000,
+        "cached_input_long": 1.00 / 1_000_000,
+        "output_long": 12.00 / 1_000_000,
     },
     "grok-4.7": {
         "input": 2.00 / 1_000_000,
@@ -106,10 +115,9 @@ def conservative_worst_case_usd(prompt_characters: int = 0) -> float:
     """Worst-case USD for the next call, before it is sent.
 
     Uses grok-4.7 uncached rates. Input tokens are at least
-    DEFAULT_WORST_INPUT_TOKENS, or half the prompt's characters when that
-    is larger (two characters per token overestimates the real count).
+    DEFAULT_WORST_INPUT_TOKENS, or the UTF-8 byte bound supplied by the runner including message framing.
     """
-    guessed_input = max(DEFAULT_WORST_INPUT_TOKENS, int(prompt_characters) // 2)
+    guessed_input = max(DEFAULT_WORST_INPUT_TOKENS, int(prompt_characters))
     return cost_usd(STRONG_MODEL, guessed_input, 0, DEFAULT_WORST_OUTPUT_TOKENS)
 
 
@@ -142,6 +150,7 @@ class ModelClient:
         payload = {
             "model": model,
             "messages": messages,
+            "max_tokens": DEFAULT_WORST_OUTPUT_TOKENS,
             "response_format": {"type": "json_object"},
         }
         request = urllib.request.Request(

@@ -36,7 +36,7 @@ CONTRACT.md            shared build contract
 requirements.txt
 ```
 
-Tests sit next to the code as `test_*.py`, except `agent/memory/tests/`. `runs/` is gitignored. `agent/run` and a Dockerfile are not in this worktree. Other branches add them. See One-command run.
+Tests sit next to the code as `test_*.py`, except `agent/memory/tests/`. `runs/` is gitignored.
 
 ## Architecture
 
@@ -44,11 +44,11 @@ The agent is a black-box loop. It does not read the app source. Phases, in order
 
 Each run writes one JSONL trace, one JSON object per line. Screenshots are files the trace points at. `viewer/index.html` reads a JSONL file.
 
-The browser acts through accessible names, not a CSS dump of the page.
+The browser sends bounded accessibility snapshots to the model and resolves controls by accessible name.
 
-Memory is two Markdown layers, `app` and `policy`, 32 KB each. A cold load is empty. A warm load reads the files.
+Memory is two Markdown layers, `app` and `policy`, 32 KB each. Cold runs use a fresh run-local store. Warm runs load the shared store. The run folder holds before and after copies in `memory-start/` and `memory/`.
 
-A finding is kept only when its replay script exits non-zero. Exit 0 drops it.
+Each run writes complete reports to `findings.json` and candidate verdicts to `replay-results.json`. Replays start a fresh browser session and return 42 on the recorded symptom, 0 on absence, and 2 on setup failure. The gate also classifies crashes and timeouts as inconclusive.
 
 The budget is $4 and 40 minutes. If a run stops early, it still writes a partial summary.
 
@@ -58,7 +58,7 @@ The eval harness scores recall, precision, replay rate, journey coverage, page c
 
 ## Setup
 
-Plane is already running at http://localhost:8080. This repo does not start it.
+Setup assumes a separately running Plane instance at http://localhost:8080.
 
 ```bash
 python3 -m venv .venv
@@ -76,10 +76,10 @@ Journeys and accounts are in `brief/product-brief.md`.
 
 ## One-command run
 
-Other branches add `python -m agent.run` and the Docker image. Those files are not in this worktree yet.
+Set `XAI_API_KEY` in the runtime environment and choose a mode.
 
 ```bash
-python -m agent.run --mode warm|cold|naive --url http://localhost:8080 --live
+python -m agent.run --mode warm --url http://localhost:8080 --live
 ```
 
 `warm` loads memory. `cold` loads empty memory. `naive` is the one-prompt baseline.
@@ -103,17 +103,17 @@ docker run --rm -e XAI_API_KEY -v "$PWD/runs:/app/runs" -v "$PWD/memory:/app/mem
 - Traces are JSONL, one file per run, so a person can read a step and the viewer can load it without a server.
 - Plane v1.5.1 is Target A.
 - The tester is a separate repo from the app. The agent is not given the app source.
-- `grok-4.3` chooses actions. `grok-4.7` does review. The closing report also uses `grok-4.7`.
-- Replay-before-keep: a finding stays only after its replay script exits non-zero.
+- `grok-4.3` chooses actions. `grok-4.6` reviews the run. `grok-4.7` writes the closing report.
+- Replays use recorded browser actions and a symptom observed in the trace. The runner generates the Python script from those data.
 - Memory is Markdown, not a database, so a person can diff it.
 - Defects live on the Plane branch `defects/target-a`. That branch is not visible to the agent.
 
 ## Known limits
 
-- `XAI_API_KEY` is not configured, so no scored model run has been made.
+- `python -m eval.matrix --execute` returns `NOT_RUN` and exit 2. The scoring path accepts recorded, triaged runs.
 - `eval/results.md` on main is fixture output until a real matrix replaces it. The recall-vs-cost and learning-curve files next to it come from that fixture. No scored 12-run matrix has been made.
 - The running web and api containers are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a`. Target A v2 is source on `defects/target-a-v2` and is not the running app. Worker and beat-worker are still the official v1.5.1 backend image.
-- Journey coverage must not be counted from an intent substring.
+- Coverage uses authenticated, same-origin Plane traffic. Unobserved postconditions receive no credit.
 - The scripted crawler folder mode does not execute JavaScript. Browser mode is the live check. This tree's URL path fetches static HTML with urllib and is not that browser mode.
 - Target A v2 and a second app are not scored yet.
 - The web container allows 5000 static requests per minute so a fresh browser can sign in. Recreating `plane-app-web-1` from the official image restores 300. `target/README.md` has the command.

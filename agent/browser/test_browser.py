@@ -69,6 +69,9 @@ class FakeLocator:
         self.role = kwargs.get("role")
         self.exact = kwargs.get("exact", False)
 
+    def aria_snapshot(self, **kwargs):
+        return self.page.aria_snapshot(**kwargs)
+
     def count(self) -> int:
         return 1 if self.page.matches(self) else 0
 

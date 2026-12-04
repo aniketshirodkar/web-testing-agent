@@ -33,10 +33,6 @@ JOURNEYS = (
     "Guest is denied a change",
 )
 
-# Passed only when agent.loop.runner.run accepts them. This branch's runner
-# does not, yet. The loop branch adds them as keyword-only.
-_MEMORY_PARAMS = ("memory", "memory_mode", "use_memory")
-
 EXIT_OK = 0
 EXIT_FAIL = 1
 EXIT_NO_KEY = 2
@@ -122,8 +118,9 @@ def _call_runner(
         "memory": memory,
         "memory_mode": memory_mode,
         "use_memory": use_memory,
+        "naive": not use_memory,
     }
-    for name in _MEMORY_PARAMS:
+    for name in optional:
         if accepts_any_keyword or name in parameters:
             kwargs[name] = optional[name]
     return runner(brief, journeys, **kwargs)
@@ -150,10 +147,12 @@ def execute(
         raise ValueError(f"unknown mode {mode!r}")
     resolved_id, out_path, memory_path = resolve_layout(run_id, out, memory_dir)
     client = model if model is not None else _build_model()
-    brief = load_brief(mode)
+    brief = load_brief(mode).replace("http://localhost:8080", url.rstrip("/"))
     use_memory, memory_mode = memory_policy(mode)
     out_path.mkdir(parents=True, exist_ok=True)
-    store = memory if memory is not None else MemoryStore(memory_path)
+    if (out_path / "trace.jsonl").exists():
+        raise ValueError(f"Run already exists at {out_path}; choose a fresh run directory")
+    store = memory if memory is not None else MemoryStore(out_path / "cold-store" if mode == "cold" else memory_path)
     session = browser if browser is not None else BrowserSession(
         out_path,
         base_url=url,
@@ -166,7 +165,7 @@ def execute(
         return _call_runner(
             loop_run if runner is None else runner,
             brief=brief,
-            journeys=list(JOURNEYS),
+            journeys=[] if mode == "naive" else list(JOURNEYS),
             browser=session,
             model=client,
             trace_path=trace_path,

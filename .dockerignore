@@ -2,3 +2,6 @@
 runs
 memory
 **/__pycache__
+seeds/
+.git
+.env*

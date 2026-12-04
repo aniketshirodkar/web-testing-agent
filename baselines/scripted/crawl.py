@@ -231,27 +231,6 @@ def _mine(page: Page, label: str) -> list[dict]:
             evidence=f"{label} input name={name} type={control['type']}",
             replay_hint=f"Open {label} and inspect the unlabeled input named {name}",
         ))
-    for form in page.forms:
-        names = [field["name"] for field in form["fields"]]
-        payloads = [{name: value for name in names} for value in FUZZ_VALUES]
-        field_list = ", ".join(names) if names else "(no named fields)"
-        findings.append(_finding(
-            title=f"Form fuzz record on {label}",
-            severity="cosmetic",
-            category="form_fuzz",
-            expected="The form is submitted with well-formed values",
-            actual="Fixture mode does not submit; it records junk values that would be submitted",
-            evidence={
-                "page": label,
-                "method": form["method"],
-                "action": form["action"],
-                "fields": names,
-                "payloads": payloads,
-            },
-            replay_hint=(
-                f"Open {label} and submit the junk payloads for {field_list}"
-            ),
-        ))
     return findings
 
 
@@ -739,31 +718,39 @@ def _restore(locator, value: str) -> None:
         return
 
 
-def _fuzz_fields(page, fields) -> list[dict]:
-    """Write FUZZ_VALUES into each text field and restore it. Never submit."""
-    done = []
+def _fuzz_fields(page, fields, label, exceptions):
+    """Record an uncaught page exception that first appears while editing a field."""
+    findings = []
     if not isinstance(fields, list) or not hasattr(page, "locator"):
-        return done
+        return findings
+    seen = set(exceptions)
     for field in fields:
-        if not isinstance(field, dict):
+        if not isinstance(field, dict) or not field.get("selector"):
             continue
-        selector = field.get("selector") or ""
-        if not isinstance(selector, str) or not selector:
-            continue
-        name = str(field.get("name") or "").strip() or "(unnamed)"
-        original = field.get("value")
-        original = "" if original is None else str(original)
-        locator = page.locator(selector)
+        name = field.get("name") or field["selector"]
+        original = str(field.get("value") or "")
+        locator = page.locator(field["selector"])
         try:
             for value in FUZZ_VALUES:
-                # Fill only. Do not press Enter, submit, or click save.
+                start = len(exceptions)
                 locator.fill(value, timeout=_FILL_TIMEOUT_MS)
+                for error in exceptions[start:]:
+                    if error in seen:
+                        continue
+                    seen.add(error)
+                    findings.append(_finding(
+                        title=f"Editing {name} raised an exception",
+                        severity="major", category="form_fuzz",
+                        expected="Editing the field leaves the page responsive",
+                        actual=error,
+                        evidence={"page": label, "field": name, "value": value, "exception": error},
+                        replay_hint=f"Open {label}, fill {name} with {value!r} and inspect the page errors",
+                    ))
         except Exception:
+            pass
+        finally:
             _restore(locator, original)
-            continue
-        _restore(locator, original)
-        done.append({"name": name, "values": list(FUZZ_VALUES)})
-    return done
+    return findings
 
 
 def _dom_list(dom, key) -> list:
@@ -773,7 +760,7 @@ def _dom_list(dom, key) -> list:
     return value if isinstance(value, list) else []
 
 
-def _rendered_findings(label, console_errors, failed, dom, fuzzed) -> list[dict]:
+def _rendered_findings(label, console_errors, failed, dom) -> list[dict]:
     findings = []
     for message in console_errors:
         findings.append(_finding(
@@ -823,32 +810,13 @@ def _rendered_findings(label, console_errors, failed, dom, fuzzed) -> list[dict]
             evidence=f"{label} input name={shown} type={ctype}",
             replay_hint=f"Open {label} and inspect the unlabeled input named {shown}",
         ))
-    for field in fuzzed:
-        name = field["name"]
-        values = field["values"]
-        shown = ", ".join(repr(value) for value in values)
-        findings.append(_finding(
-            title=f"Form fuzz record for {name} on {label}",
-            severity="cosmetic",
-            category="form_fuzz",
-            expected="The field is submitted with a well-formed value",
-            actual=f"Filled {name} with {shown} and did not submit",
-            evidence={
-                "page": label,
-                "field": name,
-                "values": values,
-                "submitted": False,
-            },
-            replay_hint=(
-                f"Open {label} and fill {name} with the recorded values without submitting"
-            ),
-        ))
     return findings
 
 
 def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list[dict]:
     console_buf = []
     failed_buf = []
+    exceptions = []
 
     def on_console(msg):
         try:
@@ -860,7 +828,7 @@ def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list
 
     def on_pageerror(err):
         try:
-            console_buf.append(_clip(str(err).strip()) or "(empty)")
+            exceptions.append(_clip(str(err).strip()) or "(empty)")
         except Exception:
             return
 
@@ -893,6 +861,7 @@ def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list
         visited += 1
         console_buf.clear()
         failed_buf.clear()
+        exceptions.clear()
         try:
             response = page.goto(url, wait_until="domcontentloaded", timeout=_GOTO_TIMEOUT_MS)
         except Exception as exc:
@@ -908,12 +877,13 @@ def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list
             continue
         seen.add(final)
         dom = _snapshot(page)
-        # Copy before fuzz so junk values are not reported as page errors.
-        console_errors = _dedupe(console_buf)
-        failed = _dedupe(failed_buf)
-        fuzzed = _fuzz_fields(page, dom.get("text_fields") or [])
         label = final or url
-        findings.extend(_rendered_findings(label, console_errors, failed, dom, fuzzed))
+        field_findings = _fuzz_fields(page, dom.get("text_fields") or [], label, exceptions)
+        _settle(page)
+        attributed = {f["actual"] for f in field_findings}
+        messages = console_buf + [error for error in exceptions if error not in attributed]
+        findings.extend(_rendered_findings(label, _dedupe(messages), _dedupe(failed_buf), dom))
+        findings.extend(field_findings)
         # Probe every same-origin link. page_limit only caps rendered pages.
         links = list(_same_origin_links(label, _dom_list(dom, "links"), origin=origin))
         for link in links:

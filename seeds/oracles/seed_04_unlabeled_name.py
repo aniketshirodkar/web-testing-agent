@@ -1,5 +1,6 @@
 """seed-04. Exit 1 while the create-project name input is required and unlabeled."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -26,32 +27,18 @@ def main():
             browser.close()
             return 2
         page = context.new_page()
-        page.goto("%s/%s/" % (base_url(), slug), wait_until="networkidle")
-        opened = False
-        for label in ("Create project", "New project", "Add project"):
-            button = page.get_by_role("button", name=label)
-            link = page.get_by_role("link", name=label)
-            if button.count():
-                button.first.click()
-                opened = True
-                break
-            if link.count():
-                link.first.click()
-                opened = True
-                break
-        if not opened:
-            print("create-project control was not found", file=sys.stderr)
-            browser.close()
-            return 2
-        page.wait_for_selector("#name", timeout=10000)
-        unlabeled = page.eval_on_selector(
-            "#name",
-            """el => {
-                const named = (el.getAttribute('aria-label') || '').trim();
-                const labelled = el.labels && el.labels.length > 0;
-                return el.required === true && !named && !labelled;
-            }""",
-        )
+        page.goto(f"{base_url()}/{slug}/projects/", wait_until="domcontentloaded")
+        page.get_by_role("button", name="Add Project", exact=True).click(timeout=15000)
+        dialog = page.get_by_role("dialog")
+        field = dialog.locator('input[name="name"]')
+        field.wait_for(state="visible")
+        # Ask the browser for the computed accessible name. A placeholder can
+        # supply a fallback name even when the field has no persistent label.
+        named = dialog.get_by_role("textbox", name=re.compile(r"\S")).and_(field)
+        required = field.evaluate("el => el.required")
+        has_name = bool(named.count())
+        unlabeled = required and not has_name
+        print(f"Observed project name field: required={required}, computed_name_present={has_name}")
         browser.close()
     if unlabeled:
         print("required name input has no accessible name")
@@ -60,4 +47,9 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        result = main()
+    except Exception as exc:
+        print(f"Oracle inconclusive ({type(exc).__name__})", file=sys.stderr)
+        result = 2
+    sys.exit(result)
