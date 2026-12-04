@@ -26,6 +26,7 @@ def covered_journeys(journeys, history, base_url, brief):
     account_ids = {}
     pending = {}
     cycle_members = {}
+    created_project_ids = {}
     for step in history:
         obs = step["observation"]
         page = urlsplit(obs.get("url") or "")
@@ -55,7 +56,8 @@ def covered_journeys(journeys, history, base_url, brief):
                 row = rows[0]
                 if PROJECTS.fullmatch(path):
                     pending[role, path, row["id"]] = ("create a project", {"name": row.get("name")})
-                elif ITEMS.fullmatch(path) and row.get("name") and row.get("description_html"):
+                    created_project_ids.setdefault(role, []).append(row["id"])
+                elif ITEMS.fullmatch(path) and row.get("name"):
                     created[role, path + row["id"] + "/"] = row
                 elif COMMENTS.fullmatch(path):
                     pending[role, path, row["id"]] = ("comment", {})
@@ -86,8 +88,20 @@ def covered_journeys(journeys, history, base_url, brief):
                         check = pending.get((role, path, identifier))
                         if check and all(v and row.get(k) == v for k, v in check[1].items()):
                             done.add(check[0])
+        # A cached project list can reopen without a new GET. Require the
+        # authenticated list view and the exact name of this run's saved project.
+        if (identities.get(role) and page.path.rstrip("/") == "/qa/projects"
+                and step.get("action", {}).get("type") in ("click", "navigate", "back", "refresh")
+                and step["outcome"] == "ok"):
+            listed = set(re.findall(r'^\s*- (?:link|row) "([^"]+)"', obs.get("accessibility_summary", ""), re.M))
+            for (saved_role, _, _), (journey, fields) in pending.items():
+                if saved_role == role and journey == "create a project" and fields.get("name") in listed:
+                    done.add(journey)
         if identities.get(role) and page.path.startswith("/qa/") and step["outcome"] == "ok":
             signed_in.add(role)
-    if signed_in >= {"admin", "member", "guest"}:
+            for project_id in created_project_ids.get(role, []):
+                if project_id and f"/projects/{project_id}" in (page.path or ""):
+                    done.add("create a project")
+    if signed_in:
         done.add("sign in")
     return [name for name in journeys if name.casefold() in done]

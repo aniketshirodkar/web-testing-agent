@@ -66,14 +66,27 @@ class FakeModel:
 class FakeBrowser:
     def __init__(self):
         self.calls = []
+        self.role = "member"
+        self.base_url = "http://localhost:8080"
 
     def do(self, action):
         self.calls.append(dict(action))
+        if action.get("type") == "switch_role":
+            self.role = action.get("target")
         return {
-            "url": "http://localhost:8080/",
+            "url": "http://localhost:8080/qa/",
             "status": 200,
             "screenshot": "shots/step.png",
             "console_errors": ["fixture error"],
+            "failed_requests": [],
+        }
+
+    def observe(self):
+        return {
+            "url": "http://localhost:8080/qa/",
+            "status": 200,
+            "screenshot": "shots/step.png",
+            "console_errors": [],
             "failed_requests": [],
         }
 
@@ -120,6 +133,8 @@ def _script(fail_replay=None, pass_replay=None):
         },
         {"type": "none", "target": "", "value": "", "intent": "explore finished"},
         {"type": "click", "target": "Sign in", "value": "", "intent": "sign in"},
+        {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+        {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
         {"type": "none", "target": "", "value": "", "intent": "journey finished"},
         {"type": "back", "target": "", "value": "", "intent": "adversarial back"},
         {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
@@ -162,7 +177,7 @@ class LoopTests(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             return handle.read()
 
-    @patch("agent.loop.runner.replay_result", return_value="reproduced")
+    @patch("agent.loop.runner.replay_diagnostic", return_value=("reproduced", "exit_42"))
     def test_short_run_writes_valid_jsonl(self, replay):
         plan = json.dumps({"steps": [2, 4], "field": "console_errors", "contains": "fixture error"})
         model = FakeModel(_script(plan, "invalid replay"))
@@ -180,12 +195,12 @@ class LoopTests(unittest.TestCase):
             ("plan", "explore", "journey", "adversarial", "review", "report")
         ))
         lines = [line for line in self._text(self.trace_path).splitlines() if line]
-        self.assertEqual(len(lines), 12)
+        self.assertEqual(len(lines), 14)
         rows = [json.loads(line) for line in lines]
         phases = []
         for index, row in enumerate(rows, start=1):
             self.assertEqual(list(row.keys()), [*TRACE_KEYS, "role"])
-            self.assertEqual(row["role"], "")
+            self.assertIn(row["role"], ("", "member", "admin", "guest"))
             self.assertEqual(row["step"], index)
             self.assertEqual(row["run_id"], result.run_id)
             self.assertLessEqual(row["budget_remaining_usd"], BUDGET_CAP_USD)
@@ -210,7 +225,7 @@ class LoopTests(unittest.TestCase):
         purposes = [call["purpose"] for call in model.calls]
         self.assertTrue(all(purpose == "action" for purpose in purposes[:-2]))
         self.assertEqual(purposes[-2:], ["review", "report"])
-        self.assertEqual(rows[10]["finding_ids"], ["f-guest", "f-clean"])
+        self.assertEqual(rows[12]["finding_ids"], ["f-guest", "f-clean"])
         self.assertEqual([item.id for item in result.findings], ["f-guest"])
         stored = json.loads(self._text(os.path.join(self.tmpdir.name, "findings.json")))
         self.assertEqual(stored, [result.findings[0].to_dict()])
@@ -326,12 +341,12 @@ class LoopTests(unittest.TestCase):
         findings = [Finding.from_dict(_finding("one", "First", "unused")),
                     Finding.from_dict(_finding("two", "Second", "unused"))]
         with patch("agent.loop.runner.make_replay", return_value=Path("replay.py")), \
-             patch("agent.loop.runner.replay_result", return_value="inconclusive") as gate:
+             patch("agent.loop.runner.replay_diagnostic", return_value=("inconclusive", "replay_timeout")) as gate:
             kept, verdicts = _keep_findings(findings, Path("."), [], "http://localhost", 100,
                                             iter([97, 98, 101]).__next__)
         self.assertEqual(kept, [])
         self.assertEqual([v["verdict"] for v in verdicts], ["inconclusive", "inconclusive"])
-        gate.assert_called_once_with(Path("replay.py"), timeout=2)
+        gate.assert_called_once_with(Path("replay.py"), timeout=2, credentials=None)
 
     def test_max_steps_stops_a_model_that_never_finishes(self):
         model = FakeModel(
@@ -502,6 +517,7 @@ class LoopTests(unittest.TestCase):
             model=model,
             trace_path=self.trace_path,
             summary_path=self.summary_path,
+            phase_gates=False,
         )
         summary = self._text(self.summary_path)
         covered = _line(summary, "- Journeys covered:")
@@ -557,6 +573,7 @@ class LoopTests(unittest.TestCase):
             model=model,
             trace_path=self.trace_path,
             summary_path=self.summary_path,
+            phase_gates=False,
         )
         summary = self._text(self.summary_path)
         covered = _line(summary, "- Journeys covered:")
@@ -597,6 +614,7 @@ class LoopTests(unittest.TestCase):
             model=model,
             trace_path=self.trace_path,
             summary_path=self.summary_path,
+            phase_gates=False,
         )
         covered = _line(self._text(self.summary_path), "- Journeys covered:")
         self.assertNotIn("Sign in", covered)
@@ -685,6 +703,36 @@ class LoopTests(unittest.TestCase):
         snapshot = MemoryStore(os.path.join(self.tmpdir.name, "run", "memory"))
         self.assertEqual(snapshot.load("warm", "both"), store.load("warm", "both"))
 
+    def test_journey_none_without_guest_is_blocked(self):
+        model = FakeModel(
+            [
+                {"type": "none", "target": "", "value": "", "intent": "plan"},
+                {"type": "none", "target": "", "value": "", "intent": "explore"},
+                {"type": "none", "target": "", "value": "", "intent": "journey too soon"},
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+                {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
+                {"type": "none", "target": "", "value": "", "intent": "journey done"},
+                {"type": "back", "target": "", "value": "", "intent": "adversarial"},
+                {"type": "none", "target": "", "value": "", "intent": "adversarial done"},
+                {"type": "none", "target": "", "value": "", "intent": "review"},
+                {"type": "none", "target": "", "value": "", "intent": "report"},
+            ]
+        )
+        result = run(
+            BRIEF,
+            ["Sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.stop_reason, "completed")
+        self.assertEqual(rows[2]["outcome"], "phase_blocked")
+        self.assertEqual(rows[5]["outcome"], "phase_done")
+        proposed = json.loads(self._text(os.path.join(self.tmpdir.name, "proposed-findings.json")))
+        self.assertEqual(proposed, [])
+
 
 class PageBrowser:
     def __init__(self):
@@ -710,11 +758,22 @@ class PageBrowser:
             "failed_requests": [],
         }
 
+    def observe(self):
+        return {
+            "url": "http://localhost:8080/qa/stay",
+            "status": 200,
+            "screenshot": "shots/step.png",
+            "console_errors": [],
+            "failed_requests": [],
+        }
+
 
 def _review_script(findings):
     steps = []
-    for intent in ("plan", "explore", "journey", "adversarial"):
+    for intent in ("plan", "explore", "journey"):
         steps.append({"type": "none", "target": "", "value": "", "intent": intent})
+    steps.append({"type": "back", "target": "", "value": "", "intent": "adversarial"})
+    steps.append({"type": "none", "target": "", "value": "", "intent": "adversarial"})
     steps.append(
         {"type": "none", "target": "", "value": "", "intent": "review", "findings": findings}
     )

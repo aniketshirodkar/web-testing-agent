@@ -189,22 +189,33 @@ def resolve_locator(page, target: str, *, kind: str = "click"):
     roles = {"click": _CLICK_ROLES, "type": _TYPE_ROLES, "select": _SELECT_ROLES}[kind]
     hinted_role, name = _split_snapshot_target(target)
     search_roles = (hinted_role,) + tuple(role for role in roles if role != hinted_role) if hinted_role else roles
-    for exact in (True, False):
-        for role in search_roles:
-            locator = page.get_by_role(role, name=name, exact=exact)
-            if locator.count() > 0:
-                return locator.first
-        label = page.get_by_label(name, exact=exact)
-        if label.count() > 0:
-            return label.first
-        for method_name in _NAME_METHODS:
-            locator = getattr(page, method_name)(name, exact=exact)
-            if locator.count() > 0:
-                return locator.first
+    for candidate in _name_aliases(name):
+        for exact in (True, False):
+            for role in search_roles:
+                locator = page.get_by_role(role, name=candidate, exact=exact)
+                if locator.count() > 0:
+                    return locator.first
+            label = page.get_by_label(candidate, exact=exact)
+            if label.count() > 0:
+                return label.first
+            for method_name in _NAME_METHODS:
+                locator = getattr(page, method_name)(candidate, exact=exact)
+                if locator.count() > 0:
+                    return locator.first
     raise LookupError(
         f"no element found for {target!r}. "
         "Pass an accessible name, or a CSS selector as css=<selector>."
     )
+
+
+def _name_aliases(name: str) -> list[str]:
+    names = [name]
+    folded = name.casefold()
+    if "comment" in folded:
+        for alias in ("Add comment", "Add a comment", "Leave a comment", "Write a comment", "Comment"):
+            if alias.casefold() != folded:
+                names.append(alias)
+    return names
 
 
 class BrowserSession:
@@ -234,6 +245,7 @@ class BrowserSession:
         self._last_screenshot: Path | None = None
         self._playwright = None
         self._browser = None
+        self._crm_events = {}
         self._journey_events = {}
         self._slots: dict[str, dict] = {}
         self._role: str | None = None
@@ -269,6 +281,14 @@ class BrowserSession:
             self._wire_page(page)
             self._slots[role] = {"context": context, "active": 0}
         self._role = role
+
+    @property
+    def page(self):
+        return self._current_page()
+
+    def observe(self):
+        """Capture the page left on screen after a failed UI operation."""
+        return self._observe(self._current_page(), None)
 
     def do(self, action: dict) -> Observation:
         normalized = validate_action(action)
@@ -325,6 +345,7 @@ class BrowserSession:
                 playwright.stop()
             except Exception:
                 pass
+        self._crm_events.clear()
         self._journey_events.clear()
         self._wired.clear()
         self._console.clear()
@@ -490,6 +511,7 @@ class BrowserSession:
             "console_errors": console_errors,
             "failed_requests": failed_requests,
             "accessibility_summary": summary,
+            **({"crm_events": self._crm_events.pop(id(page.context))} if id(page.context) in self._crm_events else {}),
             **({"journey_events": self._journey_events.pop(id(page.context))}
                if id(page.context) in self._journey_events else {}),
         }
@@ -499,7 +521,10 @@ class BrowserSession:
         relative = f"shots/{self._shot:03d}.png"
         path = self.screenshot_dir / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(path), type="png")
+        masks = [page.locator('input[type="password"], input[autocomplete*="password"]')]
+        for password in getattr(self, "screenshot_secrets", ()):
+            masks.append(page.get_by_text(password, exact=False))
+        page.screenshot(path=str(path), type="png", mask=masks)
         self._last_screenshot = path.resolve()
         return relative
 
@@ -559,6 +584,34 @@ class BrowserSession:
         except Exception:
             return
 
+    def _capture_crm(self, request):
+        response = request.response()
+        if response is None or response.status != 200:
+            return
+        body = response.json()
+        if not isinstance(body, dict) or body.get("errors") or not isinstance(body.get("data"), dict):
+            return
+        events = self._crm_events.setdefault(id(request.frame.page.context), [])
+        for field, data in body["data"].items():
+            if field not in {"me", "currentUser", "createCompany", "createPerson", "createOpportunity",
+                             "company", "companies", "person", "people", "opportunity", "opportunities"}:
+                continue
+            rows = []
+            for item in _graphql_rows(data):
+                row = {k: item[k] for k in ("id", "name", "companyId", "pointOfContactId")
+                       if isinstance(item.get(k), str)}
+                if field in ("me", "currentUser") and isinstance(item.get("email"), str):
+                    row["email"] = item["email"]
+                for relation in ("company", "pointOfContact"):
+                    related = item.get(relation)
+                    if isinstance(related, dict) and isinstance(related.get("id"), str):
+                        row[relation + "Id"] = related["id"]
+                if "people" in item:
+                    row["people"] = [p["id"] for p in _graphql_rows(item["people"]) if isinstance(p.get("id"), str)]
+                rows.append(row)
+            if len(events) < 128:
+                events.append({"field": field, "rows": rows})
+
     def _on_finished(self, request):
         """Store minimal facts for scoring. Ignore all unrelated response bodies."""
         url = urllib.parse.urlsplit(request.url)
@@ -566,6 +619,13 @@ class BrowserSession:
         if (url.scheme, url.netloc) != (origin.scheme, origin.netloc):
             return
         path = url.path
+        if getattr(self, "coverage_target", "plane") == "twenty":
+            if path.rstrip("/").endswith("/graphql"):
+                try:
+                    self._capture_crm(request)
+                except Exception:
+                    pass
+            return
         if not (path == "/api/users/me/" or re.fullmatch(
             r"/api/workspaces/[^/]+/projects/(?:details/|[^/]+/(?:"
             r"(?:issues|work-items)/(?:[^/]+/(?:(?:comments|history)/)?)?|cycles/[^/]+/cycle-issues/))?", path
@@ -777,3 +837,11 @@ def _cap_console(items: list[str]) -> list[str]:
     capped = items[:_MAX_CONSOLE_ERRORS]
     capped.append(f"… {extra} more console errors")
     return capped
+
+
+def _graphql_rows(data):
+    if isinstance(data, dict) and isinstance(data.get("edges"), list):
+        data = [edge.get("node") for edge in data["edges"][:250] if isinstance(edge, dict)]
+    if isinstance(data, dict):
+        data = [data]
+    return [row for row in data[:250] if isinstance(row, dict)] if isinstance(data, list) else []

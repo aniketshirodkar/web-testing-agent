@@ -7,6 +7,7 @@ caller passes a ModelClient that has XAI_API_KEY.
 
 import json
 import os
+import re
 import time
 import urllib.parse
 import uuid
@@ -15,8 +16,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from agent.findings.gate import replay_result
-from agent.findings.replay import make_replay
+from agent.credentials import account_rows, browser_action, passwords, redact
+from agent.findings.gate import replay_diagnostic
+from agent.findings.replay import InvalidReplay, make_replay
 from agent.findings.model import Finding
 from agent.loop.coverage import covered_journeys
 from agent.loop.model import ModelResponse, conservative_worst_case_usd
@@ -40,16 +42,18 @@ _KNOWN_ROLES = ("admin", "member", "guest")
 _DEFAULT_BASE_URL = "http://localhost:8080"
 
 _PHASE_NOTE = {
-    "plan": "Choose the first move, or type none once the plan is in intent.",
+    "plan": "Use this one turn to state the plan in intent. Return none or open the starting page.",
     "explore": "Open the app and look around. type none when the main surfaces are seen.",
     "journey": (
-        "Walk the brief's journeys through the visible UI. Reopen the list or item to confirm saved "
-        "changes and verify the account for each role. Sign in as admin, member, and guest before "
-        "other journeys. Use none only after every listed journey has been attempted."
+        "Walk the brief's journeys through the visible UI. Sign in as admin, member, and guest before "
+        "other journeys. Use the Apollo project from the brief for cycles and guest checks; a newly "
+        "created project may have cycles off. After editing a title, press Enter or click Save so the "
+        "change is stored. Reopen the list or item to confirm saved changes. Use none only after every "
+        "listed journey has been attempted, including guest."
     ),
     "adversarial": (
         "Exercise ordinary UI edge cases: invalid form input, back, refresh, double submit and two tabs. "
-        "Use visible controls and application links. Use none when finished."
+        "Do at least one of back, refresh, new_tab, or a double click on Save before none."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -63,6 +67,7 @@ _ACTION_SYSTEM = (
     "target is the accessible name, the quoted text in the snapshot (Email, Continue). "
     'A snapshot line such as button "Continue" or textbox "Email" is also accepted. '
     "css=<selector> is allowed. switch_role target is admin, member, or guest. "
+    "For a password field copy the password reference from the account row verbatim. "
     "value is text to type or an option to select. "
     "Use empty strings when a field is unused. "
     "intent is one short sentence. "
@@ -136,7 +141,10 @@ def run(
     memory=None,
     memory_mode: str = "warm",
     use_memory: bool = True,
+    coverage_rule=covered_journeys,
+    account_brief=None,
     naive: bool = False,
+    phase_gates: bool = True,
 ) -> RunResult:
     """Walk plan, explore, journey, adversarial, review, report.
 
@@ -157,6 +165,8 @@ def run(
     if clock is None:
         clock = time.monotonic
 
+    secrets = passwords(account_brief or brief)
+    brief = redact(brief, secrets)
     journeys = [str(item) for item in journeys]
     run_id = run_id or uuid.uuid4().hex
     writer = TraceWriter(trace_path)
@@ -178,6 +188,9 @@ def run(
 
     phases = ("explore",) if naive else PHASES
     directory = Path(trace_path).parent
+    if naive:
+        for snapshot in ("memory", "memory-start"):
+            (directory / snapshot).mkdir(exist_ok=True)
     if memory is not None and use_memory:
         if memory_mode == "warm":
             memory.snapshot(directory / "memory-start")
@@ -202,12 +215,27 @@ def run(
             messages = _messages(
                 purpose, phase, brief, journeys, history, memory_text
             )
+            if phase == "journey":
+                verified = coverage_rule(journeys, history, _base_url(browser), brief)
+                messages.append({"role": "system", "content": json.dumps({
+                    "verified_journeys": verified,
+                    "still_to_verify": [j for j in journeys if j not in verified],
+                    "readback": "For project creation, choose a unique name, save, then reopen or refresh "
+                                "the project list to confirm that exact name." if "Create a project" in journeys else "",
+                    "instruction": "After saving, reopen the list or record and check its persisted value. "
+                                   "On a missing control, inspect the current snapshot and try another visible control "
+                                   "or move to the next journey and report the obstacle. "
+                                   "Use Apollo for cycles and guest checks. After a title edit, press Enter or Save. "
+                                   "Do not type none until admin, member, and guest have each been used.",
+                })})
             if naive:
                 messages = [
                     {"role": "system", "content": _BROWSER_PROTOCOL},
                     {"role": "user", "content": brief},
                     {"role": "system", "content": json.dumps({
                         "browser_url": _base_url(browser),
+                        "test_accounts": [{"role": role, "email": email, "password": "${" + key + "}"}
+                                          for role, email, key, _ in account_rows(account_brief or brief)],
                         "observations": [_compact(row) for row in history[-10:]],
                     })},
                 ]
@@ -235,8 +263,13 @@ def run(
                 run_id=run_id,
                 step=step_count,
                 budget_remaining=remaining,
-                role=active_role,
+                role=active_role, history=history, secrets=secrets,
+                journeys=journeys,
+                phase_gates=phase_gates,
             )
+            record = redact(record, secrets)
+            if phase == "plan":
+                advance = True
             findings.extend(new_findings)
             if reported_next:
                 next_tests = reported_next
@@ -253,12 +286,23 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
-        findings, verdicts = _keep_findings(findings, directory, history, _base_url(browser), started + time_cap, clock)
+        proposed = [item.to_dict() for item in findings]
+        findings, verdicts = _keep_findings(findings, directory, history, _base_url(browser), started + time_cap, clock, secrets)
         if clock() - started >= time_cap and stop_reason == "completed":
             stop_reason = "time_cap"
-        for filename, data in (("findings.json", [f.to_dict() for f in findings]), ("replay-results.json", verdicts)):
+        covered = coverage_rule(journeys, history, _base_url(browser), brief)
+        metadata = {"run_id": run_id, "journeys_defined": journeys, "journeys_completed": covered,
+                    "seconds": clock() - started, "cost": spent, "stop_reason": stop_reason,
+                    "budget_usd": budget, "time_cap_s": time_cap, "step_cap": max_steps,
+                    "pages_visited": sorted({r["observation"]["url"] for r in history
+                                             if r["observation"].get("url", "").startswith(("http://", "https://"))})}
+        for filename, data in (
+            ("run.json", metadata),
+            ("proposed-findings.json", proposed),
+            ("findings.json", [f.to_dict() for f in findings]),
+            ("replay-results.json", verdicts),
+        ):
             (directory / filename).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        covered = covered_journeys(journeys, history, _base_url(browser), brief)
         upcoming = _next_tests(journeys, covered, next_tests, stop_reason)
         phase_costs, model_costs = _cost_rollups(history)
         write_summary(
@@ -366,6 +410,8 @@ def _compact(record: dict) -> dict:
         "outcome": record["outcome"],
         "finding_ids": record["finding_ids"],
     }
+    if observation.get("driver_error"):
+        compact["driver_error"] = observation["driver_error"]
     duration = observation.get("duration_ms")
     if isinstance(duration, (int, float)) and not isinstance(duration, bool):
         compact["duration_ms"] = duration
@@ -384,6 +430,43 @@ def _coerce_response(response) -> ModelResponse:
     )
 
 
+def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
+    if phase == "journey" and journeys:
+        roles = {row.get("role") for row in history} | {role}
+        missing = [name for name in _KNOWN_ROLES if name not in roles]
+        if missing:
+            return "Stay in journey until admin, member, and guest have each been used. Missing: " + ", ".join(missing)
+    if phase == "adversarial":
+        types = {
+            row["action"]["type"]
+            for row in history
+            if row.get("phase") == "adversarial" and row.get("outcome") == "ok"
+        }
+        clicks = [
+            row["action"].get("target")
+            for row in history
+            if row.get("phase") == "adversarial"
+            and row.get("outcome") == "ok"
+            and row["action"]["type"] == "click"
+        ]
+        doubled = any(left and left == right for left, right in zip(clicks, clicks[1:]))
+        if types.isdisjoint({"back", "refresh", "new_tab"}) and not doubled:
+            return "Stay in adversarial until back, refresh, new_tab, or a double click succeeds."
+    return ""
+
+
+def _repeat_failure(action, history, role):
+    if action["type"] not in ("click", "select", "type") or len(history) < 2:
+        return False
+    recent = history[-2:]
+    def name(target):
+        match = re.fullmatch(r'-?\s*\w+\s+"([^"]+)"', target.strip())
+        return (match.group(1) if match else target).strip().casefold()
+    return (recent[0]["observation"].get("url") == recent[1]["observation"].get("url")
+            and all(row["role"] == role and row["outcome"] in ("browser_error", "control_blocked")
+                    and name(row["action"]["target"]) == name(action["target"]) for row in recent))
+
+
 def _apply_response(
     *,
     response: ModelResponse,
@@ -393,6 +476,9 @@ def _apply_response(
     step: int,
     budget_remaining: float,
     role: str,
+    history, secrets,
+    journeys=(),
+    phase_gates: bool = True,
 ):
     model_call = {
         "model": response.model,
@@ -403,7 +489,7 @@ def _apply_response(
         "latency_ms": response.latency_ms,
     }
     try:
-        payload = _parse_json(response.content)
+        payload = redact(_parse_json(response.content), secrets)
     except (ValueError, json.JSONDecodeError):
         payload = None
     if not isinstance(payload, dict) or "type" not in payload:
@@ -434,18 +520,32 @@ def _apply_response(
     new_findings, finding_ids, finding_error = _take_findings(payload)
     reported_next = _take_next(payload)
     if action["type"] == "none":
-        observation = blank_observation()
-        outcome = "phase_done"
+        blocked = phase_gates and _phase_none_blocked(phase, history, role, journeys)
+        if blocked:
+            observation = dict((history[-1]["observation"] if history else blank_observation()),
+                               journey_events=[],
+                               driver_error=blocked)
+            outcome = "phase_blocked"
+        else:
+            observation = blank_observation()
+            outcome = "phase_done"
+    elif _repeat_failure(action, history, role):
+        # Use the most recent state and record explicitly that no input was sent.
+        observation = dict(history[-1]["observation"], journey_events=[],
+                           driver_error="Control blocked after two failed attempts. Choose another control or journey.")
+        outcome = "control_blocked"
     else:
         try:
-            observation = browser.do(dict(action))
+            observation = browser.do(browser_action(action, secrets))
             # switch_role is a real action. Other unknown types still go to
             # the browser and stay invalid_action, as the adversarial step does.
             outcome = "ok" if action["type"] in ACTION_TYPES else "invalid_action"
         except Exception as exc:
-            observation = blank_observation()
-            observation["status"] = "error"
-            observation["console_errors"] = [str(exc)]
+            try:
+                observation = browser.observe()
+            except Exception:
+                observation = blank_observation()
+            observation["driver_error"] = str(exc)
             outcome = "browser_error"
     if finding_error and not finding_ids and outcome in ("ok", "phase_done"):
         outcome = "invalid_finding"
@@ -472,7 +572,10 @@ def _apply_response(
     completed = payload.get("journey_completed")
     if isinstance(completed, str) and completed:
         record["journey_completed"] = completed
-    return record, action["type"] == "none", new_findings, reported_next, current
+    advance = (action["type"] == "none" and outcome == "phase_done") or (
+        outcome == "control_blocked" and history and history[-1]["outcome"] == "control_blocked"
+    )
+    return record, advance, new_findings, reported_next, current
 
 
 def _parse_json(content: str) -> dict:
@@ -578,7 +681,7 @@ def _cost_rollups(history: list[dict]) -> tuple[list[tuple[str, float]], list[tu
     )
 
 
-def _keep_findings(findings, directory, history, base_url, deadline, clock):
+def _keep_findings(findings, directory, history, base_url, deadline, clock, secrets=None):
     kept = []
     verdicts = []
     seen = set()
@@ -586,18 +689,56 @@ def _keep_findings(findings, directory, history, base_url, deadline, clock):
         verdict = "inconclusive"
         key = tuple(" ".join(value.casefold().split()) for value in
                     (finding.title, finding.category, finding.actual))
+        reason = "run_deadline"
         if key in seen:
-            verdict = "duplicate"
+            verdict, reason = "duplicate", "matches_confirmed_finding"
         elif clock() < deadline:
-            path = make_replay(finding, history, base_url, directory / "replays")
-            if path:
-                verdict = replay_result(path, timeout=min(60, deadline - clock()))
+            try:
+                _fill_replay_plan(finding, history)
+                path = make_replay(finding, history, base_url, directory / "replays")
+            except InvalidReplay as exc:
+                reason = str(exc)
+            else:
+                verdict, reason = replay_diagnostic(path, timeout=min(60, deadline - clock()),
+                                                    credentials=secrets)
                 if verdict == "reproduced":
                     seen.add(key)
                     finding.replay_script = str(path.relative_to(directory))
                     kept.append(finding)
-        verdicts.append({"id": finding.id, "verdict": verdict})
+        verdicts.append({"id": finding.id, "verdict": verdict, "reason": reason})
     return kept, verdicts
+
+
+def _fill_replay_plan(finding, history) -> None:
+    try:
+        plan = json.loads(finding.replay_script)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        plan = None
+    if isinstance(plan, dict) and plan.get("steps") and plan.get("field") and plan.get("contains"):
+        return
+    ids = [item for item in finding.evidence.trace_step_ids if isinstance(item, int)]
+    if not ids or ids[-1] < 1 or ids[-1] > len(history):
+        return
+    observation = history[ids[-1] - 1]["observation"]
+    field, match = None, None
+    if finding.evidence.console:
+        field = "console_errors"
+        errors = observation.get("console_errors") or []
+        haystack = str(errors)
+        match = next((item for item in finding.evidence.console if item in haystack), None)
+        if match is None and errors:
+            match = errors[0]
+    elif finding.evidence.network:
+        field = "failed_requests"
+        haystack = str(observation.get("failed_requests") or "")
+        match = next((item for item in finding.evidence.network if item in haystack), None)
+    else:
+        field = "accessibility_summary"
+        text = str(observation.get("accessibility_summary") or "")
+        actual = (finding.actual or "").strip()
+        match = actual if actual and actual in text else (text[:48] if text else None)
+    if field and match:
+        finding.replay_script = json.dumps({"steps": ids, "field": field, "contains": match})
 
 
 def _retain(memory, history, covered, base_url, brief):

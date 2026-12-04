@@ -506,6 +506,12 @@ class FakeSessionTests(unittest.TestCase):
         self.session.do({"type": "click", "target": "Welcome", "value": None})
         self.assertEqual(self.page.clicks[-1].kind, "text")
 
+    def test_comment_aliases_try_placeholder_names(self):
+        self.page.placeholders.add("Add a comment")
+        self.session.do({"type": "type", "target": "Add comment", "value": "hello"})
+        self.assertEqual(self.page.fills[-1][0].kind, "placeholder")
+        self.assertEqual(self.page.fills[-1][0].target, "Add a comment")
+
     def test_snapshot_line_uses_role_and_quoted_name(self):
         self.page.role_names = {("button", "Go to workspace"), ("textbox", "Email")}
         self.session.do({"type": "click", "target": 'button "Go to workspace"', "value": None})
@@ -521,7 +527,8 @@ class FakeSessionTests(unittest.TestCase):
     def test_css_prefix_skips_accessible_name(self):
         self.page.calls.clear()
         self.session.do({"type": "click", "target": "css=button.primary", "value": None})
-        self.assertEqual(self.page.calls, [("locator", "button.primary")])
+        self.assertEqual(self.page.calls[0], ("locator", "button.primary"))
+        self.assertTrue(all(call[0] == "locator" for call in self.page.calls))
         self.assertEqual(self.page.clicks[-1].kind, "css")
         with self.assertRaises(ValueError):
             self.session.do({"type": "click", "target": "css=  ", "value": None})

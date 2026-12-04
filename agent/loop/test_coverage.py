@@ -52,3 +52,34 @@ class CoverageTest(unittest.TestCase):
             return covered_journeys(names, [step("member", login, before, add, listing)], BASE, BRIEF)
         self.assertEqual(covered(prior_empty), names)
         self.assertEqual(covered(listing), [])
+
+    def test_create_counts_when_the_new_project_url_is_opened(self):
+        name = ["Create a project"]
+        project = {"id": "abc", "name": "QA project"}
+        login = event("GET", "/api/users/me/", [{"email": "m@example.com"}])
+        create = event("POST", PROJECTS, [project], 201)
+        opened = {
+            "role": "member",
+            "outcome": "ok",
+            "action": {"type": "click"},
+            "observation": {"url": BASE + "/qa/projects/abc/issues/", "journey_events": []},
+        }
+        history = [step("member", login, create), opened]
+        self.assertEqual(covered_journeys(name, history, BASE, BRIEF), name)
+
+    def test_work_item_create_does_not_need_description_html(self):
+        names = ["Create and update a work item"]
+        items = PROJECTS + "p/issues/"
+        item = {"id": "i", "name": "Before"}
+        updated = dict(item, name="After")
+        history = [step("member", event("GET", "/api/users/me/", [{"email": "m@example.com"}]),
+                        event("POST", items, [item], 201), event("GET", items + "i/", [item]),
+                        event("PATCH", items + "i/", [updated], changes={"name": "After"}))]
+        self.assertEqual(
+            covered_journeys(names, history + [step("member", event("GET", items + "i/", [updated]))], BASE, BRIEF),
+            names,
+        )
+
+    def test_sign_in_counts_one_authenticated_role(self):
+        login = event("GET", "/api/users/me/", [{"email": "m@example.com"}])
+        self.assertEqual(covered_journeys(["Sign in"], [step("member", login)], BASE, BRIEF), ["Sign in"])
