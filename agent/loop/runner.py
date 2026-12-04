@@ -9,6 +9,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import uuid
 from collections.abc import Callable
@@ -21,7 +22,7 @@ from agent.findings.gate import replay_diagnostic
 from agent.findings.replay import InvalidReplay, make_replay
 from agent.findings.model import Finding
 from agent.loop.coverage import covered_journeys
-from agent.loop.model import ModelResponse, conservative_worst_case_usd
+from agent.loop.model import ModelResponse, conservative_worst_case_usd, model_for_purpose
 from agent.loop.shape import (
     ACTION_TYPES,
     BUDGET_CAP_USD,
@@ -248,8 +249,22 @@ def run(
                 break
             if phase not in phases_started:
                 phases_started.append(phase)
-            timeout = max(1.0, min(120.0, time_cap - (clock() - started)))
-            response = model.complete(messages, purpose=purpose, timeout=timeout)
+            cap = 300.0 if purpose in ("review", "report") else 120.0
+            timeout = max(1.0, min(cap, time_cap - (clock() - started)))
+            try:
+                response = model.complete(messages, purpose=purpose, timeout=timeout)
+            except (TimeoutError, urllib.error.URLError):
+                if purpose not in ("review", "report"):
+                    raise
+                response = ModelResponse(
+                    content='{"type":"none","target":"","value":"","intent":"model call timed out"}',
+                    model=model_for_purpose(purpose),
+                    input_tokens=0,
+                    cached_input_tokens=0,
+                    output_tokens=0,
+                    cost_usd=0.0,
+                    latency_ms=int(timeout * 1000),
+                )
             if not isinstance(response, ModelResponse):
                 response = _coerce_response(response)
             cost = max(0.0, float(response.cost_usd))
