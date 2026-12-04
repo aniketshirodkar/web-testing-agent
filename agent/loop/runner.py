@@ -44,7 +44,8 @@ _PHASE_NOTE = {
     "explore": "Open the app and look around. type none when the main surfaces are seen.",
     "journey": (
         "Walk the brief's journeys through the visible UI. Reopen the list or item to confirm saved "
-        "changes and verify the account for each role. Use none after attempting the journeys."
+        "changes and verify the account for each role. Sign in as admin, member, and guest before "
+        "other journeys. Use none only after every listed journey has been attempted."
     ),
     "adversarial": (
         "Exercise ordinary UI edge cases: invalid form input, back, refresh, double submit and two tabs. "
@@ -59,7 +60,9 @@ _ACTION_SYSTEM = (
     'Shape: {"type","target","value","intent"}. '
     "type is one of: click, type, select, navigate, back, refresh, new_tab, "
     "switch_tab, switch_role, wait, none. "
-    "target is a selector or URL. switch_role target is admin, member, or guest. "
+    "target is the accessible name, the quoted text in the snapshot (Email, Continue). "
+    'A snapshot line such as button "Continue" or textbox "Email" is also accepted. '
+    "css=<selector> is allowed. switch_role target is admin, member, or guest. "
     "value is text to type or an option to select. "
     "Use empty strings when a field is unused. "
     "intent is one short sentence. "
@@ -84,6 +87,7 @@ _REVIEW_SYSTEM = (
 _BROWSER_PROTOCOL = (
     'Browser interface: return JSON with type, target, value and intent. '
     'Supported operations: click, type, select, navigate, back, refresh, new_tab, switch_tab, switch_role, wait. '
+    'target is the quoted accessible name from the snapshot (Email, Continue). '
     'To finish return type none and findings with id, title, severity, category, role, account_email, steps, '
     'expected, actual, evidence, confidence and replay_script. Evidence includes trace_step_ids. '
     'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests",'

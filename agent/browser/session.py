@@ -77,6 +77,11 @@ _MAX_WAIT_MS = 30_000
 _DEFAULT_WAIT_MS = 500
 _CONSOLE_TEXT_LIMIT = 2000
 _NAVIGATION_ACTIONS = {"navigate", "back", "refresh", "new_tab"}
+# Playwright aria_snapshot lines look like: button "Continue" or - textbox "Email"
+_SNAPSHOT_TARGET = re.compile(
+    r"""^\s*(?:-\s*)?(?P<role>[A-Za-z][A-Za-z0-9]*)\s+["'](?P<name>.*)["']\s*$"""
+)
+_ARIA_ROLES = frozenset(_CLICK_ROLES + _TYPE_ROLES + _SELECT_ROLES)
 
 
 class FailedRequest(TypedDict):
@@ -159,6 +164,18 @@ def _commit_controlled_value(locator, text: str) -> None:
     evaluate(_CONTROLLED_VALUE_JS, text)
 
 
+def _split_snapshot_target(target: str) -> tuple[str | None, str]:
+    """Turn ``button "Continue"`` into (button, Continue). Bare names stay as-is."""
+    match = _SNAPSHOT_TARGET.match(target)
+    if match is None:
+        return None, target.strip()
+    role = match.group("role").casefold()
+    name = match.group("name").strip()
+    if role not in _ARIA_ROLES or not name:
+        return None, target.strip()
+    return role, name
+
+
 def resolve_locator(page, target: str, *, kind: str = "click"):
     """Find a locator by accessible name, or by CSS when target starts with ``css=``."""
     if not isinstance(target, str) or not target.strip():
@@ -170,9 +187,10 @@ def resolve_locator(page, target: str, *, kind: str = "click"):
             raise ValueError("css= target has an empty selector")
         return page.locator(selector)
     roles = {"click": _CLICK_ROLES, "type": _TYPE_ROLES, "select": _SELECT_ROLES}[kind]
-    name = target.strip()
+    hinted_role, name = _split_snapshot_target(target)
+    search_roles = (hinted_role,) + tuple(role for role in roles if role != hinted_role) if hinted_role else roles
     for exact in (True, False):
-        for role in roles:
+        for role in search_roles:
             locator = page.get_by_role(role, name=name, exact=exact)
             if locator.count() > 0:
                 return locator.first
@@ -445,7 +463,7 @@ class BrowserSession:
             page.wait_for_load_state("domcontentloaded", timeout=min(5_000, self.timeout_ms))
         except Exception:
             pass
-        if action_type in _NAVIGATION_ACTIONS:
+        if action_type in _NAVIGATION_ACTIONS or action_type == "click":
             try:
                 page.wait_for_load_state("networkidle", timeout=3_000)
             except Exception:

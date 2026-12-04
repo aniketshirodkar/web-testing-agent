@@ -506,6 +506,18 @@ class FakeSessionTests(unittest.TestCase):
         self.session.do({"type": "click", "target": "Welcome", "value": None})
         self.assertEqual(self.page.clicks[-1].kind, "text")
 
+    def test_snapshot_line_uses_role_and_quoted_name(self):
+        self.page.role_names = {("button", "Go to workspace"), ("textbox", "Email")}
+        self.session.do({"type": "click", "target": 'button "Go to workspace"', "value": None})
+        self.assertEqual(self.page.clicks[-1].kind, "role")
+        self.assertEqual(self.page.clicks[-1].role, "button")
+        self.assertEqual(self.page.clicks[-1].target, "Go to workspace")
+        self.page.fills.clear()
+        self.session.do({"type": "type", "target": '- textbox "Email"', "value": "a@b.c"})
+        self.assertEqual(self.page.fills[-1][0].kind, "role")
+        self.assertEqual(self.page.fills[-1][0].role, "textbox")
+        self.assertEqual(self.page.fills[-1][0].target, "Email")
+
     def test_css_prefix_skips_accessible_name(self):
         self.page.calls.clear()
         self.session.do({"type": "click", "target": "css=button.primary", "value": None})
