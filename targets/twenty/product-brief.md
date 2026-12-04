@@ -1,18 +1,22 @@
 # Twenty trial
 
-DRAFT. The instance is not up. The base URL and the account row below are filled after install. Nothing in this brief is a confirmed login or a confirmed permission result.
-
 Twenty is an open-source CRM. People sign in and keep track of people, companies, and opportunities.
 
-The local app is the CRM from the official Twenty docker compose (project twentyhq/twenty), at the port in that compose file.
+The local app is at http://localhost:3000, from the official Twenty docker compose (project twentyhq/twenty, image v2.66.3). Email and password sign-in is enabled. There is no mail server, so do not use email invites.
+
+Open http://localhost:3000 and sign in with one of the accounts below. After sign-in you land in the workspace **WTA Twenty**. The instance is seeded with sample companies (Airbnb, Anthropic, Figma, Notion, Stripe), people, and opportunities.
+
+Passwords are also in `targets/twenty/accounts.env` (gitignored).
 
 ## Accounts
 
 | Role | Email | Password |
 | --- | --- | --- |
-| filled after install | filled after install | filled after install |
+| Admin | admin@twenty.local | TwentyAdmin1! |
+| Member | member@twenty.local | TwentyMember1! |
+| Guest | guest@twenty.local | TwentyGuest1! |
 
-That row is a placeholder. The values are filled after install. Do not invent them.
+The admin owns the workspace and has the built-in Admin role. The member has the built-in Member role and can create and edit records. The guest has a custom Guest role: they can see companies, people, and opportunities, and they cannot create or edit records.
 
 ## Journeys
 
@@ -23,4 +27,4 @@ That row is a placeholder. The values are filled after install. Do not invent th
 
 ## Permission check
 
-Once the instance exists, confirm this: guests or restricted members cannot edit records they do not own.
+Guests cannot edit records they do not own. The Guest role cannot create or edit companies, people, or opportunities at all.
