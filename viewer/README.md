@@ -14,10 +14,12 @@ Then go to http://localhost:8765/viewer/
 
 ## Load a run with screenshots
 
-1. Click **Run folder with screenshots**.
-2. Choose a folder that contains `trace.jsonl` and `shots/` (for example `runs/live_warm_6`).
-3. Click a step. The screenshot for that step appears on the right.
+From the repo root, `python3 -m http.server 8765`, then open:
 
-If you only pick the JSONL file, you get the steps and cost. Screenshot files stay on disk, so the folder picker is what shows the pictures.
+http://localhost:8765/viewer/?run=live_warm_6
+
+The **Saved run** menu lists folders under `runs/`. Pick one. Screenshots load from `runs/<id>/shots/`.
+
+Or choose the run folder on disk (the folder that contains `trace.jsonl` and `shots/`). Picking only the JSONL file has no pictures.
 
 `sample.jsonl` is a tiny fake run for the layout.

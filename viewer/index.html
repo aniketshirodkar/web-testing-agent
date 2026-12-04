@@ -30,9 +30,17 @@
     .loader {
       margin-top: 16px;
       display: grid;
-      grid-template-columns: minmax(180px, 240px) 1fr auto;
+      grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr) auto;
       gap: 12px;
       align-items: end;
+    }
+    select {
+      font: inherit;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
     }
     label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
     input[type="file"], textarea, button {
@@ -128,18 +136,19 @@
 <body>
   <header>
     <h1>Trace viewer</h1>
-    <p>One JSONL run, read locally. Nothing is uploaded.</p>
+    <p>Saved runs on this machine. Choose a run name to see steps and screenshots. Picking only a JSONL file has no pictures.</p>
     <div class="loader">
-      <label>JSONL file
-        <input id="file" type="file" accept=".jsonl,.json,.txt,text/plain,application/json">
+      <label>Saved run
+        <select id="run-select">
+          <option value="">Select a run…</option>
+        </select>
       </label>
-      <label>Run folder with screenshots
+      <label>Or a run folder from disk
         <input id="folder" type="file" webkitdirectory multiple>
       </label>
-      <label>or paste
-        <textarea id="paste" placeholder="Paste JSONL here. One step per line."></textarea>
+      <label>JSONL only
+        <input id="file" type="file" accept=".jsonl,.json,.txt,text/plain,application/json">
       </label>
-      <button id="load-paste" type="button">Load paste</button>
     </div>
     <p id="error" role="status"></p>
     <section id="summary" hidden>
@@ -169,49 +178,116 @@
   </header>
   <div class="layout">
     <ol id="steps"></ol>
-    <article id="detail" class="detail"><p class="empty">Load a JSONL file or paste a run.</p></article>
+    <article id="detail" class="detail"><p class="empty">Choose a saved run to see steps and screenshots.</p></article>
   </div>
   <script>
     const PHASES = ["plan", "explore", "journey", "adversarial", "review", "report"];
     const fileInput = document.getElementById("file");
-    const paste = document.getElementById("paste");
     const errorBox = document.getElementById("error");
     const summary = document.getElementById("summary");
     const stepList = document.getElementById("steps");
     const detail = document.getElementById("detail");
     let steps = [];
     let selected = 0;
+    let imageBase = "";
 
     const images = new Map();
     function clearImages() {
       images.forEach(url => URL.revokeObjectURL(url));
       images.clear();
+      imageBase = "";
     }
+
+    function rememberShot(key, file) {
+      if (!key || images.has(key)) return;
+      images.set(key, URL.createObjectURL(file));
+    }
+
+    const runSelect = document.getElementById("run-select");
+    runSelect.addEventListener("change", () => {
+      if (runSelect.value) loadServerRun(runSelect.value);
+    });
+
+    async function listServerRuns() {
+      try {
+        const res = await fetch("../runs/");
+        if (!res.ok) throw new Error("no runs dir");
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const ids = [...doc.querySelectorAll("a")]
+          .map(a => a.getAttribute("href") || "")
+          .filter(href => href.endsWith("/") && href !== "../")
+          .map(href => decodeURIComponent(href.replace(/\/$/, "")))
+          .filter(id => id && !id.startsWith("?"));
+        runSelect.replaceChildren(el("option", null, "Select a run…"));
+        runSelect.options[0].value = "";
+        ids.sort().reverse().forEach(id => {
+          const option = document.createElement("option");
+          option.value = id;
+          option.textContent = id;
+          runSelect.append(option);
+        });
+        const wanted = new URLSearchParams(location.search).get("run");
+        if (wanted && ids.includes(wanted)) {
+          runSelect.value = wanted;
+          await loadServerRun(wanted);
+        }
+      } catch (err) {
+        runSelect.replaceChildren();
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Start python3 -m http.server from the repo, or pick a folder";
+        runSelect.append(option);
+      }
+    }
+
+    async function loadServerRun(id) {
+      clearImages();
+      imageBase = "../runs/" + encodeURIComponent(id) + "/";
+      try {
+        const res = await fetch(imageBase + "trace.jsonl");
+        if (!res.ok) throw new Error("missing trace.jsonl");
+        loadText(await res.text(), id);
+        history.replaceState(null, "", "?run=" + encodeURIComponent(id));
+        showError("");
+      } catch (err) {
+        showError("Could not load " + id + ". " + err.message);
+      }
+    }
+
     document.getElementById("folder").addEventListener("change", async event => {
       clearImages();
       const files = Array.from(event.target.files);
-      const trace = files.find(f => f.webkitRelativePath.split("/").length === 2 && f.name === "trace.jsonl");
-      if (!trace) return showError("Choose the folder containing trace.jsonl.");
+      const traces = files.filter(f => f.name === "trace.jsonl");
+      if (!traces.length) return showError("Choose the run folder that contains trace.jsonl (for example live_warm_6), not the JSONL file alone.");
+      traces.sort((a, b) => a.webkitRelativePath.split("/").length - b.webkitRelativePath.split("/").length);
+      const trace = traces[0];
+      const prefix = trace.webkitRelativePath.slice(0, -"trace.jsonl".length);
       for (const file of files) {
-        const path = file.webkitRelativePath.split("/").slice(1).join("/");
-        if (/^shots\/[^/]+\.png$/i.test(path)) images.set(path, URL.createObjectURL(file));
+        if (!file.webkitRelativePath.startsWith(prefix)) continue;
+        const rel = file.webkitRelativePath.slice(prefix.length);
+        if (/^shots\/[^/]+\.png$/i.test(rel)) {
+          rememberShot(rel, file);
+          rememberShot(rel.split("/").pop(), file);
+        }
       }
       loadText(await trace.text(), trace.name);
+      showError(images.size ? "" : "Loaded the trace, but found no shots/*.png next to it.");
     });
     fileInput.addEventListener("change", () => {
       clearImages();
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => loadText(String(reader.result), file.name);
+      reader.onload = () => {
+        loadText(String(reader.result), file.name);
+        showError("JSONL only: screenshots are separate PNG files. Use Saved run or the run folder to see pictures.");
+      };
       reader.onerror = () => showError("Could not read that file.");
       reader.readAsText(file);
     });
 
-    document.getElementById("load-paste").addEventListener("click", () => {
-      clearImages();
-      loadText(paste.value, "paste");
-    });
+    listServerRuns();
 
     function showError(text) {
       errorBox.textContent = text || "";
@@ -392,16 +468,18 @@
       detail.append(renderList(obs.failed_requests, failedText));
       if (obs.driver_error) detail.append(el("p", null, "Browser action: " + obs.driver_error));
       if (obs.accessibility_summary) detail.append(el("pre", null, obs.accessibility_summary));
-      const name = filename(obs.screenshot);
-      if (images.has(obs.screenshot)) {
+      const shot = obs.screenshot;
+      const name = filename(shot);
+      const src = (shot && images.get(shot)) || (name && images.get(name)) || (imageBase && shot ? imageBase + shot : "");
+      if (src) {
         const image = document.createElement("img");
-        image.src = images.get(obs.screenshot);
+        image.src = src;
         image.alt = "Screenshot at step " + step.step;
         image.className = "shot-img";
         detail.append(image);
       } else if (name) {
         const note = el("p", "shot");
-        note.textContent = "Screenshot file: " + name + " (image bytes are not in the trace)";
+        note.textContent = "Screenshot file: " + name + ". Choose a saved run or the folder that contains shots/.";
         detail.append(note);
       }
     }

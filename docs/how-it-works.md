@@ -54,6 +54,33 @@ After a run, look in `runs/<run_id>/`:
 
 Passwords in traces are replaced with `${WTA_PASSWORD_...}` when the brief is redacted.
 
+## From your desk: start a run, then look at it
+
+There is no Start button in the viewer. You start a run in the terminal. You look at it in the browser.
+
+**1. Plane is already running** at http://localhost:8080.
+
+**2. Restore a clean database** before a scored run:
+
+```bash
+cd ~/web-testing-agent
+./target/reset.sh restore
+```
+
+**3. Start the tester** (needs `XAI_API_KEY` in the environment):
+
+```bash
+source ~/.config/xai.env
+.venv/bin/python -m agent.run --mode warm --url http://localhost:8080 --live --run-id my_run --out runs/my_run
+```
+
+It prints `run_id`, `stop_reason`, and paths when it finishes. While it runs, Chromium is headless; you will not see a window.
+
+**4. Open the viewer** at http://localhost:8765/viewer/?run=my_run  
+(from the repo: `python3 -m http.server 8765`). Choose the run name in **Saved run**, or open that link. Click a step on the left. The screenshot is on the right.
+
+**5. Also read** `runs/my_run/summary.md` for the QA-lead page and `findings.json` for bugs that survived replay.
+
 ## How to look at a run (the UI)
 
 The assignment asked for a static HTML page. That is the viewer.
