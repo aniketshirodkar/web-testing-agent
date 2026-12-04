@@ -121,3 +121,46 @@ class CoverageTest(unittest.TestCase):
             covered_journeys(["Add a work item to a cycle"], history, BASE, BRIEF),
             ["Add a work item to a cycle"],
         )
+
+    def test_cycle_post_of_id_already_in_complete_list_does_not_count(self):
+        path = PROJECTS + "p/cycles/c/cycle-issues/"
+        history = [step("member", event("GET", "/api/users/me/", [{"email": "m@example.com"}]),
+                        event("GET", path, [{"issue": "i"}], complete_list=True),
+                        event("POST", path, [], 201, added=["i"]))]
+        self.assertEqual(
+            covered_journeys(["Add a work item to a cycle"], history, BASE, BRIEF),
+            [],
+        )
+
+    def test_sign_in_counts_admin_email_on_member_slot(self):
+        brief = "| Workspace admin | admin@example.com | pw |\n| Workspace member | m@example.com | pw |"
+        login = event("GET", "/api/users/me/", [{"email": "admin@example.com"}])
+        self.assertEqual(
+            covered_journeys(["Sign in"], [step("member", login)], BASE, brief),
+            ["Sign in"],
+        )
+
+    def test_guest_patch_204_does_not_count_as_denied(self):
+        item = PROJECTS + "p/issues/i/"
+        history = [step("guest",
+                        event("GET", "/api/users/me/", [{"id": "g", "email": "g@example.com"}]),
+                        event("GET", item, [{"id": "i", "name": "Draft", "created_by": "owner"}]),
+                        event("PATCH", item, [], 204, changes={"name": "Hacked"}))]
+        self.assertEqual(
+            covered_journeys(["Guest is denied a change"], history, BASE, BRIEF),
+            [],
+        )
+
+    def test_guest_patch_403_on_another_users_item_counts_as_denied(self):
+        item = PROJECTS + "p/issues/i/"
+        other = PROJECTS + "p/issues/j/"
+        history = [step("guest",
+                        event("GET", "/api/users/me/", [{"id": "g", "email": "g@example.com"}]),
+                        event("GET", item, [{"id": "i", "name": "Draft", "created_by": "owner"}]),
+                        event("PATCH", item, [], 204, changes={"name": "Hacked"}),
+                        event("GET", other, [{"id": "j", "name": "Other", "created_by": "owner"}]),
+                        event("PATCH", other, [], 403, changes={"name": "Nope"}))]
+        self.assertEqual(
+            covered_journeys(["Guest is denied a change"], history, BASE, BRIEF),
+            ["Guest is denied a change"],
+        )
