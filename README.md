@@ -91,6 +91,8 @@ docker build -t web-testing-agent .
 docker run --rm -e XAI_API_KEY -v "$PWD/runs:/app/runs" -v "$PWD/memory:/app/memory" web-testing-agent python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
 ```
 
+The image build does not need `XAI_API_KEY`. `seeds/` is not copied into the image.
+
 `python -m agent.smoke` remains the no-model sign-in check. It signs in as the member, writes `runs/smoke/trace.jsonl` and `runs/smoke/summary.md`, and does not call a model.
 
 ## Browse a run

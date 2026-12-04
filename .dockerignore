@@ -1,7 +1,13 @@
-.venv
-runs
-memory
-**/__pycache__
 seeds/
+runs/
+memory/
+.venv/
+.git/
 .git
+**/__pycache__/
 .env*
+.DS_Store
+
+# Root memory/ is host notes. Keep the agent.memory package in the image.
+!agent/memory/
+!agent/memory/**
