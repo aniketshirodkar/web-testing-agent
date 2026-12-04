@@ -11,6 +11,33 @@ class InvalidReplay(ValueError):
     """The candidate does not identify a reproducible trace observation."""
 
 
+def _bootstrap_actions(history, steps, base_url):
+    """Start on the app, then sign in, then the selected actions."""
+    actions = [dict(step["action"]) for step in steps]
+    role = steps[0].get("role") or "member"
+    prefix = [{"type": "navigate", "target": base_url, "value": ""}]
+    collected = []
+    for row in history:
+        if row.get("role") != role or row.get("outcome") != "ok":
+            continue
+        action = row.get("action") or {}
+        kind = action.get("type")
+        target = str(action.get("target") or "").casefold()
+        if kind == "type" and "email" in target:
+            collected = [dict(action)]
+        elif collected and kind == "click" and "continue" in target:
+            collected.append(dict(action))
+        elif len(collected) >= 2 and kind == "type" and "password" in target:
+            collected.append(dict(action))
+        elif len(collected) >= 3 and kind == "click" and "workspace" in target:
+            collected.append(dict(action))
+            break
+    prefix.extend(collected)
+    if actions and actions[0].get("type") == "navigate":
+        return prefix[1:] + actions if prefix[1:] else actions
+    return prefix + actions
+
+
 def make_replay(finding, history, base_url, directory):
     # The model selects evidence, never executable source or a filesystem path.
     try:
@@ -33,7 +60,12 @@ def make_replay(finding, history, base_url, directory):
         raise InvalidReplay("final_step_missing_from_evidence")
     if match not in str(steps[-1]["observation"].get(field, "")):
         raise InvalidReplay("symptom_missing_from_final_observation")
-    spec = dict(base_url=base_url, actions=[s["action"] for s in steps], field=field, match=match)
+    spec = dict(
+        base_url=base_url,
+        actions=_bootstrap_actions(history, steps, base_url),
+        field=field,
+        match=match,
+    )
     # Embed the browser adapter so an exported script needs only Playwright.
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)

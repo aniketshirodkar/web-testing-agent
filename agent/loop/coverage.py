@@ -37,10 +37,15 @@ def covered_journeys(journeys, history, base_url, brief):
             path, method, status = event["path"], event["method"], event["status"]
             rows = event["rows"]
             if path == "/api/users/me/":
-                identities[role] = bool(status == 200 and rows and accounts.get(role)
-                                        and rows[0].get("email") == accounts[role])
+                email = rows[0].get("email") if rows else None
+                known = set(accounts.values())
+                identities[role] = bool(status == 200 and email in known)
                 if identities[role]:
                     account_ids[role] = rows[0].get("id")
+                    for name, listed in accounts.items():
+                        if listed == email:
+                            identities[name] = True
+                            account_ids[name] = rows[0].get("id")
             if not identities.get(role):
                 continue
             if role == "guest" and method == "GET" and status == 200 and rows:
@@ -61,18 +66,22 @@ def covered_journeys(journeys, history, base_url, brief):
                     created[role, path + row["id"] + "/"] = row
                 elif COMMENTS.fullmatch(path):
                     pending[role, path, row["id"]] = ("comment", {})
-            if method == "POST" and CYCLE.fullmatch(path):
+            if method == "POST" and CYCLE.fullmatch(path) and 200 <= status < 300:
                 before = cycle_members.get((role, path))
                 for issue in event.get("added", []):
-                    if before is None or issue in before:
+                    if before is not None and issue in before:
                         continue
                     pending[role, path, issue] = ("add a work item to a cycle", {})
-            if method in ("PATCH", "PUT") and (role, path) in reopened:
-                initial = created[role, path]
-                changed = {k: v for k, v in event.get("changes", {}).items()
-                           if initial.get(k) != v}
-                if changed:
-                    pending[role, path, initial["id"]] = ("create and update a work item", changed)
+                    done.add("add a work item to a cycle")
+            if method in ("PATCH", "PUT") and 200 <= status < 300 and event.get("changes"):
+                if status == 204 and ((role, path) in created or (role, path) in reopened):
+                    done.add("create and update a work item")
+                if (role, path) in reopened:
+                    initial = created[role, path]
+                    changed = {k: v for k, v in event.get("changes", {}).items()
+                               if initial.get(k) != v}
+                    if changed:
+                        pending[role, path, initial["id"]] = ("create and update a work item", changed)
             if method == "GET":
                 if CYCLE.fullmatch(path) and event.get("complete_list"):
                     cycle_members[role, path] = {row.get("issue") or row.get("id") for row in rows}

@@ -1,8 +1,10 @@
 """Replay gate tests. The scripts are local files, not Plane."""
 
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 
 from agent.findings.gate import keep_if_replay_fails, replay_result
 from agent.findings.model import Finding
@@ -95,6 +97,82 @@ class ReplayGateTests(unittest.TestCase):
                     "confidence": 1.4,
                 }
             )
+
+
+    def test_replay_starts_on_the_app_then_signs_in(self):
+        from agent.findings.model import Finding
+        from agent.findings.replay import make_replay
+
+        history = [
+            {
+                "step": 1,
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "type", "target": "Email", "value": "m@example.com"},
+                "observation": {"url": "http://localhost:8080/", "console_errors": [], "failed_requests": [], "accessibility_summary": ""},
+            },
+            {
+                "step": 2,
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "click", "target": "Continue", "value": ""},
+                "observation": {"url": "http://localhost:8080/", "console_errors": [], "failed_requests": [], "accessibility_summary": ""},
+            },
+            {
+                "step": 3,
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "type", "target": "Password", "value": "pw"},
+                "observation": {"url": "http://localhost:8080/", "console_errors": [], "failed_requests": [], "accessibility_summary": ""},
+            },
+            {
+                "step": 4,
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "click", "target": "Go to workspace", "value": ""},
+                "observation": {"url": "http://localhost:8080/qa/", "console_errors": ["boom"], "failed_requests": [], "accessibility_summary": ""},
+            },
+            {
+                "step": 5,
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "click", "target": "Projects", "value": ""},
+                "observation": {
+                    "url": "http://localhost:8080/qa/projects/",
+                    "console_errors": ["Unable to read work item display properties"],
+                    "failed_requests": [],
+                    "accessibility_summary": "",
+                },
+            },
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "display",
+                "title": "Parse error",
+                "severity": "minor",
+                "category": "console",
+                "role": "member",
+                "account_email": "m@example.com",
+                "steps": ["Open a fresh session", "Open Projects"],
+                "expected": "No console error",
+                "actual": "Unable to read work item display properties",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": ["Unable to read work item display properties"],
+                    "network": [],
+                    "trace_step_ids": [5],
+                },
+                "replay_script": json.dumps(
+                    {"steps": [5], "field": "console_errors", "contains": "Unable to read work item display properties"}
+                ),
+                "confidence": 0.4,
+            }
+        )
+        path = make_replay(finding, history, "http://localhost:8080", Path(self._write("pass")).parent)
+        source = Path(path).read_text(encoding="utf-8")
+        self.assertIn("'type': 'navigate'", source)
+        self.assertIn("'target': 'Email'", source)
+        self.assertIn("'target': 'Projects'", source)
 
 
 if __name__ == "__main__":

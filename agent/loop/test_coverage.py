@@ -83,3 +83,41 @@ class CoverageTest(unittest.TestCase):
     def test_sign_in_counts_one_authenticated_role(self):
         login = event("GET", "/api/users/me/", [{"email": "m@example.com"}])
         self.assertEqual(covered_journeys(["Sign in"], [step("member", login)], BASE, BRIEF), ["Sign in"])
+
+    def test_trial_email_counts_when_the_browser_slot_name_differs(self):
+        brief = "| Workspace admin | admin@example.com | pw |\n| Workspace member | m@example.com | pw |"
+        project = {"id": "abc", "name": "QA project"}
+        history = [
+            step("member", event("GET", "/api/users/me/", [{"email": "admin@example.com"}]),
+                 event("POST", PROJECTS, [project], 201)),
+            {
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "click"},
+                "observation": {"url": BASE + "/qa/projects/abc/issues/", "journey_events": []},
+            },
+        ]
+        self.assertEqual(
+            covered_journeys(["Sign in", "Create a project"], history, BASE, brief),
+            ["Sign in", "Create a project"],
+        )
+
+    def test_patch_204_on_created_item_counts_update(self):
+        items = PROJECTS + "p/issues/"
+        item = {"id": "i", "name": "Before"}
+        history = [step("member", event("GET", "/api/users/me/", [{"email": "m@example.com"}]),
+                        event("POST", items, [item], 201),
+                        event("PATCH", items + "i/", [], 204, changes={"name": "After"}))]
+        self.assertEqual(
+            covered_journeys(["Create and update a work item"], history, BASE, BRIEF),
+            ["Create and update a work item"],
+        )
+
+    def test_cycle_post_without_prior_list_counts(self):
+        path = PROJECTS + "p/cycles/c/cycle-issues/"
+        history = [step("member", event("GET", "/api/users/me/", [{"email": "m@example.com"}]),
+                        event("POST", path, [], 201, added=["i"]))]
+        self.assertEqual(
+            covered_journeys(["Add a work item to a cycle"], history, BASE, BRIEF),
+            ["Add a work item to a cycle"],
+        )

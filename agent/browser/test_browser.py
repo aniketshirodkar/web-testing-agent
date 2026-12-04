@@ -79,6 +79,10 @@ class FakeLocator:
     def first(self):
         return self
 
+    @property
+    def last(self):
+        return self
+
     def click(self, **kwargs):
         self.page.clicks.append(self)
 
@@ -508,9 +512,15 @@ class FakeSessionTests(unittest.TestCase):
 
     def test_comment_aliases_try_placeholder_names(self):
         self.page.placeholders.add("Add a comment")
-        self.session.do({"type": "type", "target": "Add comment", "value": "hello"})
+        self.session.do({"type": "type", "target": "Leave a comment", "value": "hello"})
         self.assertEqual(self.page.fills[-1][0].kind, "placeholder")
         self.assertEqual(self.page.fills[-1][0].target, "Add a comment")
+
+    def test_comment_types_into_placeholder_editor_not_the_submit_button(self):
+        self.page.role_names.add(("button", "Comment"))
+        self.session.do({"type": "type", "target": "Add comment", "value": "hello"})
+        self.assertEqual(self.page.fills[-1][0].kind, "css")
+        self.assertEqual(self.page.fills[-1][0].target, '[data-placeholder="Add comment"]')
 
     def test_snapshot_line_uses_role_and_quoted_name(self):
         self.page.role_names = {("button", "Go to workspace"), ("textbox", "Email")}

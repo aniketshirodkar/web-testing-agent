@@ -161,7 +161,10 @@ def _commit_controlled_value(locator, text: str) -> None:
     evaluate = getattr(locator, "evaluate", None)
     if evaluate is None:
         return
-    evaluate(_CONTROLLED_VALUE_JS, text)
+    try:
+        evaluate(_CONTROLLED_VALUE_JS, text)
+    except Exception:
+        return
 
 
 def _split_snapshot_target(target: str) -> tuple[str | None, str]:
@@ -188,7 +191,12 @@ def resolve_locator(page, target: str, *, kind: str = "click"):
         return page.locator(selector)
     roles = {"click": _CLICK_ROLES, "type": _TYPE_ROLES, "select": _SELECT_ROLES}[kind]
     hinted_role, name = _split_snapshot_target(target)
+    comment = _comment_locator(page, name, kind)
+    if comment is not None:
+        return comment
     search_roles = (hinted_role,) + tuple(role for role in roles if role != hinted_role) if hinted_role else roles
+    if kind == "type":
+        search_roles = tuple(role for role in search_roles if role != "button")
     for candidate in _name_aliases(name):
         for exact in (True, False):
             for role in search_roles:
@@ -212,10 +220,19 @@ def _name_aliases(name: str) -> list[str]:
     names = [name]
     folded = name.casefold()
     if "comment" in folded:
-        for alias in ("Add comment", "Add a comment", "Leave a comment", "Write a comment", "Comment"):
+        for alias in ("Add comment", "Add a comment", "Leave a comment", "Write a comment"):
             if alias.casefold() != folded:
                 names.append(alias)
     return names
+
+
+def _comment_locator(page, name: str, kind: str):
+    if name.casefold() not in {"add comment", "add a comment"}:
+        return None
+    field = page.locator('[data-placeholder="Add comment"]')
+    if field.count() > 0:
+        return field.first
+    return None
 
 
 class BrowserSession:
@@ -395,6 +412,12 @@ class BrowserSession:
         if kind == "type":
             text = value if isinstance(value, str) else str(value)
             locator = resolve_locator(page, target, kind="type")
+            click = getattr(locator, "click", None)
+            if callable(click):
+                try:
+                    click(timeout=min(3_000, self.timeout_ms))
+                except Exception:
+                    pass
             locator.fill(text, timeout=self.timeout_ms)
             # fill() paints the DOM. React controlled inputs ignore that unless
             # the native value setter runs and an input event bubbles.
