@@ -1,0 +1,355 @@
+{
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings.",
+  "catalog": "seeds/catalog.yaml",
+  "deployed_v1_seeds_considered": [
+    "seed-01",
+    "seed-02",
+    "seed-03",
+    "seed-04",
+    "seed-05",
+    "seed-06",
+    "seed-07",
+    "seed-08",
+    "seed-09",
+    "seed-10"
+  ],
+  "items": [
+    {
+      "finding_id": "guest-detail-writes-persist",
+      "run_id": "live_warm_7",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true
+    },
+    {
+      "finding_id": "work-item-display-properties-json-error",
+      "run_id": "live_warm_7",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true
+    },
+    {
+      "finding_id": "new-work-item-wrong-project",
+      "run_id": "live_warm_7",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay inconclusive (TimeoutError); not in findings.json"
+    },
+    {
+      "finding_id": "guest-can-persist-work-item-title-edit",
+      "run_id": "live_warm_6",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "work-item-display-properties-json-parse-error",
+      "run_id": "live_warm_6",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "project-picker-overlay-lingers",
+      "run_id": "live_warm_6",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "work-item-display-properties-json-parse",
+      "run_id": "cold_r1",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true
+    },
+    {
+      "finding_id": "work-item-row-nested-controls",
+      "run_id": "cold_r1",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "work-items-display-properties-json-parse",
+      "run_id": "cold_r2",
+      "verdict": "duplicate",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "duplicate_of": "cold_r1/work-item-display-properties-json-parse",
+      "reason": "same JSON.parse display-properties console error as cold_r1; leftover duplicate is not an extra valid finding"
+    },
+    {
+      "finding_id": "proj-create-id-collision-silent-400",
+      "run_id": "cold_r2",
+      "verdict": "false_positive",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay absent (exit_0)"
+    },
+    {
+      "finding_id": "work-item-display-properties-json-parse",
+      "run_id": "cold_r3",
+      "verdict": "duplicate",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "duplicate_of": "cold_r1/work-item-display-properties-json-parse",
+      "reason": "same JSON.parse display-properties console error as cold_r1; leftover duplicate is not an extra valid finding"
+    },
+    {
+      "finding_id": "work-item-list-nested-interactives",
+      "run_id": "cold_r3",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": true
+    },
+    {
+      "finding_id": "state-picker-leftover-no-results",
+      "run_id": "cold_r3",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay inconclusive (TimeoutError); not in findings.json"
+    },
+    {
+      "finding_id": "project-id-help-vs-autotruncate",
+      "run_id": "cold_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "identifier truncation is documented product behavior; copy mismatch was not kept"
+    },
+    {
+      "finding_id": "bug-002",
+      "run_id": "naive_r1",
+      "verdict": "false_positive",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "driver_error looking for Password after about:blank; not a product defect"
+    },
+    {
+      "finding_id": "issue-1",
+      "run_id": "scripted_r1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "console echo of logged-out GET /api/users/me/ 401"
+    },
+    {
+      "finding_id": "issue-2",
+      "run_id": "scripted_r1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "minified React #418 on public landing; not confirmed as a user-facing product bug"
+    },
+    {
+      "finding_id": "issue-3",
+      "run_id": "scripted_r1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "unauthenticated session probe 401 is correct"
+    },
+    {
+      "finding_id": "issue-4",
+      "run_id": "scripted_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reason": "same 401 console pattern on /sign-up/"
+    },
+    {
+      "finding_id": "issue-5",
+      "run_id": "scripted_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reason": "same React #418 on /sign-up/"
+    },
+    {
+      "finding_id": "issue-6",
+      "run_id": "scripted_r1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "same expected 401 on /sign-up/"
+    },
+    {
+      "finding_id": "issue-7",
+      "run_id": "scripted_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reason": "repeat of issue-1 after re-open /"
+    },
+    {
+      "finding_id": "issue-8",
+      "run_id": "scripted_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reason": "repeat of issue-2"
+    },
+    {
+      "finding_id": "issue-9",
+      "run_id": "scripted_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reason": "repeat of issue-3"
+    },
+    {
+      "finding_id": "issue-1",
+      "run_id": "scripted_r2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "byte-identical issues.json to scripted_r1; console 401"
+    },
+    {
+      "finding_id": "issue-2",
+      "run_id": "scripted_r2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "React #418; not accepted as a product bug"
+    },
+    {
+      "finding_id": "issue-3",
+      "run_id": "scripted_r2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "unauthenticated /api/users/me/ 401"
+    },
+    {
+      "finding_id": "issue-4",
+      "run_id": "scripted_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-5",
+      "run_id": "scripted_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-6",
+      "run_id": "scripted_r2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-7",
+      "run_id": "scripted_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-8",
+      "run_id": "scripted_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-9",
+      "run_id": "scripted_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-1",
+      "run_id": "scripted_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "byte-identical issues.json to scripted_r1; console 401"
+    },
+    {
+      "finding_id": "issue-2",
+      "run_id": "scripted_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "React #418; not accepted as a product bug"
+    },
+    {
+      "finding_id": "issue-3",
+      "run_id": "scripted_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reason": "unauthenticated /api/users/me/ 401"
+    },
+    {
+      "finding_id": "issue-4",
+      "run_id": "scripted_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-5",
+      "run_id": "scripted_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-6",
+      "run_id": "scripted_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-7",
+      "run_id": "scripted_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-8",
+      "run_id": "scripted_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    },
+    {
+      "finding_id": "issue-9",
+      "run_id": "scripted_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true
+    }
+  ]
+}

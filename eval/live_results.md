@@ -1,0 +1,91 @@
+# Live evaluation numbers (on-disk Plane runs)
+
+These numbers come from `runs/` against Plane Target A at http://localhost:8080.
+They are **not** the fixture table in `eval/results.md`. That file is sample harness output from `eval/fixtures/sample_runs.json`.
+
+Hand triage is `eval/live_triage.json`. Charts were **not** regenerated: recall vs 10 seeds is not computed, so a recall-vs-cost plot would be invented. `eval/recall_vs_cost.png` and `eval/learning_curve.png` are still fixture charts from `sample_runs.json`.
+
+## Matrix is incomplete
+
+The planned 12-run matrix is 3 warm + 3 cold + 3 naive + 3 scripted. What is on disk:
+
+- Extra live warm attempts (`live_warm_5`–`live_warm_7`) plus a later cold/warm matrix (`cold_r1`–`r3`, `warm_r1`–`r3`).
+- `warm_r2` (retry, 2 steps) and `warm_r3` (0 steps) **failed**. They are shown separately and **excluded from means**.
+- `live_warm_1`–`4` exist on disk and were **not** scored here.
+- Scripted runs used the logged-out crawler (`baselines.scripted.crawl --browser`), not the signed-in `eval.scripted_run` path. 0 real bugs (`runs/scripted_triage.md`).
+- No page-coverage column: there is no agreed discovered-page set across these runs.
+
+Recall vs the 10 deployed v1 seeds (seed-01–seed-10) is **not computed**. The agent did not systematically exercise every seed journey. Reporting matched/10 would pretend misses were attempts.
+
+Defined journeys (6): Sign in; Create a project; Create and update a work item; Comment; Add a work item to a cycle; Guest is denied a change.
+
+Reported findings for scoring are `findings.json` (replay-kept). Proposed-but-dropped items do not enter precision.
+
+## Where the agent wins and loses
+
+Wins vs baselines:
+
+- Journeys: warm/cold agent runs reach in-app flows. Naive covers none (explore-only; `journeys_defined` empty). Scripted never authenticated (public `/` and `/sign-up/` only).
+- Kept + replayed findings: agent has seed-09 (guest can persist title/state) and seed-02 (work-item list JSON.parse console error), plus one unseeded a11y finding. Naive kept 0. Scripted accepted product bugs: 0.
+
+Loses / gaps:
+
+- `warm_r2` / `warm_r3` failed (connection reset after 2 steps; read timeout at 0 steps).
+- Create a project is not always covered (`live_warm_7`, `live_warm_6`, `cold_r1`, `cold_r2`, `warm_r1` missed it).
+- Guest is denied a change is not credited on any scored run, including `live_warm_7`, which still kept the guest-edit seed. Coverage wants a completed denial journey, not only the bypass.
+- Seeds not matched in any kept report: seed-01, seed-03, seed-04, seed-05, seed-06, seed-07, seed-08, seed-10.
+- `live_warm_6` proposed seed-09 and seed-02 but replay `LookupError` dropped both.
+- `warm_r1` ran 142 steps through review, then error; 0 proposed, 0 kept.
+
+## Config means
+
+n/a = undefined (nothing reported, or no valid finding for cost-per-valid). Means skip n/a, matching `eval/metrics.py`. Precision treats leftover copies of the same JSON.parse finding across cold runs as **not** extra valid findings.
+
+| config | n | recall | precision | replay rate (among reported) | journey coverage | cost/run USD | seconds | cost/valid |
+| --- | ---: | --- | --- | --- | --- | --- | --- | --- |
+| warm (scored) | 4 | not computed — 2 kept findings, mapped as seed-09, seed-02 (`live_warm_7` only) | 1.000 (1.000–1.000) | 1.000 (1.000–1.000) | 0.542 (0.167–0.667) | 1.548 (0.534–2.217) | 888.990 (432.441–1093.904) | 0.864 (0.864–0.864) |
+| cold | 3 | not computed — kept findings mapped as seed-02 (r1 valid; r2/r3 duplicate), plus unseeded nested-interactives on r3 | 0.500 (0.000–1.000) | 1.000 (1.000–1.000) | 0.389 (0.167–0.500) | 1.599 (1.570–1.650) | 908.589 (825.619–950.663) | 1.573 (1.570–1.576) |
+| naive | 3 | not computed — 0 kept findings | n/a | n/a | 0.000 (0.000–0.000) | 0.024 (0.008–0.033) | 104.675 (52.572–150.820) | n/a |
+| scripted | 3 | not computed — 0 real bugs (401s = not_a_bug) | 0.000 (0.000–0.000) | n/a (no replay scripts) | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) | n/a (no run.json) | n/a |
+
+Warm scored n=4: `live_warm_5`, `live_warm_6`, `live_warm_7`, `warm_r1`. Precision/replay/cost-per-valid means use only `live_warm_7` (the other three reported 0 kept findings).
+
+Cold precision: r1 1/1 (seed-02); r2 0/1 (duplicate JSON.parse); r3 1/2 (duplicate JSON.parse + valid unseeded nested-interactives). Mean 0.500. Cost-per-valid uses r1 ($1.576 / 1) and r3 ($1.570 / 1 nested valid; the leftover JSON.parse copy is not a second valid). r2 is n/a (0 valid).
+
+Naive journey coverage is 0/6 against the product journeys even though each `run.json` has empty `journeys_defined`.
+
+## Failed warm retries (excluded from means)
+
+| run_id | stop | steps | cost USD | seconds | journeys | kept |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| warm_r2 | error | 2 | 0.007757 | 24.512 | none | 0 |
+| warm_r3 | error | 0 | 0.000000 | 120.203 | none | 0 |
+
+`warm_r3` is n/a for every rate metric (0 steps, $0, empty trace). Do not include it in cost or coverage means.
+
+## Per-run (scored)
+
+| run_id | config | stop | steps | kept | proposed | valid (non-duplicate) | mapped | precision | replay | journeys (of 6) | cost USD | seconds | cost/valid |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | --- |
+| live_warm_7 | warm | completed | 109 | 2 | 3 | 2 | seed-09, seed-02 | 1.000 | 1.000 | 4 (sign in, work item, comment, cycle) | 1.727464 | 1020.705 | 0.864 |
+| live_warm_5 | warm | error | 140 | 0 | 0 | 0 | — | n/a | n/a | 4 (sign in, create project, work item, cycle) | 1.713556 | 1093.904 | n/a |
+| live_warm_6 | warm | completed | 43 | 0 | 3 | 0 | proposed seed-09, seed-02 (not kept) | n/a | n/a | 1 (sign in) | 0.534201 | 432.441 | n/a |
+| warm_r1 | warm | error | 142 | 0 | 0 | 0 | — | n/a | n/a | 4 (sign in, work item, comment, cycle) | 2.217052 | 1008.910 | n/a |
+| cold_r1 | cold | completed | 100 | 1 | 2 | 1 | seed-02 | 1.000 | 1.000 | 3 (sign in, work item, cycle) | 1.576218 | 825.619 | 1.576 |
+| cold_r2 | cold | completed | 116 | 1 | 2 | 0 | seed-02 duplicate | 0.000 | 1.000 | 1 (sign in) | 1.649881 | 950.663 | n/a |
+| cold_r3 | cold | completed | 97 | 2 | 4 | 1 | seed-02 duplicate; unseeded nested-interactives | 0.500 | 1.000 | 3 (sign in, create project, cycle) | 1.570352 | 949.484 | 1.570 |
+| naive_r1 | naive | completed | 17 | 0 | 1 | 0 | proposed bug-002 false_positive | n/a | n/a | 0 | 0.030313 | 150.820 | n/a |
+| naive_r2 | naive | completed | 7 | 0 | 0 | 0 | — | n/a | n/a | 0 | 0.007843 | 52.572 | n/a |
+| naive_r3 | naive | completed | 19 | 0 | 0 | 0 | — | n/a | n/a | 0 | 0.032816 | 110.634 | n/a |
+| scripted_r1 | scripted | completed | — | 9 | 9 | 0 | 401s not_a_bug; React #418 not_a_bug | 0.000 | n/a | 0 | 0.000000 | n/a | n/a |
+| scripted_r2 | scripted | completed | — | 9 | 9 | 0 | same as r1 | 0.000 | n/a | 0 | 0.000000 | n/a | n/a |
+| scripted_r3 | scripted | completed | — | 9 | 9 | 0 | same as r1 | 0.000 | n/a | 0 | 0.000000 | n/a | n/a |
+
+Caps on every agent/naive `run.json`: budget $4.00, 2400 s, 200 steps.
+
+## Seed mapping notes
+
+- Work-item display properties `JSON.parse` / “Unable to read work item display properties” → **seed-02** (catalog: console error on the work-item list). First kept copy: `cold_r1` and `live_warm_7`. Cold r2/r3 copies are duplicates.
+- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (replay exit 42). Proposed on `live_warm_6`, not kept.
+- Nested work-item row controls / huge accessible names → **unseeded_real** (not in the 10 seeds).
+- Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`).
