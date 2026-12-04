@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlparse
 
 from agent.browser import session
 
@@ -11,31 +12,107 @@ class InvalidReplay(ValueError):
     """The candidate does not identify a reproducible trace observation."""
 
 
-def _bootstrap_actions(history, steps, base_url):
-    """Start on the app, then sign in, then the selected actions."""
-    actions = [dict(step["action"]) for step in steps]
-    role = steps[0].get("role") or "member"
-    prefix = [{"type": "navigate", "target": base_url, "value": ""}]
+def _action_url(action):
+    if not action:
+        return ""
+    return str(action.get("target") or action.get("value") or "").strip()
+
+
+def _origin(url):
+    parsed = urlparse(str(url or "").strip())
+    if not parsed.scheme or not parsed.netloc:
+        return ()
+    return (parsed.scheme.casefold(), parsed.netloc.casefold())
+
+
+def _urls_match(left, right):
+    def norm(url):
+        parsed = urlparse(str(url or "").strip())
+        return (parsed.scheme.casefold(), parsed.netloc.casefold(), parsed.path.rstrip("/"))
+
+    return bool(str(left or "").strip()) and norm(left) == norm(right)
+
+
+def _is_navigate_to(action, url):
+    return bool(action) and action.get("type") == "navigate" and _urls_match(_action_url(action), url)
+
+
+def _same_origin(url, base_url):
+    origin = _origin(url)
+    return bool(origin) and origin == _origin(base_url)
+
+
+def _is_signin_at(actions, index):
+    if index + 4 > len(actions):
+        return False
+    email, continue_, password, workspace = actions[index:index + 4]
+
+    def target(action):
+        return str(action.get("target") or "").casefold()
+
+    return (
+        email.get("type") == "type" and "email" in target(email)
+        and continue_.get("type") == "click" and "continue" in target(continue_)
+        and password.get("type") == "type" and "password" in target(password)
+        and workspace.get("type") == "click" and "workspace" in target(workspace)
+    )
+
+
+def _strip_signin_sequences(actions):
+    result = []
+    index = 0
+    while index < len(actions):
+        if _is_signin_at(actions, index):
+            index += 4
+            continue
+        result.append(actions[index])
+        index += 1
+    return result
+
+
+def _last_signin(history, role):
+    """Last complete Email / Continue / Password / Go to workspace for role."""
+    wanted = str(role or "member").casefold()
+    last = []
     collected = []
     for row in history:
-        if row.get("role") != role or row.get("outcome") != "ok":
+        if str(row.get("role") or "").casefold() != wanted or row.get("outcome") != "ok":
             continue
-        action = row.get("action") or {}
+        action = dict(row.get("action") or {})
         kind = action.get("type")
         target = str(action.get("target") or "").casefold()
         if kind == "type" and "email" in target:
-            collected = [dict(action)]
+            collected = [action]
         elif collected and kind == "click" and "continue" in target:
-            collected.append(dict(action))
+            collected.append(action)
         elif len(collected) >= 2 and kind == "type" and "password" in target:
-            collected.append(dict(action))
+            collected.append(action)
         elif len(collected) >= 3 and kind == "click" and "workspace" in target:
-            collected.append(dict(action))
-            break
-    prefix.extend(collected)
-    if actions and actions[0].get("type") == "navigate":
-        return prefix[1:] + actions if prefix[1:] else actions
-    return prefix + actions
+            collected.append(action)
+            last = list(collected)
+            collected = []
+    return last
+
+
+def _bootstrap_actions(history, steps, base_url, role="member", field=None):
+    """Open the app, sign in as role, then the selected ok actions."""
+    selected = [dict(step.get("action") or {}) for step in steps if step.get("outcome") == "ok"]
+    if selected and _is_navigate_to(selected[0], base_url):
+        prefix = [selected[0]]
+        rest = selected[1:]
+    else:
+        prefix = [{"type": "navigate", "target": base_url, "value": ""}]
+        rest = list(selected)
+    signin = _last_signin(history, role)
+    prefix.extend(signin)
+    if signin:
+        rest = _strip_signin_sequences(rest)
+    ok_steps = [step for step in steps if step.get("outcome") == "ok"]
+    if field == "accessibility_summary" and ok_steps:
+        evidence_url = str((ok_steps[-1].get("observation") or {}).get("url") or "").strip()
+        if _same_origin(evidence_url, base_url) and not (rest and _is_navigate_to(rest[0], evidence_url)):
+            prefix.append({"type": "navigate", "target": evidence_url, "value": ""})
+    return prefix + rest
 
 
 def make_replay(finding, history, base_url, directory):
@@ -54,7 +131,7 @@ def make_replay(finding, history, base_url, directory):
     if any(type(i) is not int or not 1 <= i <= len(history) for i in ids) or ids != sorted(set(ids)):
         raise InvalidReplay("invalid_step_numbers_or_order")
     steps = [history[i - 1] for i in ids]
-    if any(s["outcome"] != "ok" for s in steps):
+    if not any(s.get("outcome") == "ok" for s in steps):
         raise InvalidReplay("selected_step_did_not_succeed")
     if ids[-1] not in finding.evidence.trace_step_ids:
         raise InvalidReplay("final_step_missing_from_evidence")
@@ -62,7 +139,9 @@ def make_replay(finding, history, base_url, directory):
         raise InvalidReplay("symptom_missing_from_final_observation")
     spec = dict(
         base_url=base_url,
-        actions=_bootstrap_actions(history, steps, base_url),
+        actions=_bootstrap_actions(
+            history, steps, base_url, role=finding.role or "member", field=field
+        ),
         field=field,
         match=match,
     )
