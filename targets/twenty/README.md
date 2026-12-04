@@ -1,12 +1,42 @@
-# Twenty carry-over
+# Twenty
 
-Twenty is the second app. It is not installed. This page is the procedure for moving testing policy from Plane to Twenty. It does not start containers, clone Twenty, or pull images.
+Twenty CRM is running at [http://localhost:3000](http://localhost:3000) from the official docker compose in this directory (upstream [twentyhq/twenty](https://github.com/twentyhq/twenty) `packages/twenty-docker/docker-compose.yml`, image `twentycrm/twenty:v2.66.3`).
 
-## Install later
+Do not clone Twenty into this repo. Compose, env, and accounts live here. The Plane stack on port 8080 is a different project; do not `docker compose down` anything named plane.
 
-Install happens later, outside this repo. The official path is the Twenty docker compose from the project [twentyhq/twenty](https://github.com/twentyhq/twenty), file `packages/twenty-docker/docker-compose.yml`. The local app is the CRM at the port in that compose file. Do not guess a host port here, and do not write accounts down until that install has created them.
+## Status
 
-Do not clone Twenty into this repo. Do not `docker pull`.
+Reachable. Health: `http://localhost:3000/healthz`. Sign-in is email/password. There is no mail server; accounts were created in this workspace already.
+
+Workspace: **WTA Twenty**. Sample records: five companies (Airbnb, Anthropic, Figma, Notion, Stripe), five people, six opportunities.
+
+Trial emails and passwords: `targets/twenty/accounts.env` (gitignored). The same rows are in `product-brief.md` for the agent.
+
+| Role | Email | Notes |
+| --- | --- | --- |
+| Admin | admin@twenty.local | Built-in Admin. Workspace creator. |
+| Member | member@twenty.local | Built-in Member. Can create and edit records. |
+| Guest | guest@twenty.local | Custom Guest role: can see records, cannot create or edit them. |
+
+## Start / stop
+
+From this directory (`targets/twenty/`):
+
+```bash
+cp .env.example .env   # first time only; fill ENCRYPTION_KEY, APP_SECRET, PG_DATABASE_PASSWORD
+docker compose up -d
+curl -sS http://localhost:3000/healthz
+```
+
+Stop Twenty only (leaves Plane alone):
+
+```bash
+docker compose -f targets/twenty/docker-compose.yml down
+```
+
+Do not pass `-v` unless you intend to wipe the Twenty database. Recreating accounts after a volume wipe is not automated.
+
+Compose project name is `twenty`. Containers: `twenty-server-1` (host port 3000), `twenty-worker-1`, `twenty-db-1`, `twenty-redis-1`.
 
 ## Runs
 
@@ -41,4 +71,4 @@ A cold run on Twenty uses that same store and the same empty `app/` layer. Cold 
 
 ## Source
 
-Do not read Twenty's source during the run. The human may read it to write or correct `targets/twenty/product-brief.md`. That brief is a draft until the instance exists.
+Do not read Twenty's source during the run. The human may read it to write or correct `targets/twenty/product-brief.md`.

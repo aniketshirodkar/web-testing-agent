@@ -4,6 +4,7 @@
 # docker run --rm -e XAI_API_KEY -v "$PWD/runs:/app/runs" -v "$PWD/memory:/app/memory" web-testing-agent python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
 #
 # The image build does not need XAI_API_KEY. Pass the key at run time with -e.
+# seeds/ is excluded by .dockerignore and is not in the image.
 
 FROM python:3.12-slim-bookworm
 
@@ -14,8 +15,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && python -m playwright install --with-deps chromium
+# libatomic1 is required to run Playwright's driver on slim, before --with-deps.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && pip install --no-cache-dir -r requirements.txt \
+    && python -m playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 
