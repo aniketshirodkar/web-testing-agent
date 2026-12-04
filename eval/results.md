@@ -1,4 +1,11 @@
-These cells are fixture output from eval/fixtures/sample_runs.json, not runs against Plane.
+# Fixture only — not the Plane trial score
+
+These cells are harness output from `eval/fixtures/sample_runs.json`.
+They are synthetic sample numbers used to exercise the table and charts.
+They are **not** scores from `runs/` against Plane.
+
+Live numbers from on-disk runs are in `eval/live_results.md`.
+The PNG/CSV charts next to this file still come from the sample fixture.
 
 # Evaluation results
 
@@ -14,6 +21,8 @@ Precision includes real unseeded bugs the human accepts. A duplicate left in the
 | scripted | 3 | 0.250 (0.000–0.500) | 0.917 (0.750–1.000) | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 0.458 (0.375–0.500) | 0.000 (0.000–0.000) | 8.000 (7.000–9.000) | 0.000 (0.000–0.000) |
 
 ## Charts
+
+These charts are fixture output from `eval/fixtures/sample_runs.json`, not live Plane runs.
 
 - `recall_vs_cost.csv` — config, run, recall, cost
 - `learning_curve.csv` — run_index, recall, cost
