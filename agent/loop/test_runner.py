@@ -139,6 +139,8 @@ def _script(fail_replay=None, pass_replay=None):
         {"type": "back", "target": "", "value": "", "intent": "adversarial back"},
         {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
         {"type": "new_tab", "target": "", "value": "", "intent": "adversarial new tab"},
+        {"type": "click", "target": "Save", "value": "", "intent": "first save"},
+        {"type": "click", "target": "Save", "value": "", "intent": "double save"},
         {"type": "destroy", "target": "body", "value": "", "intent": "bad type action"},
         {"type": "none", "target": "", "value": "", "intent": "adversarial finished"},
         {
@@ -195,7 +197,7 @@ class LoopTests(unittest.TestCase):
             ("plan", "explore", "journey", "adversarial", "review", "report")
         ))
         lines = [line for line in self._text(self.trace_path).splitlines() if line]
-        self.assertEqual(len(lines), 14)
+        self.assertEqual(len(lines), 16)
         rows = [json.loads(line) for line in lines]
         phases = []
         for index, row in enumerate(rows, start=1):
@@ -225,7 +227,7 @@ class LoopTests(unittest.TestCase):
         purposes = [call["purpose"] for call in model.calls]
         self.assertTrue(all(purpose == "action" for purpose in purposes[:-2]))
         self.assertEqual(purposes[-2:], ["review", "report"])
-        self.assertEqual(rows[12]["finding_ids"], ["f-guest", "f-clean"])
+        self.assertEqual(rows[14]["finding_ids"], ["f-guest", "f-clean"])
         self.assertEqual([item.id for item in result.findings], ["f-guest"])
         stored = json.loads(self._text(os.path.join(self.tmpdir.name, "findings.json")))
         self.assertEqual(stored, [result.findings[0].to_dict()])
@@ -713,6 +715,10 @@ class LoopTests(unittest.TestCase):
                 {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
                 {"type": "none", "target": "", "value": "", "intent": "journey done"},
                 {"type": "back", "target": "", "value": "", "intent": "adversarial"},
+                {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
+                {"type": "new_tab", "target": "", "value": "", "intent": "adversarial tab"},
+                {"type": "click", "target": "Save", "value": "", "intent": "save once"},
+                {"type": "click", "target": "Save", "value": "", "intent": "save twice"},
                 {"type": "none", "target": "", "value": "", "intent": "adversarial done"},
                 {"type": "none", "target": "", "value": "", "intent": "review"},
                 {"type": "none", "target": "", "value": "", "intent": "report"},
@@ -773,6 +779,10 @@ def _review_script(findings):
     for intent in ("plan", "explore", "journey"):
         steps.append({"type": "none", "target": "", "value": "", "intent": intent})
     steps.append({"type": "back", "target": "", "value": "", "intent": "adversarial"})
+    steps.append({"type": "refresh", "target": "", "value": "", "intent": "adversarial"})
+    steps.append({"type": "new_tab", "target": "", "value": "", "intent": "adversarial"})
+    steps.append({"type": "click", "target": "Save", "value": "", "intent": "save once"})
+    steps.append({"type": "click", "target": "Save", "value": "", "intent": "save twice"})
     steps.append({"type": "none", "target": "", "value": "", "intent": "adversarial"})
     steps.append(
         {"type": "none", "target": "", "value": "", "intent": "review", "findings": findings}

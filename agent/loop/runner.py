@@ -44,18 +44,25 @@ _DEFAULT_BASE_URL = "http://localhost:8080"
 
 _PHASE_NOTE = {
     "plan": "Use this one turn to state the plan in intent. Return none or open the starting page.",
-    "explore": "Open the app and look around. type none when the main surfaces are seen.",
+    "explore": (
+        "Open the app and click the primary sidebar once each, including Your work. "
+        "In Apollo open Pages and project Settings or Automations. "
+        "type none only after those surfaces have been opened."
+    ),
     "journey": (
         "Walk the brief's journeys through the visible UI. Sign in as admin, member, and guest before "
         "other journeys. Finish sign-in until the workspace loads; do not switch_role on /welcome or a sign-in URL. "
         "Use the Apollo project from the brief for cycles and guest checks; a newly "
         "created project may have cycles off. After editing a title, press Enter or click Save so the "
-        "change is stored. Reopen the list or item to confirm saved changes. Use none only after every "
-        "listed journey has been attempted, including guest."
+        "change is stored. Reopen the list or item to confirm saved changes. "
+        "After adding a comment, refresh the work item once and check whether the comment duplicated. "
+        "As guest, from a work item URL change the sequence (APOLLO-1 to APOLLO-2) and see if another item opens. "
+        "On Cycle 1, complete one work item and read completed vs total counts. "
+        "Use none only after every listed journey has been attempted, including guest."
     ),
     "adversarial": (
-        "Exercise ordinary UI edge cases: invalid form input, back, refresh, double submit and two tabs. "
-        "Do at least one of back, refresh, new_tab, or a double click on Save before none."
+        "Do all of these before none: refresh, new_tab (second tab), and two clicks on Save on a create form "
+        "(double submit). Also try a clearly invalid value in a numeric settings field (for example months)."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -81,6 +88,10 @@ _REVIEW_SYSTEM = (
     '{"type":"none","target":"","value":"","intent":"...","findings":[...]} '
     "Look for broken behavior, wrong data, console and network errors, dead ends, "
     "confusing copy, accessibility, layout, slow pages, and basic security hygiene. "
+    "If any step has console_errors, failed_requests with status 500, a 404 after a click, "
+    "an unlabeled required field, a guest write that persisted, a URL id that opened another "
+    "record, a duplicated comment after refresh, two rows created from one Save, or a cycle "
+    "completed count higher than the number of done items, file a finding. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
     "category, role, account_email, steps, expected, actual, evidence, "
     "replay_script, and confidence from 0 to 1. "
@@ -473,8 +484,15 @@ def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
             and row["action"]["type"] == "click"
         ]
         doubled = any(left and left == right for left, right in zip(clicks, clicks[1:]))
-        if types.isdisjoint({"back", "refresh", "new_tab"}) and not doubled:
-            return "Stay in adversarial until back, refresh, new_tab, or a double click succeeds."
+        missing = []
+        if "refresh" not in types:
+            missing.append("refresh")
+        if "new_tab" not in types and "switch_tab" not in types:
+            missing.append("new_tab")
+        if not doubled:
+            missing.append("double-click Save")
+        if missing:
+            return "Stay in adversarial until you do: " + ", ".join(missing) + "."
     return ""
 
 
