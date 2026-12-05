@@ -13,6 +13,9 @@ _TRIAL_FRAGMENTS = (
     ("Qa", "Admin"),
     ("Qa", "Member"),
     ("Qa", "Guest"),
+    ("Twenty", "Admin1!"),
+    ("Twenty", "Member1!"),
+    ("Twenty", "Guest1!"),
 )
 _TRIAL_PATTERNS = tuple("".join(parts) for parts in _TRIAL_FRAGMENTS)
 _PLACEHOLDER_PREFIX = "${WTA_PASSWORD"
@@ -40,6 +43,9 @@ RUN_IDS = (
     "scripted_r2",
     "scripted_r3",
     "warm_complete_3",
+    "twenty_cold_2",
+    "twenty_policy_2",
+    "twenty_policy_3",
 )
 RUN_TEXT_FILES = (
     "trace.jsonl",

@@ -175,5 +175,26 @@ These runs exist on disk and in `eval/pack/`. They are not extra cells in the wa
 
 - **One-command Docker:** `docker_warm_1` completed against `http://host.docker.internal:8080`.
 - **Target A v2 pilot:** `warm_v2` ran on v2 images (Cycles nav reads Sprints) and kept two project-ID collision findings. That is n=1, not the spec v2 n=3. Catalog flags for seed-11 / seed-v2-01 / ui-string-v2 stay `not_deployed`. Default live stack is v1 `defects-target-a`.
-- **Twenty transfer pilots:** `twenty_cold_2` and `twenty_policy_2` signed in. Packed traces have 0 journey credit. Capture/coverage for GraphQL `crm_events` is now in the tree; a new live Twenty run is required before credit can be non-zero.
+- **Twenty transfer:** `twenty_cold_2` / `twenty_policy_2` signed in with 0 journey credit (GraphQL `crm_events` were not captured). `twenty_policy_3` is the policy-warm rerun after the capture fix (`8dcf993`); it credited 3/4 journeys. Table below. Not part of the Plane 3×4 means.
 - **Logged-out scripted crawls** (`scripted_r1`–`r3`) remain extra evidence (401s = `not_a_bug`). The scored scripted cells are the logged-in `scripted_logged_in_r1`–`r3` runs.
+
+## Twenty transfer (localhost:3000)
+
+Policy-warm `twenty_policy_3` after GraphQL `crm_events` capture on main (`8dcf993`). Caps `$4.00` / 2400 s / 200 steps. Plane on `:8080` stayed up. Memory-start was **policy only** from Plane `live_warm_7` (`runs/live_warm_7/memory/policy`); `app/` started empty. Defined journeys (4): Sign in; Create a company; Create a person and link it; Create an opportunity.
+
+`memory-start` policy notes (6, plus INDEX):
+
+- two-step-sign-in-changes-the-primary-action
+- generated-project-ids-are-truncated
+- success-dialog-can-outlive-navigation
+- verify-a-denied-write-after-reload-on-every-surface
+- assert-generated-identifiers-not-a-full-name-slug
+- treat-container-add-as-create-with-preset-not-attach-existing
+
+| run_id | mode | stop | steps | cost USD | seconds | journeys (of 4) | kept | proposed | crm_events | policy at memory-start |
+| --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
+| twenty_cold_2 | cold | completed | 95 | 2.104 | — | none (capture dropped currentUser) | 0 | 2 | no | none (cold) |
+| twenty_policy_2 | warm | completed | 50 | 1.060 | 450.5 | none (capture dropped currentUser) | 0 | 1 | no | live_warm_7 policy (6 notes above) |
+| twenty_policy_3 | warm | completed | 77 | 1.870407 | 924.669 | 3 (Sign in, Create a company, Create a person and link it). Create an opportunity not credited: `createOpportunity` rows had id/name only, no `companyId` / `pointOfContactId` | 0 | 1 (replay inconclusive) | yes (`currentUser` emails for admin/member/guest; `createCompany` / `createPerson` / `createOpportunity`) | live_warm_7 policy (6 notes above); `app/` empty |
+
+`twenty_policy_3` signed in (member, admin, guest). Kept findings: 0. Proposed `opportunities-kanban-empty-until-refresh` replayed `inconclusive` (`LookupError`). Pack: `eval/pack/twenty_policy_3`.

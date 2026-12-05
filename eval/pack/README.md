@@ -16,7 +16,8 @@ Source on disk: `/Users/aniketshirodkar/web-testing-agent/runs/`. Passwords matc
 - `hunt_remaining_2` (extra cold hunt aimed at 04/05/06/08/10; completed 97 steps; kept seed-01 and seed-03, exit 42; 04/05/06/08/10 still unkept)
 - `docker_warm_1` (one-command container run; completed)
 - `warm_v2` (Target A v2 pilot, Cycles→Sprints, two project-ID collision findings)
-- `twenty_cold_2`, `twenty_policy_2` (signed in to companies/people; packed traces have 0 journey credit)
+- `twenty_cold_2`, `twenty_policy_2` (signed in; 0 journey credit, capture missed currentUser)
+- `twenty_policy_3` (policy-warm after crm_events fix; 3/4 journeys: Sign in, Create a company, Create a person and link it; 0 kept)
 - `scripted_logged_in_r1`–`r3`: logged-in member crawler `issues.json` only (the scored scripted n=3 cells)
 - `scripted_r1`–`r3`: logged-out crawler `issues.json` only (extra evidence; 401s are not_a_bug)
 - `notes/`: `eval_matrix_notes.md`, `naive_notes.md`, `scripted_triage.md`, `twenty_notes.md`, `v2_oracle_notes.md`

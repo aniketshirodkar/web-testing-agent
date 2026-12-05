@@ -1,0 +1,7 @@
+[
+  {
+    "id": "opportunities-kanban-empty-until-refresh",
+    "verdict": "inconclusive",
+    "reason": "browser_action_5 LookupError"
+  }
+]

@@ -7,7 +7,15 @@ from pathlib import Path
 
 PACK = Path(__file__).resolve().parent / "pack"
 # Split so this test file does not itself contain the trial password tokens.
-_TRIAL = ("".join(("Har", "bor-Orbit")), "".join(("Qa", "Admin")), "".join(("Qa", "Member")), "".join(("Qa", "Guest")))
+_TRIAL = (
+    "".join(("Har", "bor-Orbit")),
+    "".join(("Qa", "Admin")),
+    "".join(("Qa", "Member")),
+    "".join(("Qa", "Guest")),
+    "".join(("Twenty", "Admin1!")),
+    "".join(("Twenty", "Member1!")),
+    "".join(("Twenty", "Guest1!")),
+)
 _TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".py", ".txt"}
 
 
@@ -23,6 +31,8 @@ class PackTest(unittest.TestCase):
         self.assertTrue((PACK / "hunt_remaining_2" / "findings.json").is_file())
         self.assertTrue((PACK / "hunt_remaining_2" / "run.json").is_file())
         self.assertTrue((PACK / "hunt_remaining_2" / "shots" / "006.png").is_file())
+        self.assertTrue((PACK / "twenty_policy_3" / "run.json").is_file())
+        self.assertTrue((PACK / "twenty_policy_3" / "summary.md").is_file())
 
     def test_packed_text_does_not_contain_trial_passwords(self):
         hits = []

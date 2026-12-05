@@ -1,0 +1,36 @@
+[
+  {
+    "id": "opportunities-kanban-empty-until-refresh",
+    "title": "Opportunities kanban is empty on first load until refresh",
+    "severity": "major",
+    "category": "functional",
+    "role": "guest",
+    "account_email": "guest@twenty.local",
+    "steps": [
+      "1. Open http://localhost:3000",
+      "2. Type Email guest@twenty.local",
+      "3. Click Continue",
+      "4. Type Password",
+      "5. Click Sign in",
+      "6. Click Opportunities"
+    ],
+    "expected": "The Opportunities board should show existing workspace opportunities after sign-in.",
+    "actual": "The board renders empty stage columns with dashes and no opportunity cards (By Stage has no count). After refresh, By Stage \u00b7 10 and all opportunity records appear. The same empty first paint happened for admin after switching onto Opportunities.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/046.png",
+        "shots/047.png",
+        "shots/033.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        50,
+        53,
+        36
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,5,6],\"field\":\"accessibility_summary\",\"contains\":\"New - More options\"}",
+    "confidence": 0.72
+  }
+]

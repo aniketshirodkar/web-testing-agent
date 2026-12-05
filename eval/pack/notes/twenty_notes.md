@@ -40,3 +40,13 @@ Sign-in: **neither run signed in.** Cold attempted it and did not leave `/welcom
 | twenty_policy_2 | completed | 50 | 1.060 | yes (companies, people) | none | 0 |
 
 Policy-warm used Plane `live_warm_7` policy notes only. It was cheaper and shorter than cold. Coverage still none because Twenty GraphQL `crm_events` did not mark journeys.
+
+## Retry after crm_events fix (twenty_policy_3)
+
+GraphQL capture from `8dcf993` is on main. One policy-warm live run. Memory `runs/twenty_memory_policy_3`: `policy/` copied from `runs/live_warm_7/memory/policy` (6 notes + INDEX), `app/` empty. Plane `:8080` left up.
+
+| run_id | stop | steps | cost USD | seconds | signed in | journeys covered | kept | crm_events |
+| --- | --- | ---: | ---: | ---: | --- | --- | ---: | --- |
+| twenty_policy_3 | completed | 77 | 1.870407 | 924.669 | yes (admin, member, guest) | Sign in, Create a company, Create a person and link it (3/4) | 0 | yes (`currentUser` with emails; creates) |
+
+Create an opportunity ran (`createOpportunity` id+name for member and admin) but was not credited: rows had no `companyId` / `pointOfContactId`. Proposed kanban-empty finding replayed inconclusive. Caps $4 / 2400 s / 200 steps. Packed to `eval/pack/twenty_policy_3`.
