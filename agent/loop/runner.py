@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from agent.credentials import account_rows, browser_action, passwords, redact
+from agent.findings.a11y import merge_unlabeled_project_name_findings, snapshot_has_unlabeled_project_name
 from agent.findings.gate import replay_diagnostic
 from agent.findings.replay import InvalidReplay, make_replay
 from agent.findings.model import Finding
@@ -353,6 +354,7 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
+        findings = merge_unlabeled_project_name_findings(findings, history)
         proposed = [item.to_dict() for item in findings]
         findings, verdicts = _keep_findings(findings, directory, history, _base_url(browser), started + time_cap, clock, secrets)
         if clock() - started >= time_cap and stop_reason == "completed":
@@ -434,6 +436,8 @@ def _is_symptom_row(row) -> bool:
     if obs.get("console_errors") or obs.get("failed_requests"):
         return True
     text = str(obs.get("accessibility_summary") or "")
+    if snapshot_has_unlabeled_project_name(text):
+        return True
     if any(token in text for token in ("Oops!", "cannot be found", "Saving...")):
         return True
     return _guest_browse_idor([row])

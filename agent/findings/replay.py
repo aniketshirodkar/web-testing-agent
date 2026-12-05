@@ -326,6 +326,30 @@ def _write_actions_for_match(last, match):
     ]
 
 
+_CREATE_PROJECT_OPENERS = frozenset({
+    "create new project",
+    "add project",
+    "new project",
+})
+
+
+def _open_create_project_actions(last, match):
+    """Re-open Create project so a placeholder-only name field is visible."""
+    needle = str(match or "")
+    text = str(((last.get("observation") or {}).get("accessibility_summary")) or "")
+    combined = f"{needle}\n{text}".casefold()
+    if "create project" not in combined and "new project" not in combined:
+        return []
+    if "project name" not in combined and "/placeholder" not in combined:
+        if not re.search(r'textbox(?:\s+"name")?(?:\s+\[required\])?$', needle.strip(), re.I):
+            return []
+    action = last.get("action") or {}
+    target = str(action.get("target") or "")
+    if action.get("type") == "click" and target.casefold() in _CREATE_PROJECT_OPENERS:
+        return [{"type": "click", "target": target, "value": ""}]
+    return [{"type": "click", "target": "Create new project", "value": ""}]
+
+
 def _bootstrap_actions(history, steps, base_url, role="member", field=None, match=None, email=None):
     """Sign in, open the page that showed the symptom, replay comment+refresh if needed."""
     prefix = [{"type": "navigate", "target": base_url, "value": ""}]
@@ -350,6 +374,7 @@ def _bootstrap_actions(history, steps, base_url, role="member", field=None, matc
         prefix.extend(_comment_actions_before(history, last, role))
         prefix.append({"type": "refresh", "target": "", "value": ""})
     prefix.extend(_write_actions_for_match(last, match))
+    prefix.extend(_open_create_project_actions(last, match))
     return prefix
 
 

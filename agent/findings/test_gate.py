@@ -659,6 +659,65 @@ class ReplayGateTests(unittest.TestCase):
         self.assertTrue(any("/qa/profiles/user-1/" in str(row.get("target")) for row in actions))
         self.assertNotIn("Your work", [row.get("target") for row in actions])
 
+    def test_replay_opens_create_project_for_placeholder_only_name(self):
+        from agent.findings.replay import make_replay
+
+        snapshot = (
+            '- dialog "Create project":\n'
+            '  - textbox "Project name"\n'
+            '  - textbox "Project ID"\n'
+        )
+        history = [
+            _history_step(1, "admin", {"type": "navigate", "target": "http://localhost:8080", "value": ""}),
+            _history_step(2, "admin", {"type": "type", "target": "Email", "value": "admin@example.com"}),
+            _history_step(3, "admin", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(4, "admin", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_ADMIN}"}),
+            _history_step(5, "admin", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                6,
+                "admin",
+                {"type": "click", "target": "Create new project", "value": ""},
+                url="http://localhost:8080/qa/",
+                accessibility_summary=snapshot,
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "unlabeled-required-project-name",
+                "title": "Create project required name field is unlabeled",
+                "severity": "major",
+                "category": "accessibility",
+                "role": "admin",
+                "account_email": "admin@example.com",
+                "steps": ["Sign in", "Open Create project"],
+                "expected": "persistent accessible name",
+                "actual": "placeholder only",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": [],
+                    "network": [],
+                    "trace_step_ids": [6],
+                },
+                "replay_script": json.dumps(
+                    {
+                        "steps": [1, 2, 3, 4, 5, 6],
+                        "field": "accessibility_summary",
+                        "contains": 'textbox "Project name"',
+                    }
+                ),
+                "confidence": 0.95,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            spec = _spec_from_script(make_replay(finding, history, "http://localhost:8080", directory))
+        actions = spec["actions"]
+        self.assertEqual(spec["field"], "accessibility_summary")
+        self.assertIn('textbox "Project name"', spec["match"])
+        self.assertEqual(actions[1]["value"], "admin@example.com")
+        self.assertEqual(actions[3]["value"], "${WTA_PASSWORD_WORKSPACE_ADMIN}")
+        self.assertTrue(any(row.get("type") == "click" and row.get("target") == "Create new project" for row in actions))
+        self.assertEqual(actions[-1], {"type": "click", "target": "Create new project", "value": ""})
+
 
 if __name__ == "__main__":
     unittest.main()
