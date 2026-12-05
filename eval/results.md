@@ -5,6 +5,7 @@ They are synthetic sample numbers used to exercise the table and charts.
 They are **not** scores from `runs/` against Plane.
 
 Live numbers from on-disk runs are in `eval/live_results.md`.
+The sample table's journey coverage includes a synthetic `guest_denied` cell; that is not a live Plane score. Live runs left **Guest is denied a change** uncovered on purpose — see `eval/live_results.md`.
 The PNG/CSV charts next to this file still come from the sample fixture.
 
 # Evaluation results

@@ -14,7 +14,7 @@ Open http://localhost:8080 and sign in with one of the accounts below. After sig
 | Workspace member | member@example.com | QaMember-Harbor-Orbit-47 |
 | Workspace guest | guest@example.com | QaGuest-Harbor-Orbit-47 |
 
-The admin owns the workspace and is a project admin. The member is a workspace member and a project member. The guest is a workspace guest and a project guest. Guests can open work items in Apollo. They cannot change them.
+The admin owns the workspace and is a project admin. The member is a workspace member and a project member. The guest is a workspace guest and a project guest. Guests can open work items in Apollo. They cannot create work items, and they cannot save a title, description, or state change.
 
 ## Already in the project
 

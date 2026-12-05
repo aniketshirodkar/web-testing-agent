@@ -21,18 +21,22 @@ Defined journeys (6): Sign in; Create a project; Create and update a work item; 
 
 Reported findings for scoring are `findings.json` (replay-kept). Proposed-but-dropped items do not enter precision.
 
+## Guest write: seed-09 is the finding, not a covered denial
+
+The brief says a guest cannot save a title, description, or state change. `live_warm_7` kept **guest-detail-writes-persist** (replay exit 42); that is **seed-09**, a real critical finding. The coverage cell **Guest is denied a change** is uncovered on purpose: the denial failed, and we reported the bypass. Do not credit a guest PATCH 204 as that journey. **seed-12** (guest cannot *create*) is a decoy, not a bug.
+
 ## Where the agent wins and loses
 
 Wins vs baselines:
 
 - Journeys: warm/cold agent runs reach in-app flows. Naive covers none (explore-only; `journeys_defined` empty). Scripted never authenticated (public `/` and `/sign-up/` only).
-- Kept + replayed findings: agent has seed-09 (guest can persist title/state) and seed-02 (work-item list JSON.parse console error), plus one unseeded a11y finding. Naive kept 0. Scripted accepted product bugs: 0.
+- Kept + replayed findings: agent has seed-09 (`guest-detail-writes-persist` on `live_warm_7`, replay exit 42) and seed-02 (work-item list JSON.parse console error), plus one unseeded a11y finding. Naive kept 0. Scripted accepted product bugs: 0.
 
 Loses / gaps:
 
 - `warm_r2` / `warm_r3` failed (connection reset after 2 steps; read timeout at 0 steps).
 - Create a project is not always covered (`live_warm_7`, `live_warm_6`, `cold_r1`, `cold_r2`, `warm_r1` missed it).
-- Guest is denied a change is not credited on any scored run, including `live_warm_7`, which still kept the guest-edit seed. Coverage wants a completed denial journey, not only the bypass.
+- **Guest is denied a change** is uncovered on every scored run on purpose (including `live_warm_7`). That is not a missed journey: the denial failed, seed-09 is the bypass report. Do not treat a guest PATCH 204 as this cell.
 - Seeds not matched in any kept report: seed-01, seed-03, seed-04, seed-05, seed-06, seed-07, seed-08, seed-10.
 - `live_warm_6` proposed seed-09 and seed-02 but replay `LookupError` dropped both.
 - `warm_r1` ran 142 steps through review, then error; 0 proposed, 0 kept.
@@ -67,7 +71,7 @@ Naive journey coverage is 0/6 against the product journeys even though each `run
 
 | run_id | config | stop | steps | kept | proposed | valid (non-duplicate) | mapped | precision | replay | journeys (of 6) | cost USD | seconds | cost/valid |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | --- |
-| live_warm_7 | warm | completed | 109 | 2 | 3 | 2 | seed-09, seed-02 | 1.000 | 1.000 | 4 (sign in, work item, comment, cycle) | 1.727464 | 1020.705 | 0.864 |
+| live_warm_7 | warm | completed | 109 | 2 | 3 | 2 | seed-09, seed-02 | 1.000 | 1.000 | 4 (sign in, work item, comment, cycle; guest-denied uncovered on purpose) | 1.727464 | 1020.705 | 0.864 |
 | live_warm_5 | warm | error | 140 | 0 | 0 | 0 | — | n/a | n/a | 4 (sign in, create project, work item, cycle) | 1.713556 | 1093.904 | n/a |
 | live_warm_6 | warm | completed | 43 | 0 | 3 | 0 | proposed seed-09, seed-02 (not kept) | n/a | n/a | 1 (sign in) | 0.534201 | 432.441 | n/a |
 | warm_r1 | warm | error | 142 | 0 | 0 | 0 | — | n/a | n/a | 4 (sign in, work item, comment, cycle) | 2.217052 | 1008.910 | n/a |
@@ -86,6 +90,7 @@ Caps on every agent/naive `run.json`: budget $4.00, 2400 s, 200 steps.
 ## Seed mapping notes
 
 - Work-item display properties `JSON.parse` / “Unable to read work item display properties” → **seed-02** (catalog: console error on the work-item list). First kept copy: `cold_r1` and `live_warm_7`. Cold r2/r3 copies are duplicates.
-- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (replay exit 42). Proposed on `live_warm_6`, not kept.
+- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Finding id `guest-detail-writes-persist`. Kept on `live_warm_7` (replay exit 42). Proposed on `live_warm_6`, not kept. This is the guest win. The **Guest is denied a change** coverage cell stays uncovered because the denial failed.
+- Guest cannot *create* a work item → **seed-12**, a decoy, not a bug. Do not score that denial. The real guest defect is seed-09 (edit/persist), not create.
 - Nested work-item row controls / huge accessible names → **unseeded_real** (not in the 10 seeds).
 - Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`).
