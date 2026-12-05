@@ -1,0 +1,34 @@
+{
+  "run_id": "hunt_remaining_1",
+  "journeys_defined": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle",
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [
+    "Sign in",
+    "Create a project"
+  ],
+  "seconds": 1491.2613979169982,
+  "cost": 2.28309195,
+  "stop_reason": "max_steps",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:8080/",
+    "http://localhost:8080/qa/",
+    "http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/",
+    "http://localhost:8080/qa/projects/",
+    "http://localhost:8080/qa/projects/1512f1b4-516d-4ebd-8c67-d11bff4d1f67/issues/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/",
+    "http://localhost:8080/qa/settings/projects/1512f1b4-516d-4ebd-8c67-d11bff4d1f67/",
+    "http://localhost:8080/qa/settings/projects/1512f1b4-516d-4ebd-8c67-d11bff4d1f67/automations/",
+    "http://localhost:8080/qa/settings/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/",
+    "http://localhost:8080/qa/settings/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/automations/"
+  ]
+}

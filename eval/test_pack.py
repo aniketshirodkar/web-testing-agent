@@ -18,6 +18,8 @@ class PackTest(unittest.TestCase):
         self.assertTrue((PACK / "hunt_surfaces_2" / "findings.json").is_file())
         self.assertTrue((PACK / "hunt_surfaces_2" / "run.json").is_file())
         self.assertTrue((PACK / "hunt_surfaces_2" / "shots" / "106.png").is_file())
+        self.assertTrue((PACK / "hunt_remaining_1" / "findings.json").is_file())
+        self.assertTrue((PACK / "hunt_remaining_1" / "run.json").is_file())
 
     def test_packed_text_does_not_contain_trial_passwords(self):
         hits = []

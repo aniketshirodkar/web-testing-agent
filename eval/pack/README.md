@@ -12,6 +12,7 @@ Source on disk: `/Users/aniketshirodkar/web-testing-agent/runs/`. Passwords matc
 - `warm_complete_1`, `warm_complete_3` (warm n=3 with `live_warm_7`)
 - `hunt_v1` (cold surface hunt; kept seed-01, 02, 03, 07, 09 after URL-first replay re-keep, exit 42 — that keep is the replay bootstrap, not a second agent run)
 - `hunt_surfaces_2` (later cold hunt; kept seed-02 only)
+- `hunt_remaining_1` (extra cold hunt aimed at 04/05/06/08/10; `max_steps` 200, 0 kept; review never ran)
 - `docker_warm_1` (one-command container run; completed)
 - `warm_v2` (Target A v2 pilot, Cycles→Sprints, two project-ID collision findings)
 - `twenty_cold_2`, `twenty_policy_2` (signed in to companies/people; packed traces have 0 journey credit)

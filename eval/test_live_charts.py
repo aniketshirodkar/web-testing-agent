@@ -136,7 +136,11 @@ class LiveChartsTest(unittest.TestCase):
         self.assertEqual(rows["scripted_r1"]["recall"], 0.0)
         groups = unique_matched_series(default_runs())
         hunt_series = next(bucket for bucket in groups if bucket["series"] == "cold_hunt")
-        self.assertEqual([row["unique_matched"] for row in hunt_series["rows"]], [5, 5])
+        self.assertEqual([row["unique_matched"] for row in hunt_series["rows"]], [5, 5, 5])
+        remaining = rows["hunt_remaining_1"]
+        self.assertEqual(remaining["matched_seed_ids"], [])
+        self.assertAlmostEqual(remaining["recall"], 0.0)
+        self.assertEqual(remaining["kept"], 0)
 
     def test_matched_seeds_require_kept_reproduced_seeded(self):
         triage = {

@@ -49,6 +49,8 @@ Loses / gaps:
 `hunt_v1` (cold, after surface checklist) **proposed** seed-01 (Your work 404), seed-03 (Pages 500), seed-07 (comment duplicated on refresh), seed-09, and seed-02. A later URL-first replay re-keep on the same trace reproduced all five (exit 42). That keep is the replay bootstrap, not a second agent run.
 
 `hunt_surfaces_2` (cold, 134 steps, $1.85, completed) opened Your work, Pages, Automations, Create project, Cycle 1, and signed in as admin/member/guest. Review only kept seed-02 (JSON.parse). Early 404/500 sat at steps 7 and 10, outside the last-80 review window; review now pins those symptom steps. Remaining unattempted/unkept: 04 unlabeled create-project name, 05 negative months (typed `-1` missed the control), 06 double Save, 08 guest URL sequence, 10 cycle completed count.
+
+`hunt_remaining_1` (cold, 200 steps, $2.28, `max_steps`) is an extra hunt aimed at those five remaining seeds. It never reached review, so proposed/kept/replay are all empty. Do not read 0 kept as “04–10 confirmed absent.” Surface walk: 04 create-project name field opened (typed `textbox "Project name"`); 05 Automations opened, `-1` typed into `button "0 months"` and missed the control; 06 work-item Save clicked once, never twice; 08 guest opened APOLLO-1 from the list, never rewrote the URL to APOLLO-2; 10 Cycle 1 never opened. Trace also saw Your work 404, Pages 500, and JSON.parse, but those are not kept without replay exit 42.
 - `live_warm_6` proposed seed-09 and seed-02 but replay `LookupError` dropped both.
 - `warm_r1` ran 142 steps through review, then error; 0 proposed, 0 kept.
 
@@ -108,8 +110,9 @@ These are additional cold agent runs after a surface checklist. They are packed 
 | --- | --- | ---: | ---: | --- | --- | --- | ---: | ---: | --- |
 | hunt_v1 | completed | 84 | 5 | seed-01, 02, 03, 07, 09 (5/10; 04, 05, 06, 08, 10 unattempted) | 5 (guest-denied uncovered on purpose) | 1.000 (10 seen-only paths) | 1.050742 | 665.250 | 0.210 |
 | hunt_surfaces_2 | completed | 134 | 1 | seed-02 (1/10). Early 404/500 were proposed then dropped by the last-80 review window; review now pins those steps. Unattempted/unkept: 04, 05, 06, 08, 10 | 3 (sign in, create project, work item) | 1.000 (13 seen-only paths) | 1.847018 | 1059.470 | 1.847 |
+| hunt_remaining_1 | max_steps | 200 | 0 | 0/10 kept. Aimed at 04/05/06/08/10. Attempted 04 (create-project name) and 05 (Automations, `-1` missed control). Not attempted: 06 double Save on work item, 08 guest URL APOLLO-1→APOLLO-2, 10 cycle completed count. Review never ran. | 2 (sign in, create project) | 1.000 (11 seen-only paths) | 2.283092 | 1491.261 | n/a |
 
-Do not report 5/10 or 1/10 as if the remaining seeds were confirmed absent.
+Do not report 5/10 or 1/10 as if the remaining seeds were confirmed absent. `hunt_remaining_1` is an extra cold hunt, not a replacement of `cold_r1`–`r3`. It does not change the demonstrated set (still seed-01, 02, 03, 07, 09).
 
 ## Seed mapping notes
 

@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0; do not credit guest-204 as Guest denied. seed-04/05 surfaces opened but unkept; seed-06/08/10 not walked.",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -85,6 +85,15 @@
       "kept": false,
       "reproduced": false,
       "reason": "replay absent (exit_0); not in findings.json"
+    },
+    {
+      "finding_id": "(none)",
+      "run_id": "hunt_remaining_1",
+      "verdict": "unattempted",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "max_steps at 200 during adversarial; review never ran; proposed=[] kept=[] replay=[]. 04: Create project dialog opened and name field typed (snapshot textbox Project name) but unlabeled-name not filed. 05: Automations opened; typed -1 into button 0 months (browser_error/control_blocked), missed customize-months. 06: work-item Save clicked once, never twice (double-submit was Create project). 08: guest clicked APOLLO-1 in the list, never rewrote URL APOLLO-1 to APOLLO-2. 10: Cycle 1 never opened. Trace also saw Your work 404, Pages 500, JSON.parse, but those are not kept without replay exit 42."
     },
     {
       "finding_id": "guest-detail-writes-persist",

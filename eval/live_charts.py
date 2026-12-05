@@ -64,6 +64,7 @@ SCORED_RUNS = (
     {"run_id": "cold_r3", "config": "cold", "cost": 1.5703523, "journeys_completed": 3, "kept": 2, "series": "cold_rediscovery", "order": 3},
     {"run_id": "hunt_v1", "config": "cold", "cost": 1.05074185, "journeys_completed": 5, "kept": 5, "series": "cold_hunt", "order": 1},
     {"run_id": "hunt_surfaces_2", "config": "cold", "cost": 1.8470175, "journeys_completed": 3, "kept": 1, "series": "cold_hunt", "order": 2},
+    {"run_id": "hunt_remaining_1", "config": "cold", "cost": 2.28309195, "journeys_completed": 2, "kept": 0, "series": "cold_hunt", "order": 3},
     {"run_id": "naive_r1", "config": "naive", "cost": 0.0303126, "journeys_completed": 0, "kept": 0},
     {"run_id": "naive_r2", "config": "naive", "cost": 0.00784265, "journeys_completed": 0, "kept": 0},
     {"run_id": "naive_r3", "config": "naive", "cost": 0.03281635, "journeys_completed": 0, "kept": 0},
