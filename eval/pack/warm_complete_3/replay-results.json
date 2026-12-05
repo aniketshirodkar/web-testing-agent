@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-detail-title-write-persists",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "create-project-success-dialog-blocks-ui",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  },
+  {
+    "id": "work-item-display-properties-json-parse-error",
+    "verdict": "absent",
+    "reason": "exit_0"
+  }
+]

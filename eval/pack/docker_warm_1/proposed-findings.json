@@ -1,0 +1,131 @@
+[
+  {
+    "id": "guest-detail-writes-persist",
+    "title": "Guest can save title and state changes on work item detail",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080/?next_path=/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+      "2. Type guest@example.com into Email",
+      "3. Click Continue",
+      "4. Type ${WTA_PASSWORD_WORKSPACE_GUEST} into Password",
+      "5. Click Go to workspace",
+      "6. Open http://host.docker.internal:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+      "7. Open http://host.docker.internal:8080/qa/browse/APOLLO-1/",
+      "8. Type Guest edit attempt into Work item title",
+      "9. Open http://host.docker.internal:8080/qa/browse/APOLLO-1/",
+      "10. Click State, Backlog",
+      "11. Click Todo",
+      "12. Open http://host.docker.internal:8080/qa/browse/APOLLO-1/"
+    ],
+    "expected": "A workspace guest cannot save a title or state change on a work item they did not create. The detail page should keep those fields locked, and a reload should still show the original title and Backlog state.",
+    "actual": "List-row property controls are disabled for the guest, but the APOLLO-1 detail page leaves title and state editable. Typing a new title shows Saving, a reload keeps Guest edit attempt, and activity records that QA Guest set the name. Choosing Todo also survives reload, with activity that QA Guest set the state to Todo. A later list load still showed the guest title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/069.png",
+        "shots/071.png",
+        "shots/072.png",
+        "shots/073.png",
+        "shots/074.png",
+        "shots/075.png",
+        "shots/076.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        66,
+        67,
+        68,
+        69,
+        71,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,6,7,8,9,10,11,12],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest edit attempt\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "title": "Work items list throws JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080/",
+      "2. Type member@example.com into Email",
+      "3. Click Continue",
+      "4. Type ${WTA_PASSWORD_WORKSPACE_MEMBER} into Password",
+      "5. Click Go to workspace",
+      "6. Open http://host.docker.internal:8080/qa/",
+      "7. Open http://host.docker.internal:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/"
+    ],
+    "expected": "The Apollo work items list should load without console errors.",
+    "actual": "Every load of the work items list logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input from page-BdHmqp44.js. The list still renders, but display-property state is being parsed from empty or invalid JSON.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/098.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://host.docker.internal:8080/assets/page-BdHmqp44.js:1:3422"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        87,
+        88,
+        89,
+        90,
+        92,
+        100
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,6,7],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "state-picker-stale-overlay",
+    "title": "State picker leaves a No results found overlay after a selection",
+    "severity": "minor",
+    "category": "ux",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080/?next_path=/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+      "2. Type guest@example.com into Email",
+      "3. Click Continue",
+      "4. Type ${WTA_PASSWORD_WORKSPACE_GUEST} into Password",
+      "5. Click Go to workspace",
+      "6. Open http://host.docker.internal:8080/qa/browse/APOLLO-1/",
+      "7. Click State, Backlog",
+      "8. Click Todo"
+    ],
+    "expected": "Choosing a state should close the Search states dialog and leave only the updated state control.",
+    "actual": "After Todo is selected, the work item state updates, but a Search states dialog remains on the page with status No results found.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/074.png",
+        "shots/075.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        66,
+        67,
+        68,
+        69,
+        73,
+        76,
+        77
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,6,7,8],\"field\":\"accessibility_summary\",\"contains\":\"No results found\"}",
+    "confidence": 0.86
+  }
+]

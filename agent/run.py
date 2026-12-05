@@ -8,11 +8,15 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import re
 import sys
 import uuid
 from pathlib import Path
 
 from agent.browser import BrowserSession
+from agent.credentials import passwords
+from agent.loop.coverage import covered_journeys
+from agent.loop.twenty import covered_crm_journeys
 from agent.loop.model import MissingApiKeyError, ModelClient
 from agent.loop.runner import run as loop_run
 from agent.memory import MemoryStore
@@ -58,7 +62,7 @@ def resolve_layout(
     return resolved_id, out_path, memory_path
 
 
-def load_brief(mode: str) -> str:
+def load_brief(mode: str, path=None) -> str:
     """Warm and cold read the product brief. Naive is one sentence and nothing else."""
     if mode == "naive":
         text = NAIVE_PROMPT_PATH.read_text(encoding="utf-8")
@@ -66,7 +70,7 @@ def load_brief(mode: str) -> str:
             text = text[:-1]
         return text
     if mode in ("warm", "cold"):
-        return BRIEF_PATH.read_text(encoding="utf-8")
+        return Path(path or BRIEF_PATH).read_text(encoding="utf-8")
     raise ValueError(f"unknown mode {mode!r}")
 
 
@@ -100,6 +104,8 @@ def _call_runner(
     memory,
     memory_mode: str,
     use_memory: bool,
+    coverage_rule=covered_journeys,
+    account_brief=None,
 ):
     signature = inspect.signature(runner)
     parameters = signature.parameters
@@ -119,6 +125,8 @@ def _call_runner(
         "memory_mode": memory_mode,
         "use_memory": use_memory,
         "naive": not use_memory,
+        "coverage_rule": coverage_rule,
+        "account_brief": account_brief,
     }
     for name in optional:
         if accepts_any_keyword or name in parameters:
@@ -134,6 +142,9 @@ def execute(
     memory_dir: str | Path | None = None,
     out: str | Path | None = None,
     live: bool = False,
+    target="plane",
+    brief_path=None,
+    journey=None,
     runner=None,
     model=None,
     browser=None,
@@ -146,8 +157,23 @@ def execute(
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}")
     resolved_id, out_path, memory_path = resolve_layout(run_id, out, memory_dir)
+    if target not in ("plane", "twenty"):
+        raise ValueError(f"unknown target {target}")
+    default_brief = BRIEF_PATH if target == "plane" else ROOT / "targets/twenty/product-brief.md"
+    brief = load_brief(mode, brief_path or default_brief).replace("http://localhost:8080", url.rstrip("/"))
+    journeys = re.findall(r"^\d+\. \*\*(.+?)\.\*\*", brief.partition("## Journeys")[2], re.MULTILINE)
+    if mode != "naive" and not journeys:
+        raise ValueError("The brief needs numbered, bold journey names under ## Journeys")
+    if journey:
+        if journey not in journeys:
+            raise ValueError(f"Journey missing from brief: {journey}")
+        journeys = [journey]
+    if target == "twenty" and mode != "naive" and not passwords(brief):
+        raise ValueError("Supply the populated Twenty brief using --brief")
+    account_brief = Path(brief_path or default_brief).read_text() if mode == "naive" else brief
+    if target != "plane" and memory_dir is None:
+        memory_path = memory_path / target
     client = model if model is not None else _build_model()
-    brief = load_brief(mode).replace("http://localhost:8080", url.rstrip("/"))
     use_memory, memory_mode = memory_policy(mode)
     out_path.mkdir(parents=True, exist_ok=True)
     if (out_path / "trace.jsonl").exists():
@@ -158,6 +184,9 @@ def execute(
         base_url=url,
         headless=True,
     )
+    if browser is None:
+        session.coverage_target = target
+        session.screenshot_secrets = tuple(passwords(account_brief).values())
     trace_path = str(out_path / "trace.jsonl")
     summary_path = str(out_path / "summary.md")
     try:
@@ -165,7 +194,9 @@ def execute(
         return _call_runner(
             loop_run if runner is None else runner,
             brief=brief,
-            journeys=[] if mode == "naive" else list(JOURNEYS),
+            journeys=journeys,
+            account_brief=account_brief,
+            coverage_rule=covered_journeys if target == "plane" else covered_crm_journeys,
             browser=session,
             model=client,
             trace_path=trace_path,
@@ -184,6 +215,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run the web testing agent unattended.")
     parser.add_argument("--url", default="http://localhost:8080")
     parser.add_argument("--mode", choices=MODES, default="warm")
+    parser.add_argument("--target", choices=("plane", "twenty"), default="plane")
+    parser.add_argument("--brief", type=Path)
+    parser.add_argument("--journey", help="Limit a diagnostic pilot to one named journey")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--memory-dir", default=None)
     parser.add_argument("--out", default=None)
@@ -204,7 +238,7 @@ def main(argv: list[str] | None = None, **overrides) -> int:
     try:
         result = execute(
             url=args.url,
-            mode=args.mode,
+            mode=args.mode, target=args.target, brief_path=args.brief, journey=args.journey,
             run_id=args.run_id,
             memory_dir=args.memory_dir,
             out=args.out,

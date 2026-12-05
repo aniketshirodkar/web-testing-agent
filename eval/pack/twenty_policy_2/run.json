@@ -1,0 +1,25 @@
+{
+  "run_id": "twenty_policy_2",
+  "journeys_defined": [
+    "Sign in",
+    "Create a company",
+    "Create a person and link it",
+    "Create an opportunity"
+  ],
+  "journeys_completed": [],
+  "seconds": 450.5371586669935,
+  "cost": 1.0596652000000002,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2F14e34797-4cbf-4ffd-a69a-3d57fe5c5f70",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2F9ffdff6b-c162-4b6f-be51-27e36a8bac84",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2F6db1ea7e-8679-4b7d-8713-311abb8e47db",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2F9d13803d-b696-4bb0-b070-a9d491dc53f8",
+    "http://localhost:3000/welcome"
+  ]
+}

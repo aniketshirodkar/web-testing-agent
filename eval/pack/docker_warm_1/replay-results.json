@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-detail-writes-persist",
+    "verdict": "inconclusive",
+    "reason": "final_step_missing_from_evidence"
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "verdict": "inconclusive",
+    "reason": "final_step_missing_from_evidence"
+  },
+  {
+    "id": "state-picker-stale-overlay",
+    "verdict": "inconclusive",
+    "reason": "final_step_missing_from_evidence"
+  }
+]

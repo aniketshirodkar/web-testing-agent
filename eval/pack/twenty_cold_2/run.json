@@ -1,0 +1,28 @@
+{
+  "run_id": "twenty_cold_2",
+  "journeys_defined": [
+    "Sign in",
+    "Create a company",
+    "Create a person and link it",
+    "Create an opportunity"
+  ],
+  "journeys_completed": [],
+  "seconds": 847.5028153749881,
+  "cost": 2.10433925,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2F616877aa-911e-4a47-af91-a43abb241ec2",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2Fc793cda8-2146-4354-8335-a0154a7d462c",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2F4c519cd7-bdf5-4c93-9eeb-d2b0fbc409f3",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2Fab9c9e5b-46ba-4b38-b95d-dc990692c84e",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2F42c67353-b918-4b8f-9995-ae187701e6ce",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2Fa1c80e72-1269-4377-80f6-452ec5ccca4b",
+    "http://localhost:3000/welcome"
+  ]
+}

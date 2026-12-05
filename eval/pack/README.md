@@ -7,7 +7,11 @@ Source on disk: `/Users/aniketshirodkar/web-testing-agent/runs/`. Passwords matc
 ## What is here
 
 - `live_warm_5`–`7`, `cold_r1`–`r3`, `warm_r1`–`r3`, `naive_r1`–`r3`: `trace.jsonl`, `summary.md`, `run.json`, `findings.json`, `proposed-findings.json`, `replay-results.json`, redacted `replays/*.py` when present, and `memory/` plus `memory-start/` markdown (no `.before` files).
-- `warm_complete_1`: completed warm run, kept seed-09. Same file set as the other agent runs, plus evidence screenshots and first/last shot.
+- `warm_complete_1`, `warm_complete_3`
+- `docker_warm_1` (one-command container run)
+- `warm_v2` (Target A v2, Cycles→Sprints)
+- `twenty_cold_2`, `twenty_policy_2` (signed in to companies/people)
+- `scripted_logged_in_r1`–`r3`: completed warm run, kept seed-09. Same file set as the other agent runs, plus evidence screenshots and first/last shot.
 - `scripted_r1`–`r3`: crawler `issues.json` only (no agent trace).
 - `notes/`: `eval_matrix_notes.md`, `naive_notes.md`, `scripted_triage.md`, `twenty_notes.md`.
 - Screenshots: only for runs with kept findings (`live_warm_7`, `cold_r1`, `cold_r2`, `cold_r3`, `warm_complete_1`). Each of those has the PNGs named in `findings.json` `evidence.screenshot_paths`, plus the first and last shot. Runs with 0 findings have no `shots/`.

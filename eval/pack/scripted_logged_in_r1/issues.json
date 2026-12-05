@@ -1,0 +1,119 @@
+[
+  {
+    "title": "Input without an accessible name on http://localhost:8080/qa/",
+    "severity": "major",
+    "category": "accessibility",
+    "expected": "Every input has an accessible name",
+    "actual": "<input name= type=text> has no accessible name",
+    "evidence": "http://localhost:8080/qa/ input name=base-ui-_r_60_-hidden-input type=text",
+    "replay_hint": "Open http://localhost:8080/qa/ and inspect the unlabeled input named base-ui-_r_60_-hidden-input"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/notifications/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/notifications/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/notifications/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/drafts/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/drafts/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/drafts/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/stickies/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/stickies/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/stickies/ and read the console error"
+  },
+  {
+    "title": "Input without an accessible name on http://localhost:8080/qa/stickies/",
+    "severity": "major",
+    "category": "accessibility",
+    "expected": "Every input has an accessible name",
+    "actual": "<input name= type=text> has no accessible name",
+    "evidence": "http://localhost:8080/qa/stickies/ input name=base-ui-_r_3p_-hidden-input type=text",
+    "replay_hint": "Open http://localhost:8080/qa/stickies/ and inspect the unlabeled input named base-ui-_r_3p_-hidden-input"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/projects/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/projects/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/projects/ and read the console error"
+  },
+  {
+    "title": "Input without an accessible name on http://localhost:8080/qa/projects/",
+    "severity": "major",
+    "category": "accessibility",
+    "expected": "Every input has an accessible name",
+    "actual": "<input name= type=text> has no accessible name",
+    "evidence": "http://localhost:8080/qa/projects/ input name=base-ui-_r_3p_-hidden-input type=text",
+    "replay_hint": "Open http://localhost:8080/qa/projects/ and inspect the unlabeled input named base-ui-_r_3p_-hidden-input"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://localhost:8080/assets/page-BdHmqp44.js:1:3422\n    at Kc (http://localhost:8080/assets/client-BYbhUfrv.js:8:91606)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:106701)\n    at Ol (http://localhost:8080/assets/client-BYbhUfrv.js:8:106585)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:106681)\n    at Ol (http://localhost:8080/assets/client-BYbhUfrv.js:8:106585)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:107464)\n    at Ol (http://localhost:8080/assets/client-BYbhUfrv.js:8:106585)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:106681)",
+    "evidence": "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ console error: Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://localhost:8080/assets/page-BdHmqp44.js:1:3422\n    at Kc (http://localhost:8080/assets/client-BYbhUfrv.js:8:91606)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:106701)\n    at Ol (http://localhost:8080/assets/client-BYbhUfrv.js:8:106585)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:106681)\n    at Ol (http://localhost:8080/assets/client-BYbhUfrv.js:8:106585)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:107464)\n    at Ol (http://localhost:8080/assets/client-BYbhUfrv.js:8:106585)\n    at kl (http://localhost:8080/assets/client-BYbhUfrv.js:8:106681)",
+    "replay_hint": "Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ and read the console error"
+  },
+  {
+    "title": "Input without an accessible name on http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "severity": "major",
+    "category": "accessibility",
+    "expected": "Every input has an accessible name",
+    "actual": "<input name= type=text> has no accessible name",
+    "evidence": "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ input name=base-ui-_r_7e_-hidden-input type=text",
+    "replay_hint": "Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ and inspect the unlabeled input named base-ui-_r_7e_-hidden-input"
+  },
+  {
+    "title": "Console error on http://localhost:8080/qa/workspace-views/all-issues/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/qa/workspace-views/all-issues/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/qa/workspace-views/all-issues/ and read the console error"
+  },
+  {
+    "title": "Input without an accessible name on http://localhost:8080/qa/workspace-views/all-issues/",
+    "severity": "major",
+    "category": "accessibility",
+    "expected": "Every input has an accessible name",
+    "actual": "<input name= type=text> has no accessible name",
+    "evidence": "http://localhost:8080/qa/workspace-views/all-issues/ input name=base-ui-_r_4e_-hidden-input type=text",
+    "replay_hint": "Open http://localhost:8080/qa/workspace-views/all-issues/ and inspect the unlabeled input named base-ui-_r_4e_-hidden-input"
+  }
+]

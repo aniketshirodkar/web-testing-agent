@@ -24,6 +24,24 @@
       "reason": "Guest PATCH persisted a title/state change the brief forbids (replay exit 42). Coverage cell Guest is denied a change stays uncovered because the denial failed; this bypass is the finding. seed-12 (guest cannot create) is a decoy, not this bug."
     },
     {
+      "finding_id": "guest-detail-title-write-persists",
+      "run_id": "warm_complete_1",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Same guest detail title persist as live_warm_7; replay exit 42 on a later warm run."
+    },
+    {
+      "finding_id": "guest-detail-title-write-persists",
+      "run_id": "warm_complete_3",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Third completed warm; same guest detail title persist; replay kept."
+    },
+    {
       "finding_id": "work-item-display-properties-json-error",
       "run_id": "live_warm_7",
       "verdict": "seeded",

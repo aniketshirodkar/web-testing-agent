@@ -1,0 +1,118 @@
+[
+  {
+    "id": "guest-detail-title-write-persists",
+    "title": "Guest can save work item title changes on the detail page",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as guest@example.com with the guest password using Continue, then Go to workspace",
+      "3. Open Apollo work items and note that row State, Priority, dates, assignees, modules, cycle, and labels are disabled",
+      "4. Open http://localhost:8080/qa/browse/APOLLO-1/",
+      "5. Replace the work item title with Guest attempt to change title",
+      "6. Reload the page"
+    ],
+    "expected": "A workspace guest cannot save a title, description, or state change on a work item they did not create. The detail title should stay read-only or the edit should not persist.",
+    "actual": "The list row locks those fields and New work item is disabled, but the full page still shows an editable Work item title and an enabled State combobox. Typing a new title shows Saving, then Saved. After reload the title remains Guest attempt to change title and activity records QA Guest set the name to Guest attempt to change title. Admin home later also shows APOLLO-1 Guest attempt to change title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/042.png",
+        "shots/044.png",
+        "shots/045.png",
+        "shots/046.png",
+        "shots/054.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        46,
+        47,
+        48,
+        57
+      ]
+    },
+    "replay_script": "{\"steps\":[40,41,42,43,44,46,47,48],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest attempt to change title\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "create-project-success-dialog-blocks-ui",
+    "title": "Create-project success dialog stays open and blocks the page",
+    "severity": "major",
+    "category": "layout",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as admin@example.com with the admin password using Continue, then Go to workspace",
+      "3. Click Create new project in the sidebar",
+      "4. Enter Trial Project as the project name",
+      "5. Click Create project",
+      "6. Without dismissing the Congrats dialog, try to click Projects in the sidebar or Close"
+    ],
+    "expected": "After create, the success UI should not trap pointer events. Close should dismiss it so the workspace underneath is usable.",
+    "actual": "The Create project dialog remains on top with Congrats! Trial Project created. Clicks on Projects hit a full-screen overlay that intercepts pointer events and time out. Clicking Close can leave the same dialog in the tree before the page is usable again.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/009.png",
+        "shots/010.png",
+        "shots/011.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "replay_script": "{\"steps\":[3,4,5,6,7,9,10,11,13],\"field\":\"accessibility_summary\",\"contains\":\"Congrats!\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-json-parse-error",
+    "title": "Work items list throws a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as guest@example.com with the guest password using Continue, then Go to workspace",
+      "3. Land on or open the Apollo work items list at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/"
+    ],
+    "expected": "The work items list should load without console exceptions.",
+    "actual": "The list renders, but the console logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input from page-BdHmqp44.js. The same error also appeared for the member on the same list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/042.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        40,
+        41,
+        42,
+        43,
+        44
+      ]
+    },
+    "replay_script": "{\"steps\":[40,41,42,43,44],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.88
+  }
+]

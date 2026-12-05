@@ -1,0 +1,7 @@
+[
+  {
+    "id": "guest-company-side-panel-empty",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  }
+]

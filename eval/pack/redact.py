@@ -35,6 +35,7 @@ RUN_IDS = (
     "scripted_r1",
     "scripted_r2",
     "scripted_r3",
+    "warm_complete_3",
 )
 RUN_TEXT_FILES = (
     "trace.jsonl",

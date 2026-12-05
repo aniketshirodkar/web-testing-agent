@@ -1,0 +1,62 @@
+[
+  {
+    "id": "opp-kanban-empty-fields-show-labels",
+    "title": "Opportunity board cards show field names when amount, close date, and company are empty",
+    "severity": "minor",
+    "category": "ux",
+    "role": "member",
+    "account_email": "member@twenty.local",
+    "steps": [
+      "1. Open http://localhost:3000",
+      "2. Sign in as member@twenty.local",
+      "3. Open Opportunities",
+      "4. Click Create Opportunity",
+      "5. Enter name Test Opportunity",
+      "6. Set Point of Contact to a person and click Create",
+      "7. Observe the new card on the By Stage board"
+    ],
+    "expected": "Empty amount, close date, and company should stay blank or use a muted empty state, not the field titles as if they were values.",
+    "actual": "The new card is exposed as \"Test Opportunity Amount Member User Close date Company Test Person\", mixing labels with real values.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/051.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        52
+      ]
+    },
+    "replay_script": "{\"steps\":[29,30,31,32,33,46,47,48,49,50,51,52],\"field\":\"accessibility_summary\",\"contains\":\"Test Opportunity Amount Member User Close date Company Test Person\"}",
+    "confidence": 0.82
+  },
+  {
+    "id": "person-phone-accessible-name",
+    "title": "Create Person phone field accessible name is the placeholder digits 789012345",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "member@twenty.local",
+    "steps": [
+      "1. Open http://localhost:3000",
+      "2. Sign in as member@twenty.local",
+      "3. Open People",
+      "4. Click Create Person",
+      "5. Inspect the Phones field accessible name"
+    ],
+    "expected": "The phone input should be named Phones or Phone number.",
+    "actual": "The textbox accessible name is 789012345, taken from the placeholder instead of the Phones label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/039.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        40
+      ]
+    },
+    "replay_script": "{\"steps\":[29,30,31,32,33,39,40],\"field\":\"accessibility_summary\",\"contains\":\"textbox \\\"789012345\\\"\"}",
+    "confidence": 0.88
+  }
+]

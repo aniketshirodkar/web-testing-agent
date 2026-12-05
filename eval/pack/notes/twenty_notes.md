@@ -29,3 +29,14 @@ Notes:
 - Images were not swapped. `accounts.env` was not committed. Plane v2 was not swapped.
 
 Sign-in: **neither run signed in.** Cold attempted it and did not leave `/welcome`. Policy-only warm never reached the password field. One attempt each; not retried.
+
+## Retry (twenty_cold_2 / twenty_policy_2)
+
+`switch_role` on `/welcome` is blocked. Both later runs **completed** and left `/welcome`:
+
+| run_id | stop | steps | cost USD | signed in | journeys covered | kept |
+| --- | --- | ---: | ---: | --- | --- | ---: |
+| twenty_cold_2 | completed | 95 | 2.104 | yes (companies, people, opportunities) | none (CRM events did not fire) | 0 |
+| twenty_policy_2 | completed | 50 | 1.060 | yes (companies, people) | none | 0 |
+
+Policy-warm used Plane `live_warm_7` policy notes only. It was cheaper and shorter than cold. Coverage still none because Twenty GraphQL `crm_events` did not mark journeys.

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "project-id-autofill-collision",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "create-project-success-dialogs-stack",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "create-project-retry-dead-end",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

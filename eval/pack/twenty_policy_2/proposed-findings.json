@@ -1,0 +1,31 @@
+[
+  {
+    "id": "guest-company-side-panel-empty",
+    "title": "Guest company side panel is empty until refresh",
+    "severity": "major",
+    "category": "functional",
+    "role": "guest",
+    "account_email": "guest@twenty.local",
+    "steps": [
+      "1. Open http://localhost:3000 in a fresh browser session.",
+      "2. Enter guest@twenty.local in Email and click Continue.",
+      "3. Enter the guest password and click Sign in.",
+      "4. Wait until the WTA Twenty Companies list is visible.",
+      "5. Click QA Test Company in the list."
+    ],
+    "expected": "The side panel opens with the company name, Home/Timeline tabs, and readable fields.",
+    "actual": "The side panel opens with only Expand record and Close side panel. There is no heading, tabs, or fields. A full page refresh on the same panel URL then renders the company record.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/042.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        45
+      ]
+    },
+    "replay_script": "{\"steps\":[21,22,23,24,25,45],\"field\":\"accessibility_summary\",\"contains\":\"button \\\"Expand record\\\"\\n  - button \\\"Close side panel\\\"\\n- region \\\"Notifications\\\"\"}",
+    "confidence": 0.78
+  }
+]

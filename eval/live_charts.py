@@ -46,6 +46,7 @@ SERIES_LABELS = {
 # series/order mark the known warm-with-memory sequence and cold rediscovery.
 SCORED_RUNS = (
     {"run_id": "live_warm_7", "config": "warm", "cost": 1.72746405, "journeys_completed": 4, "kept": 2, "series": "warm_memory", "order": 1},
+    {"run_id": "warm_complete_3", "config": "warm", "cost": 1.02825805, "journeys_completed": 4, "kept": 1, "series": "warm_memory", "order": 3},
     {"run_id": "live_warm_5", "config": "warm", "cost": 1.71355625, "journeys_completed": 4, "kept": 0},
     {"run_id": "live_warm_6", "config": "warm", "cost": 0.5342011, "journeys_completed": 1, "kept": 0},
     {"run_id": "warm_r1", "config": "warm", "cost": 2.21705175, "journeys_completed": 4, "kept": 0},

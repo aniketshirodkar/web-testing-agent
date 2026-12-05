@@ -1,0 +1,113 @@
+[
+  {
+    "id": "project-id-autofill-collision",
+    "title": "Auto-generated project IDs truncate and collide for similar names",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Enter email member@example.com and click Continue",
+      "3. Enter the member password and click Go to workspace",
+      "4. Click Create new project",
+      "5. Type Trial Project as the project name and note the auto-filled Project ID",
+      "6. Click Create project and dismiss success UI until Trial Project appears in the sidebar",
+      "7. Click Create new project again",
+      "8. Type Trial Project 2 as the project name and leave the auto-filled Project ID unchanged",
+      "9. Click Create project"
+    ],
+    "expected": "Each new project gets a unique identifier, or the form blocks submit with an inline unique-ID correction. Auto-fill should not reuse an existing ID, and the control should match the Max 50 characters help text.",
+    "actual": "Both Trial Project and Trial Project 2 auto-fill Project ID as TrialProje (10 characters). Saving the second project returns 400 and shows Error! The project identifier is already taken. Help text still says Max 50 characters.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/014.png",
+        "shots/034.png",
+        "shots/036.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/', 'status': 400}"
+      ],
+      "trace_step_ids": [
+        16,
+        36,
+        38
+      ]
+    },
+    "replay_script": "{\"steps\":[10,11,12,13,15,16,17,35,36,37,38],\"field\":\"failed_requests\",\"contains\":\"http://localhost:8080/api/workspaces/qa/projects/\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "create-project-success-dialogs-stack",
+    "title": "Create-project success UI stacks dialogs and Close can miss",
+    "severity": "minor",
+    "category": "ux",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Enter email member@example.com and click Continue",
+      "3. Enter the member password and click Go to workspace",
+      "4. Click Create new project",
+      "5. Type a unique project name and click Create project",
+      "6. Click Close on the overlay that remains after save"
+    ],
+    "expected": "After a successful create, a single success state is shown and Close dismisses it so the workspace underneath is usable.",
+    "actual": "After save, a Success dialog (Project created successfully) remains together with the Create project dialog (Congrats / Open project). The first Close leaves both layers up; a following Close finds no Close control.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/016.png",
+        "shots/017.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        18,
+        19
+      ]
+    },
+    "replay_script": "{\"steps\":[10,11,12,13,15,16,17,18],\"field\":\"accessibility_summary\",\"contains\":\"Project created successfully\"}",
+    "confidence": 0.82
+  },
+  {
+    "id": "create-project-retry-dead-end",
+    "title": "After a project-ID conflict, create controls become unreachable",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Enter email member@example.com and click Continue",
+      "3. Enter the member password and click Go to workspace",
+      "4. Create a project whose auto-filled ID is TrialProje",
+      "5. Open Create new project again, reuse a name that auto-fills TrialProje, and click Create project",
+      "6. When the identifier-already-taken error appears, try to edit Project ID, click Cancel, or click Create new project again"
+    ],
+    "expected": "The create dialog stays editable so the identifier can be changed, or it closes cleanly and Create new project remains available to retry.",
+    "actual": "The alert Error! The project identifier is already taken. appears, then Project ID, Cancel, and Create new project cannot be targeted. Create new project is missing from the expanded Projects sidebar until Apollo is opened.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/036.png",
+        "shots/037.png",
+        "shots/038.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/', 'status': 400}"
+      ],
+      "trace_step_ids": [
+        38,
+        39,
+        40
+      ]
+    },
+    "replay_script": "{\"steps\":[10,11,12,13,35,36,37,38],\"field\":\"accessibility_summary\",\"contains\":\"The project identifier is already taken.\"}",
+    "confidence": 0.78
+  }
+]

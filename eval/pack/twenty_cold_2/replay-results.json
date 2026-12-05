@@ -1,0 +1,12 @@
+[
+  {
+    "id": "opp-kanban-empty-fields-show-labels",
+    "verdict": "inconclusive",
+    "reason": "browser_action_8 LookupError"
+  },
+  {
+    "id": "person-phone-accessible-name",
+    "verdict": "inconclusive",
+    "reason": "browser_action_8 LookupError"
+  }
+]

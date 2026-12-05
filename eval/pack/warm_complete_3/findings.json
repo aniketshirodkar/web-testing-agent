@@ -1,0 +1,44 @@
+[
+  {
+    "id": "guest-detail-title-write-persists",
+    "title": "Guest can save work item title changes on the detail page",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as guest@example.com with the guest password using Continue, then Go to workspace",
+      "3. Open Apollo work items and note that row State, Priority, dates, assignees, modules, cycle, and labels are disabled",
+      "4. Open http://localhost:8080/qa/browse/APOLLO-1/",
+      "5. Replace the work item title with Guest attempt to change title",
+      "6. Reload the page"
+    ],
+    "expected": "A workspace guest cannot save a title, description, or state change on a work item they did not create. The detail title should stay read-only or the edit should not persist.",
+    "actual": "The list row locks those fields and New work item is disabled, but the full page still shows an editable Work item title and an enabled State combobox. Typing a new title shows Saving, then Saved. After reload the title remains Guest attempt to change title and activity records QA Guest set the name to Guest attempt to change title. Admin home later also shows APOLLO-1 Guest attempt to change title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/042.png",
+        "shots/044.png",
+        "shots/045.png",
+        "shots/046.png",
+        "shots/054.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        46,
+        47,
+        48,
+        57
+      ]
+    },
+    "replay_script": "replays/guest-detail-title-write-persists.py",
+    "confidence": 0.96
+  }
+]

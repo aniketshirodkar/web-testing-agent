@@ -47,7 +47,8 @@ _PHASE_NOTE = {
     "explore": "Open the app and look around. type none when the main surfaces are seen.",
     "journey": (
         "Walk the brief's journeys through the visible UI. Sign in as admin, member, and guest before "
-        "other journeys. Use the Apollo project from the brief for cycles and guest checks; a newly "
+        "other journeys. Finish sign-in until the workspace loads; do not switch_role on /welcome or a sign-in URL. "
+        "Use the Apollo project from the brief for cycles and guest checks; a newly "
         "created project may have cycles off. After editing a title, press Enter or click Save so the "
         "change is stored. Reopen the list or item to confirm saved changes. Use none only after every "
         "listed journey has been attempted, including guest."
@@ -445,6 +446,13 @@ def _coerce_response(response) -> ModelResponse:
     )
 
 
+def _url_still_on_sign_in(history) -> bool:
+    if not history:
+        return False
+    url = ((history[-1].get("observation") or {}).get("url") or "").lower()
+    return any(part in url for part in ("sign-in", "signin", "/welcome", "/accounts"))
+
+
 def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
     if phase == "journey" and journeys:
         roles = {row.get("role") for row in history} | {role}
@@ -548,6 +556,11 @@ def _apply_response(
         # Use the most recent state and record explicitly that no input was sent.
         observation = dict(history[-1]["observation"], journey_events=[],
                            driver_error="Control blocked after two failed attempts. Choose another control or journey.")
+        outcome = "control_blocked"
+    elif action["type"] == "switch_role" and _url_still_on_sign_in(history):
+        observation = dict((history[-1]["observation"] if history else blank_observation()),
+                           journey_events=[],
+                           driver_error="Finish sign-in before switch_role.")
         outcome = "control_blocked"
     else:
         try:
