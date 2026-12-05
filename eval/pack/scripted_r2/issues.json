@@ -1,0 +1,83 @@
+[
+  {
+    "title": "Console error on http://localhost:8080/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "evidence": "http://localhost:8080/ console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "replay_hint": "Open http://localhost:8080/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/ and read the console error"
+  },
+  {
+    "title": "Failed request http://localhost:8080/api/users/me/ on http://localhost:8080/",
+    "severity": "minor",
+    "category": "failed_request",
+    "expected": "Recorded requests succeed",
+    "actual": "http://localhost:8080/api/users/me/ returned 401",
+    "evidence": "http://localhost:8080/ request http://localhost:8080/api/users/me/ returned 401",
+    "replay_hint": "Open http://localhost:8080/ and reload while watching http://localhost:8080/api/users/me/"
+  },
+  {
+    "title": "Console error on http://localhost:8080/sign-up/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "evidence": "http://localhost:8080/sign-up/ console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "replay_hint": "Open http://localhost:8080/sign-up/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/sign-up/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/sign-up/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/sign-up/ and read the console error"
+  },
+  {
+    "title": "Failed request http://localhost:8080/api/users/me/ on http://localhost:8080/sign-up/",
+    "severity": "minor",
+    "category": "failed_request",
+    "expected": "Recorded requests succeed",
+    "actual": "http://localhost:8080/api/users/me/ returned 401",
+    "evidence": "http://localhost:8080/sign-up/ request http://localhost:8080/api/users/me/ returned 401",
+    "replay_hint": "Open http://localhost:8080/sign-up/ and reload while watching http://localhost:8080/api/users/me/"
+  },
+  {
+    "title": "Console error on http://localhost:8080/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "evidence": "http://localhost:8080/ console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "replay_hint": "Open http://localhost:8080/ and read the console error"
+  },
+  {
+    "title": "Console error on http://localhost:8080/",
+    "severity": "major",
+    "category": "console_error",
+    "expected": "The page records no console errors",
+    "actual": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "evidence": "http://localhost:8080/ console error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "replay_hint": "Open http://localhost:8080/ and read the console error"
+  },
+  {
+    "title": "Failed request http://localhost:8080/api/users/me/ on http://localhost:8080/",
+    "severity": "minor",
+    "category": "failed_request",
+    "expected": "Recorded requests succeed",
+    "actual": "http://localhost:8080/api/users/me/ returned 401",
+    "evidence": "http://localhost:8080/ request http://localhost:8080/api/users/me/ returned 401",
+    "replay_hint": "Open http://localhost:8080/ and reload while watching http://localhost:8080/api/users/me/"
+  }
+]

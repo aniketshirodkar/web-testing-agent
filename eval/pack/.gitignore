@@ -1,0 +1,7 @@
+# Root .gitignore drops shots/ and memory/ anywhere. Re-include them here.
+# Do not ignore JSONL traces.
+!*.jsonl
+!shots/
+!shots/**
+!memory/
+!memory/**

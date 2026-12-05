@@ -1,0 +1,12 @@
+[
+  {
+    "id": "proj-create-id-collision-silent-400",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "work-items-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

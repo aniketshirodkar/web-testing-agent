@@ -1,0 +1,63 @@
+[
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Work items list throws JSON parse error for display properties",
+    "severity": "major",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ and wait for the sign-in page.",
+      "2. Enter email guest@example.com and click Continue.",
+      "3. Enter the guest password and click Go to workspace.",
+      "4. Wait for the Apollo work items list to load."
+    ],
+    "expected": "The work items page loads without JavaScript exceptions.",
+    "actual": "The list renders, but the console reports: Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appeared for admin on this page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/072.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://localhost:8080/assets/page-BdHmqp44.js:1:3422"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        74,
+        89,
+        97
+      ]
+    },
+    "replay_script": "{\"steps\":[70,71,72,73,74],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-row-nested-controls",
+    "title": "Work item list rows are links wrapping property buttons, so clicks open State instead of the item",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and wait for the sign-in page.",
+      "2. Sign in as admin@example.com.",
+      "3. Open the Apollo project and go to Work items.",
+      "4. Create a work item titled Test work item from trial and save it.",
+      "5. Click the APOLLO-4 row (the composite control that includes State, Backlog)."
+    ],
+    "expected": "Each work item row should have a single primary action to open the item. Property controls should not be nested inside that link, and a click on the row should not expand State.",
+    "actual": "The row is a link that contains State, Priority, dates, assignees, and more. Clicking APOLLO-4 expanded combobox State, Backlog and opened dialog Search states... instead of the work item peek view. A follow-up click failed because the accessible name had changed.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/040.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        42
+      ]
+    },
+    "replay_script": "{\"steps\":[26,27,28,29,36,37,38,39,40,41,42],\"field\":\"accessibility_summary\",\"contains\":\"dialog \\\"Search states...\\\"\"}",
+    "confidence": 0.72
+  }
+]

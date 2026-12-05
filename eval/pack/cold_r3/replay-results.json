@@ -1,0 +1,22 @@
+[
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "state-picker-leftover-no-results",
+    "verdict": "inconclusive",
+    "reason": "browser_action_8 TimeoutError"
+  },
+  {
+    "id": "project-id-help-vs-autotruncate",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  },
+  {
+    "id": "work-item-list-nested-interactives",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]
