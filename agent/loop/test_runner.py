@@ -46,9 +46,10 @@ ADVERSARIAL_GATES = [
     {"type": "back", "target": "", "value": "", "intent": "adversarial back"},
     {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
     {"type": "new_tab", "target": "", "value": "", "intent": "adversarial new tab"},
-    {"type": "click", "target": "Save", "value": "", "intent": "first save"},
-    {"type": "click", "target": "Save", "value": "", "intent": "double save"},
-    {"type": "type", "target": "Months", "value": "-1", "intent": "invalid numeric"},
+    {"type": "double_click", "target": "Save", "value": "", "intent": "double submit"},
+    {"type": "type", "target": "Quantity", "value": "-1", "intent": "invalid numeric"},
+    {"type": "navigate", "target": "http://localhost:8080/qa/items/1", "value": "", "intent": "open a record"},
+    {"type": "navigate", "target": "http://localhost:8080/qa/items/2", "value": "", "intent": "change the id"},
 ]
 
 
@@ -158,8 +159,7 @@ def _script(fail_replay=None, pass_replay=None):
         {"type": "click", "target": "Sign in", "value": "", "intent": "sign in"},
         {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
         {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
-        {"type": "navigate", "target": "http://localhost:8080/qa/browse/APOLLO-2", "value": "", "intent": "guest sequence"},
-        {"type": "select", "target": "Cycle 1", "value": "Done", "intent": "complete cycle item"},
+        {"type": "select", "target": "State", "value": "Done", "intent": "change state"},
         {"type": "none", "target": "", "value": "", "intent": "journey finished"},
         *ADVERSARIAL_GATES,
         {"type": "destroy", "target": "body", "value": "", "intent": "bad type action"},
@@ -821,118 +821,39 @@ class LoopTests(unittest.TestCase):
         alert_steps = {item["step"] for item in body["alerts"]}
         self.assertEqual(alert_steps, {7, 10})
 
-    def test_review_text_and_guest_browse_idor(self):
-        from agent.loop.runner import (
-            _PHASE_NOTE,
-            _REVIEW_SYSTEM,
-            _guest_browse_idor,
-            _messages,
-        )
+    def test_prompts_name_no_target_specific_surface(self):
+        from agent.loop.runner import _ACTION_SYSTEM, _PHASE_NOTE, _REPORT_SYSTEM, _REVIEW_SYSTEM
 
-        self.assertIn("/browse/{IDENTIFIER}-{seq}", _REVIEW_SYSTEM)
-        self.assertIn("/qa/browse/APOLLO-2/", _REVIEW_SYSTEM)
-        self.assertIn("/issues/APOLLO-2/", _REVIEW_SYSTEM)
-        self.assertIn("bad path", _REVIEW_SYSTEM)
-        self.assertNotIn("seed-08", _REVIEW_SYSTEM)
-        self.assertNotIn("seed-08", _PHASE_NOTE["journey"])
-        self.assertIn("/browse/{IDENTIFIER}-{seq}", _PHASE_NOTE["journey"])
-        self.assertIn("/issues/APOLLO-2/", _PHASE_NOTE["journey"])
-        self.assertIn("wrong path", _PHASE_NOTE["journey"])
+        prompts = " ".join([_ACTION_SYSTEM, _REVIEW_SYSTEM, _REPORT_SYSTEM, *_PHASE_NOTE.values()])
+        for word in ("Apollo", "APOLLO", "Cycle 1", "months", "work item", "/browse/", "/qa/", "seed"):
+            self.assertNotIn(word, prompts)
 
-        browse_open = [
-            {
-                "role": "guest",
-                "outcome": "ok",
-                "action": {
-                    "type": "navigate",
-                    "target": "http://localhost:8080/qa/browse/APOLLO-2/",
-                    "value": "",
-                },
-                "observation": {
-                    "url": "http://localhost:8080/qa/browse/APOLLO-2/",
-                    "accessibility_summary": 'textbox "Work item title": Wire the telemetry dashboard',
-                },
-            }
-        ]
-        issues_404 = [
-            {
-                "role": "guest",
-                "outcome": "ok",
-                "action": {
-                    "type": "navigate",
-                    "target": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
-                    "value": "",
-                },
-                "observation": {
-                    "url": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
-                    "accessibility_summary": "Work item does not exist",
-                },
-            }
-        ]
-        browse_missing = [
-            {
-                "role": "guest",
-                "outcome": "ok",
-                "action": {
-                    "type": "navigate",
-                    "target": "http://localhost:8080/qa/browse/APOLLO-2/",
-                    "value": "",
-                },
-                "observation": {
-                    "url": "http://localhost:8080/qa/browse/APOLLO-2/",
-                    "accessibility_summary": "Work item does not exist",
-                },
-            }
-        ]
-        self.assertTrue(_guest_browse_idor(browse_open))
-        self.assertFalse(_guest_browse_idor(issues_404))
-        self.assertFalse(_guest_browse_idor(browse_missing))
+    def test_review_pins_an_early_error_status_outside_the_recent_window(self):
+        from agent.loop.runner import _messages
 
         history = []
         for i in range(1, 101):
-            if i == 5:
-                history.append({
-                    "step": 5,
-                    "phase": "journey",
-                    "role": "guest",
-                    "intent": "sequence",
-                    "action": {
-                        "type": "navigate",
-                        "target": "http://localhost:8080/qa/browse/APOLLO-2/",
-                        "value": "",
-                    },
-                    "observation": {
-                        "url": "http://localhost:8080/qa/browse/APOLLO-2/",
-                        "status": 200,
-                        "screenshot": "",
-                        "accessibility_summary": 'textbox "Work item title": Wire the telemetry dashboard',
-                        "console_errors": [],
-                        "failed_requests": [],
-                    },
-                    "outcome": "ok",
-                    "finding_ids": [],
-                })
-            else:
-                history.append({
-                    "step": i,
-                    "phase": "explore",
-                    "role": "guest",
-                    "intent": "look around",
-                    "action": {"type": "click", "target": "Home", "value": ""},
-                    "observation": {
-                        "url": "http://localhost:8080/qa/",
-                        "status": 200,
-                        "screenshot": "",
-                        "accessibility_summary": "ok",
-                        "console_errors": [],
-                        "failed_requests": [],
-                    },
-                    "outcome": "ok",
-                    "finding_ids": [],
-                })
+            history.append({
+                "step": i,
+                "phase": "adversarial" if i == 5 else "explore",
+                "role": "guest",
+                "intent": "look around",
+                "action": {"type": "navigate" if i == 5 else "click",
+                           "target": "http://localhost:8080/r/2" if i == 5 else "Home", "value": ""},
+                "observation": {
+                    "url": "http://localhost:8080/r/2" if i == 5 else "http://localhost:8080/",
+                    "status": 403 if i == 5 else 200,
+                    "screenshot": "",
+                    "accessibility_summary": "ok",
+                    "console_errors": [],
+                    "failed_requests": [],
+                },
+                "outcome": "ok",
+                "finding_ids": [],
+            })
         body = json.loads(_messages("review", "review", BRIEF, [], history, "")[1]["content"])
         self.assertIn(5, {row["step"] for row in body["history"]})
-        self.assertIn(5, {item["step"] for item in body["alerts"]})
+        self.assertEqual({item["step"] for item in body["alerts"]}, {5})
 
     def test_fill_replay_plan_ends_on_evidence_step(self):
         history = [
@@ -977,10 +898,10 @@ class LoopTests(unittest.TestCase):
         plan = json.loads(finding.replay_script)
         self.assertEqual(plan["steps"][-1], 7)
 
-    def test_adversarial_none_blocked_until_back_tab_refresh_double_save_and_invalid_numeric(self):
+    def test_adversarial_none_blocked_until_each_real_user_behaviour(self):
         from agent.loop.runner import _phase_none_blocked
 
-        def row(kind, target="", value="", outcome="ok", url="http://localhost:8080/qa/"):
+        def row(kind, target="", value="", outcome="ok", url="http://localhost:8080/"):
             return {
                 "phase": "adversarial",
                 "outcome": outcome,
@@ -989,131 +910,48 @@ class LoopTests(unittest.TestCase):
             }
 
         self.assertIn("refresh", _phase_none_blocked("adversarial", [], "member", []))
-        almost = [
+        complete = [
             row("refresh"),
             row("new_tab"),
-            row("click", "Save"),
-            row("click", "Save"),
-            row("type", "Months", "-1"),
+            row("back"),
+            row("double_click", "Submit"),
+            row("type", "Quantity", "-1"),
+            row("navigate", "http://localhost:8080/orders/41", url="http://localhost:8080/orders/41"),
+            row("navigate", "http://localhost:8080/orders/42", url="http://localhost:8080/orders/42"),
         ]
-        blocked = _phase_none_blocked("adversarial", almost, "member", [])
-        self.assertIn("back", blocked)
-        self.assertNotIn("refresh", blocked)
-        with_back = almost + [row("back")]
-        self.assertEqual(_phase_none_blocked("adversarial", with_back, "member", []), "")
+        self.assertEqual(_phase_none_blocked("adversarial", complete, "member", []), "")
+        for index, expected in ((0, "refresh"), (1, "new_tab"), (2, "back"), (3, "double_click"),
+                                (4, "invalid value"), (6, "id changed")):
+            partial = complete[:index] + complete[index + 1:]
+            self.assertIn(expected, _phase_none_blocked("adversarial", partial, "member", []))
 
-        no_numeric = [
-            row("back"),
-            row("refresh"),
-            row("switch_tab"),
-            row("click", "Save"),
-            row("click", "Save"),
+        two_clicks = complete[:3] + [row("click", "Submit"), row("click", "Submit")] + complete[4:]
+        self.assertIn("double_click", _phase_none_blocked("adversarial", two_clicks, "member", []))
+        into_button = complete[:4] + [row("type", 'button "0 items"', "-1")] + complete[5:]
+        self.assertIn("invalid value", _phase_none_blocked("adversarial", into_button, "member", []))
+        for value in ("", "x" * 300, "<b>bold</b>"):
+            varied = complete[:4] + [row("type", "Name", value)] + complete[5:]
+            self.assertEqual(_phase_none_blocked("adversarial", varied, "member", []), "")
+        other_page = complete[:5] + [
+            row("navigate", "http://localhost:8080/orders/41", url="http://localhost:8080/orders/41"),
+            row("navigate", "http://localhost:8080/settings", url="http://localhost:8080/settings"),
         ]
-        blocked = _phase_none_blocked("adversarial", no_numeric, "member", [])
-        self.assertIn("invalid numeric", blocked)
+        self.assertIn("id changed", _phase_none_blocked("adversarial", other_page, "member", []))
 
-        not_save = [
-            row("back"),
-            row("refresh"),
-            row("new_tab"),
-            row("click", "Create"),
-            row("click", "Create"),
-            row("type", "Months", "-1"),
+        member_only = [
+            {
+                "phase": "journey",
+                "outcome": "ok",
+                "role": "member",
+                "action": {"type": "navigate", "target": "http://localhost:8080/", "value": ""},
+                "observation": {"url": "http://localhost:8080/"},
+            }
         ]
-        blocked = _phase_none_blocked("adversarial", not_save, "member", [])
-        self.assertIn("double-click Save", blocked)
-
-        issues = "http://localhost:8080/qa/projects/x/issues/"
-        months_button = [
-            row("back"),
-            row("refresh"),
-            row("new_tab"),
-            row("click", "Save", url=issues),
-            row("click", "Save", url=issues),
-            row("type", "0 months", "-1"),
-        ]
-        blocked = _phase_none_blocked(
-            "adversarial", months_button, "member", ["Create and update a work item"]
-        )
-        self.assertIn("textbox", blocked)
-        project_save = [
-            row("back"),
-            row("refresh"),
-            row("new_tab"),
-            row("click", "Save", url="http://localhost:8080/qa/projects/"),
-            row("click", "Save", url="http://localhost:8080/qa/projects/"),
-            row("type", "Months", "-1"),
-        ]
-        blocked = _phase_none_blocked(
-            "adversarial", project_save, "member", ["Create and update a work item"]
-        )
-        self.assertIn("new work item", blocked)
-        work_item_save = project_save[:3] + [
-            row("click", "Save", url=issues),
-            row("click", "Save", url=issues),
-            row("type", "Months", "-1"),
-        ]
+        blocked = _phase_none_blocked("journey", member_only, "member", ["Sign in"])
+        self.assertIn("admin", blocked)
+        self.assertIn("guest", blocked)
         self.assertEqual(
-            _phase_none_blocked(
-                "adversarial", work_item_save, "member", ["Create and update a work item"]
-            ),
-            "",
-        )
-
-        guest_missing = [
-            {
-                "phase": "journey",
-                "outcome": "ok",
-                "role": "guest",
-                "action": {"type": "navigate", "target": "http://localhost:8080/qa/", "value": ""},
-                "observation": {"url": "http://localhost:8080/qa/"},
-            }
-        ]
-        blocked = _phase_none_blocked(
-            "journey", guest_missing, "guest", ["Guest is denied a change"]
-        )
-        self.assertIn("APOLLO-2", blocked)
-        self.assertIn("/browse/", blocked)
-
-        issues_404 = [
-            {
-                "phase": "journey",
-                "outcome": "ok",
-                "role": "guest",
-                "action": {
-                    "type": "navigate",
-                    "target": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
-                    "value": "",
-                },
-                "observation": {
-                    "url": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
-                    "accessibility_summary": "Work item does not exist",
-                },
-            }
-        ]
-        blocked = _phase_none_blocked(
-            "journey", issues_404, "guest", ["Guest is denied a change"]
-        )
-        self.assertIn("/browse/", blocked)
-        browse_ok = [
-            {
-                "phase": "journey",
-                "outcome": "ok",
-                "role": "guest",
-                "action": {
-                    "type": "navigate",
-                    "target": "http://localhost:8080/qa/browse/APOLLO-2/",
-                    "value": "",
-                },
-                "observation": {
-                    "url": "http://localhost:8080/qa/browse/APOLLO-2/",
-                    "accessibility_summary": 'textbox "Work item title": Wire the telemetry dashboard',
-                },
-            }
-        ]
-        self.assertEqual(
-            _phase_none_blocked("journey", browse_ok, "guest", ["Guest is denied a change"]),
-            "",
+            _phase_none_blocked("journey", member_only, "member", ["Sign in"], ("member",)), ""
         )
 
         model = FakeModel(
@@ -1205,89 +1043,35 @@ class LoopTests(unittest.TestCase):
         self.assertIn("review", [row["phase"] for row in rows])
         self.assertIn("report", [row["phase"] for row in rows])
 
-    def test_two_create_posts_on_consecutive_saves_proposes_finding(self):
+    def test_double_click_with_two_posts_to_one_path_proposes_finding(self):
         from agent.loop.runner import _propose_double_submit
 
-        post = {
-            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
-            "status": 201,
-            "method": "POST",
-        }
+        post = {"url": "http://localhost:8080/api/orders/", "status": 201, "method": "POST"}
+        other = {"url": "http://localhost:8080/api/audit/", "status": 201, "method": "POST"}
         history = [
             _save_history_row(1, [], action={"type": "type", "target": "Title", "value": "Dup item"}),
-            _save_history_row(2, [post]),
-            _save_history_row(3, [post]),
+            _save_history_row(2, [post, other, post], action={"type": "double_click", "target": "Save order", "value": ""}),
         ]
         findings = _propose_double_submit(history)
         self.assertEqual(len(findings), 1)
         finding = findings[0]
-        self.assertEqual(finding.id, "double-click-save-creates-two-work-items")
-        self.assertEqual(finding.severity, "major")
+        self.assertEqual(finding.id, "double-submit-save-order")
         self.assertEqual(finding.category, "idempotency")
-        self.assertIn("two work items", finding.title.casefold())
-        self.assertNotIn("seed-06", finding.title.casefold())
-        self.assertNotIn("seed-06", finding.actual.casefold())
-        self.assertNotIn("seed-06", finding.expected.casefold())
+        self.assertIn("2 create requests", finding.title)
+        self.assertIn("/api/orders/", finding.actual)
         plan = json.loads(finding.replay_script)
-        self.assertEqual(plan["field"], "network_posts")
-        self.assertEqual(plan["contains"], "/issues/")
-        self.assertEqual(plan["steps"], [2, 3])
+        self.assertEqual(plan, {"steps": [2], "field": "network_posts", "contains": "/api/orders/", "min_count": 2})
 
-    def test_one_create_post_does_not_propose_double_submit(self):
+    def test_double_submit_needs_one_double_click_gesture_with_duplicate_posts(self):
         from agent.loop.runner import _propose_double_submit
 
-        post = {
-            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
-            "status": 201,
-            "method": "POST",
-        }
-        self.assertEqual(
-            _propose_double_submit([
-                _save_history_row(1, [post]),
-                _save_history_row(2, []),
-            ]),
-            [],
-        )
-        self.assertEqual(_propose_double_submit([_save_history_row(1, [post])]), [])
-        self.assertEqual(
-            _propose_double_submit([
-                _save_history_row(1, []),
-                _save_history_row(2, []),
-            ]),
-            [],
-        )
-
-    def test_same_title_create_posts_in_short_window_propose_finding(self):
-        from agent.loop.runner import _propose_double_submit
-
-        post = {
-            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
-            "status": 201,
-            "method": "POST",
-        }
-        event = {
-            "method": "POST",
-            "path": "/api/workspaces/qa/projects/x/issues/",
-            "status": 201,
-            "changes": {"name": "Same title"},
-        }
-        history = [
-            _save_history_row(
-                1,
-                [post],
-                action={"type": "wait", "target": "", "value": "200"},
-                extra={"journey_events": [event]},
-            ),
-            _save_history_row(
-                2,
-                [post],
-                action={"type": "wait", "target": "", "value": "200"},
-                extra={"journey_events": [event]},
-            ),
-        ]
-        findings = _propose_double_submit(history)
-        self.assertEqual(len(findings), 1)
-        self.assertIn("Same title", findings[0].actual)
+        post = {"url": "http://localhost:8080/api/orders/", "status": 201, "method": "POST"}
+        double = {"type": "double_click", "target": "Save", "value": ""}
+        self.assertEqual(_propose_double_submit([_save_history_row(1, [post], action=double)]), [])
+        self.assertEqual(_propose_double_submit([_save_history_row(1, [post]), _save_history_row(2, [post])]), [])
+        self.assertEqual(_propose_double_submit([_save_history_row(1, [post, post])]), [])
+        put = dict(post, method="PUT")
+        self.assertEqual(_propose_double_submit([_save_history_row(1, [put, put], action=double)]), [])
 
     def test_review_compact_includes_network_posts(self):
         from agent.loop.runner import _compact
@@ -1306,13 +1090,9 @@ class LoopTests(unittest.TestCase):
         class PostingBrowser(FakeBrowser):
             def do(self, action):
                 obs = super().do(action)
-                if action.get("type") == "click" and "save" in str(action.get("target") or "").casefold():
-                    obs = dict(obs)
-                    obs["network_posts"] = [{
-                        "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
-                        "status": 201,
-                        "method": "POST",
-                    }]
+                if action.get("type") == "double_click":
+                    post = {"url": "http://localhost:8080/api/orders/", "status": 201, "method": "POST"}
+                    obs = dict(obs, network_posts=[post, dict(post)])
                 return obs
 
         model = FakeModel(_review_script([]))
@@ -1325,9 +1105,8 @@ class LoopTests(unittest.TestCase):
             summary_path=self.summary_path,
         )
         proposed = json.loads(self._text(os.path.join(self.tmpdir.name, "proposed-findings.json")))
-        ids = [item["id"] for item in proposed]
-        self.assertIn("double-click-save-creates-two-work-items", ids)
-        self.assertIn("double-click-save-creates-two-work-items", [item.id for item in result.findings])
+        self.assertIn("double-submit-save", [item["id"] for item in proposed])
+        self.assertIn("double-submit-save", [item.id for item in result.findings])
 
 
 def _save_history_row(step, posts, action=None, extra=None):

@@ -337,6 +337,7 @@ class ValidateActionTests(unittest.TestCase):
     def test_accepts_every_contract_type(self):
         samples = [
             {"type": "click", "target": "Save", "value": None},
+            {"type": "double_click", "target": "Save", "value": None},
             {"type": "type", "target": "Email", "value": "a@b.c"},
             {"type": "type", "target": "Email", "value": ""},
             {"type": "select", "target": "State", "value": "Open"},
@@ -663,25 +664,22 @@ class FakeSessionTests(unittest.TestCase):
         self.assertEqual(self.session.do(_none())["console_errors"], [])
         self.assertEqual(self.session.do(_none())["failed_requests"], [])
 
-    def test_successful_issue_posts_are_recorded(self):
+    def test_successful_same_origin_writes_are_recorded(self):
         self.session.do(_none())
-        created = "http://localhost:8080/api/workspaces/qa/projects/x/issues/"
+        created = "http://localhost:8080/api/records/"
         self.page.emit_response(created, 201, method="POST")
         self.page.emit_response(created, 200, method="GET")
-        self.page.emit_response("http://localhost:8080/api/workspaces/qa/projects/x/work-items/", 200, method="PUT")
-        self.page.emit_response("https://cdn.example/issues/", 201, method="POST")
+        self.page.emit_response("http://localhost:8080/api/records/7/", 200, method="PUT")
+        self.page.emit_response("https://cdn.example/records/", 201, method="POST")
         self.page.emit_response(created, 500, method="POST")
-        self.page.emit_response("http://localhost:8080/api/workspaces/qa/projects/x/cycles/", 201, method="POST")
+        self.page.emit_response("http://localhost:8080/api/other/", 201, method="POST")
         obs = self.session.do(_none())
         self.assertEqual(
             obs["network_posts"],
             [
                 {"url": created, "status": 201, "method": "POST"},
-                {
-                    "url": "http://localhost:8080/api/workspaces/qa/projects/x/work-items/",
-                    "status": 200,
-                    "method": "PUT",
-                },
+                {"url": "http://localhost:8080/api/records/7/", "status": 200, "method": "PUT"},
+                {"url": "http://localhost:8080/api/other/", "status": 201, "method": "POST"},
             ],
         )
         self.assertEqual(obs["failed_requests"], [{"url": created, "status": 500}])

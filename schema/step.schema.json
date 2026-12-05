@@ -50,7 +50,7 @@
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "Known types are click, type, select, navigate, back, refresh, new_tab, switch_tab, wait, and none. An unknown type is still recorded when the model asks for it."
+          "description": "Known types are click, double_click, type, select, navigate, back, refresh, new_tab, switch_tab, wait, and none. An unknown type is still recorded when the model asks for it."
         },
         "target": {
           "type": ["string", "null"],

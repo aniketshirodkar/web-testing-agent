@@ -15,6 +15,7 @@ from typing import NotRequired, TypedDict
 
 ACTION_TYPES = (
     "click",
+    "double_click",
     "type",
     "select",
     "navigate",
@@ -73,7 +74,7 @@ _A11Y_LIMIT_BYTES = 8 * 1024
 _MAX_CONSOLE_ERRORS = 100
 _MAX_FAILED_REQUESTS = 100
 _MAX_BUFFER = 500
-_CREATE_POST_PATH = re.compile(r"/issues|/work-items", re.I)
+_MAX_UNLABELED = 10
 _MAX_WAIT_MS = 30_000
 _DEFAULT_WAIT_MS = 500
 _CONSOLE_TEXT_LIMIT = 2000
@@ -118,6 +119,7 @@ class Observation(TypedDict):
     accessibility_summary: str
     duration_ms: NotRequired[int]
     network_posts: NotRequired[list[NetworkPost]]
+    unlabeled_controls: NotRequired[list[str]]
 
 
 def validate_action(action: object) -> dict:
@@ -136,7 +138,7 @@ def validate_action(action: object) -> dict:
     value = action.get("value")
     _check_target_type(target)
     _check_value_type(value)
-    if action_type in {"click", "type", "select"}:
+    if action_type in {"click", "double_click", "type", "select"}:
         if not isinstance(target, str) or not target.strip():
             raise ValueError(f"{action_type} requires a string target")
     if action_type == "type" and value is None:
@@ -467,6 +469,13 @@ class BrowserSession:
         if kind == "click":
             resolve_locator(page, target, kind="click").click(timeout=self.timeout_ms)
             return None
+        if kind == "double_click":
+            # Both clicks land before the first request can disable the control.
+            locator = resolve_locator(page, target, kind="click")
+            locator.wait_for(state="visible", timeout=self.timeout_ms)
+            locator.evaluate("el => { el.click(); el.click(); }")
+            page.wait_for_timeout(1000)
+            return None
         if kind == "type":
             text = value if isinstance(value, str) else str(value)
             locator = resolve_locator(page, target, kind="type")
@@ -565,7 +574,7 @@ class BrowserSession:
             page.wait_for_load_state("domcontentloaded", timeout=min(5_000, self.timeout_ms))
         except Exception:
             pass
-        if action_type in _NAVIGATION_ACTIONS or action_type == "click":
+        if action_type in _NAVIGATION_ACTIONS or action_type in ("click", "double_click"):
             try:
                 page.wait_for_load_state("networkidle", timeout=3_000)
             except Exception:
@@ -584,6 +593,7 @@ class BrowserSession:
     def _observe(self, page, status: int | None) -> Observation:
         screenshot = self._shoot(page)
         summary = self._accessibility(page)
+        unlabeled = _unlabeled_controls(page)
         console_errors, failed_requests, network_posts = self._drain(page.context)
         crm = self._take_bucket(self._crm_events, page)
         journeys = self._take_bucket(self._journey_events, page)
@@ -596,6 +606,7 @@ class BrowserSession:
             "failed_requests": failed_requests,
             "accessibility_summary": summary,
             **({"network_posts": network_posts} if network_posts else {}),
+            **({"unlabeled_controls": unlabeled} if unlabeled else {}),
             **({"crm_events": crm} if crm is not None else {}),
             **({"journey_events": journeys} if journeys is not None else {}),
         }
@@ -923,11 +934,48 @@ def _resolve_url(base_url: str, raw: str) -> str:
     return destination
 
 
+_UNLABELED_SCRIPT = """
+(limit) => {
+  const out = [];
+  const fields = document.querySelectorAll('input, textarea, select');
+  for (const el of fields) {
+    if (out.length >= limit) break;
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    if (['hidden', 'submit', 'button', 'reset', 'image'].includes(type)) continue;
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) continue;
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (box.width < 2 || box.height < 2 || style.visibility === 'hidden' || style.display === 'none') continue;
+    if ((el.getAttribute('aria-label') || '').trim()) continue;
+    if ((el.getAttribute('title') || '').trim()) continue;
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean);
+    if (ids.some((id) => (document.getElementById(id)?.textContent || '').trim())) continue;
+    if (el.labels && Array.from(el.labels).some((label) => label.textContent.trim())) continue;
+    const tag = el.tagName.toLowerCase();
+    const placeholder = (el.getAttribute('placeholder') || '').trim();
+    out.push(tag + (type ? '[type=' + type + ']' : '') +
+      (el.required ? ' required' : '') +
+      (placeholder ? ' placeholder="' + placeholder.slice(0, 60) + '"' : ' no placeholder'));
+  }
+  return out;
+}
+"""
+
+
+def _unlabeled_controls(page) -> list[str]:
+    """Visible form fields with no programmatic label. A placeholder is not a label."""
+    try:
+        found = page.evaluate(_UNLABELED_SCRIPT, _MAX_UNLABELED)
+    except Exception:
+        return []
+    if not isinstance(found, list):
+        return []
+    return [str(item) for item in found if isinstance(item, str)][:_MAX_UNLABELED]
+
+
 def _is_create_post(url: str, method: str, status: int, base_url: str) -> bool:
-    """True for a same-origin POST/PUT that created a work item."""
+    """True for a same-origin POST/PUT that returned 200 or 201."""
     if method not in {"POST", "PUT"} or status not in (200, 201):
-        return False
-    if not _CREATE_POST_PATH.search(url or ""):
         return False
     origin = urllib.parse.urlsplit(base_url)
     target = urllib.parse.urlsplit(url)

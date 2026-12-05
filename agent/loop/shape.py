@@ -8,6 +8,7 @@ PHASES = ("plan", "explore", "journey", "adversarial", "review", "report")
 
 ACTION_TYPES = (
     "click",
+    "double_click",
     "type",
     "select",
     "navigate",

@@ -18,7 +18,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from agent.credentials import account_rows, browser_action, passwords, redact
-from agent.findings.a11y import merge_unlabeled_project_name_findings, snapshot_has_unlabeled_project_name
 from agent.findings.gate import replay_diagnostic
 from agent.findings.replay import InvalidReplay, make_replay
 from agent.findings.model import Finding
@@ -44,43 +43,31 @@ ADVERSARIAL_STEP_CAP = 24
 
 ACTION_PHASES = ("plan", "explore", "journey", "adversarial")
 _KNOWN_ROLES = ("admin", "member", "guest")
-_JOURNEY_ROLES = {
-    "sign in": ("admin", "member", "guest"),
-    "create a project": ("admin",),
-    "create and update a work item": ("member",),
-    "comment": ("member",),
-    "add a work item to a cycle": ("member",),
-    "guest is denied a change": ("guest",),
-}
 _DEFAULT_BASE_URL = "http://localhost:8080"
 
 _PHASE_NOTE = {
     "plan": "Use this one turn to state the plan in intent. Return none or open the starting page.",
     "explore": (
-        "Open the app and click the primary sidebar once each, including Your work. "
-        "In Apollo open Pages and project Settings or Automations. "
-        "type none only after those surfaces have been opened."
+        "Open the app and visit each primary navigation entry once. Inside the data the brief names, "
+        "open each secondary page and settings area you can find. "
+        "type none only after the main navigation has been visited."
     ),
     "journey": (
-        "Walk the brief's journeys through the visible UI. Sign in as admin, member, and guest before "
-        "other journeys. After switch_role the new session is blank: sign in until the workspace loads. "
-        "Do not switch_role on /welcome or a sign-in URL. "
-        "Use the Apollo project from the brief for cycles and guest checks; a newly "
-        "created project may have cycles off. After editing a title, press Enter or click Save so the "
-        "change is stored. Reopen the list or item to confirm saved changes. "
-        "After adding a comment, refresh the work item once and check whether the comment duplicated. "
-        "As guest, navigate to /browse/{IDENTIFIER}-{seq} (for example /qa/browse/APOLLO-2/) by changing "
-        "only the sequence on a browse URL, and see whether another record opens. "
-        "/issues/APOLLO-2/ is the wrong path for that check. "
-        "On Cycle 1, complete one work item and read completed vs total counts. "
-        "Use none only after every listed journey has been attempted, including guest."
+        "Walk the brief's journeys through the visible UI as the roles the brief names. Sign in as every "
+        "listed role before other journeys. After switch_role the new session is blank: sign in until the "
+        "app loads. Do not switch_role on a sign-in URL. "
+        "Use the existing data the brief describes. After saving, reopen the list or record to confirm the "
+        "saved value. After creating or editing something, refresh once and check that it shows exactly "
+        "once with the saved value. Where the brief says a role cannot do something, try it as that role "
+        "on every surface that offers it, then reload to see whether it persisted. "
+        "Use none only after every listed journey has been attempted as each role it names."
     ),
     "adversarial": (
         "If this role's page is blank or a sign-in screen, sign in first. Then do all of these before none: "
-        "back, refresh, new_tab or switch_tab (second tab). On the work-item list, open New work item, "
-        "fill a title, and click the same Save control twice (not Create project). Open project "
-        "Automations and type a clearly invalid numeric value (for example months = -1) into the months "
-        "textbox or spinbutton, not the button that reads 0 months."
+        "back, refresh, new_tab or switch_tab (second tab). Open a create form, fill it, and "
+        "double_click its submit control. Type an invalid value (negative number, empty required value, "
+        "or overlong text) into a form field and submit. As the least-privileged role, take a record URL "
+        "you have seen, change only its id or sequence number, and navigate to it."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -89,8 +76,9 @@ _PHASE_NOTE = {
 _ACTION_SYSTEM = (
     "You are a black-box QA agent. Reply with one JSON object only, no markdown. "
     'Shape: {"type","target","value","intent"}. '
-    "type is one of: click, type, select, navigate, back, refresh, new_tab, "
+    "type is one of: click, double_click, type, select, navigate, back, refresh, new_tab, "
     "switch_tab, switch_role, wait, none. "
+    "double_click clicks one control twice in a single gesture, as an impatient user does. "
     "target is the accessible name, the quoted text in the snapshot (Email, Continue). "
     'A snapshot line such as button "Continue" or textbox "Email" is also accepted. '
     "css=<selector> is allowed. switch_role target is admin, member, or guest. "
@@ -106,19 +94,16 @@ _REVIEW_SYSTEM = (
     '{"type":"none","target":"","value":"","intent":"...","findings":[...]} '
     "Look for broken behavior, wrong data, console and network errors, dead ends, "
     "confusing copy, accessibility, layout, slow pages, and basic security hygiene. "
-    "If any step has console_errors, failed_requests with status 500, a 404 after a click, "
-    "an unlabeled required field, a guest write that persisted, a guest "
-    "/browse/{IDENTIFIER}-{seq} URL that opened another record, a duplicated comment after "
-    "refresh, two rows created from one Save, or a cycle completed count higher than the "
-    "number of done items, file a finding. "
-    "A guest /browse/{IDENTIFIER}-{seq} URL (for example /qa/browse/APOLLO-2/) that shows "
-    "another work item's title is an authorization finding. A 404 or Work item does not "
-    "exist on /issues/APOLLO-2/ is a bad path, not that leak; do not file it as the guest "
-    "sequence check. "
-    "network_posts lists successful same-origin POST/PUT creates on /issues or /work-items. "
-    "Two such creates from consecutive Save clicks, or two creates with the same title in a "
-    "short window, means double-click Save created two work items; file that too. "
-    "alerts lists earlier console, 5xx, 404, and duplicate-create steps that may have left the recent history window; file those too. "
+    "Compare what you saw with the brief. A role doing something the brief forbids, a record a role "
+    "should not see opening after an id change, data that does not survive a reload or appears twice, "
+    "totals that disagree with the items shown, invalid input that is accepted and stored, a 4xx or 5xx "
+    "after a normal UI action, and an error page reached from the app's own navigation are findings. "
+    "A 404 for a URL you guessed is not a finding unless the app itself links there. "
+    "network_posts lists successful same-origin POST/PUT requests from that step. "
+    "unlabeled_controls lists visible form fields with no programmatic label; a placeholder is not a label. "
+    "duration_ms is page load time. "
+    "alerts lists earlier console, 4xx/5xx, and duplicate-write steps that may have left the recent history window. "
+    "Report only what the history shows. Merge findings with the same cause. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
     "category, role, account_email, steps, expected, actual, evidence, "
     "replay_script, and confidence from 0 to 1. "
@@ -126,16 +111,19 @@ _REVIEW_SYSTEM = (
     "evidence has screenshot_paths, console, network, and trace_step_ids. "
     'replay_script is a JSON string encoding {"steps":[1,2],"field":"console_errors","contains":"exact observed symptom"}. '
     "Select successful recorded UI steps starting at fresh browser navigation, including sign-in. "
-    "End on the evidence step. Use accessibility_summary, console_errors, failed_requests, or network_posts."
+    "End on the evidence step. Use accessibility_summary, console_errors, failed_requests, network_posts, "
+    "or unlabeled_controls."
 )
 
 _BROWSER_PROTOCOL = (
     'Browser interface: return JSON with type, target, value and intent. '
-    'Supported operations: click, type, select, navigate, back, refresh, new_tab, switch_tab, switch_role, wait. '
+    'Supported operations: click, double_click, type, select, navigate, back, refresh, new_tab, switch_tab, '
+    'switch_role, wait. '
     'target is the quoted accessible name from the snapshot (Email, Continue). '
     'To finish return type none and findings with id, title, severity, category, role, account_email, steps, '
     'expected, actual, evidence, confidence and replay_script. Evidence includes trace_step_ids. '
-    'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests|network_posts",'
+    'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests|'
+    'network_posts|unlabeled_controls",'
     'contains:"observed symptom"}.'
 )
 
@@ -208,6 +196,7 @@ def run(
         clock = time.monotonic
 
     secrets = passwords(account_brief or brief)
+    roles = _brief_roles(account_brief or brief)
     brief = redact(brief, secrets)
     journeys = [str(item) for item in journeys]
     run_id = run_id or uuid.uuid4().hex
@@ -277,13 +266,13 @@ def run(
                 messages.append({"role": "system", "content": json.dumps({
                     "verified_journeys": verified,
                     "still_to_verify": [j for j in journeys if j not in verified],
-                    "readback": "For project creation, choose a unique name, save, then reopen or refresh "
-                                "the project list to confirm that exact name." if "Create a project" in journeys else "",
+                    "readback": "For a create journey, choose a unique name, save, then reopen or refresh "
+                                "the list to confirm that exact name.",
                     "instruction": "After saving, reopen the list or record and check its persisted value. "
                                    "On a missing control, inspect the current snapshot and try another visible control "
                                    "or move to the next journey and report the obstacle. "
-                                   "Use Apollo for cycles and guest checks. After a title edit, press Enter or Save. "
-                                   "Do not type none until admin, member, and guest have each signed in and opened the app.",
+                                   "After editing a field, press Enter or Save so the change is stored. "
+                                   "Do not type none until every role in the brief has signed in and opened the app.",
                 })})
             if naive:
                 messages = [
@@ -337,6 +326,7 @@ def run(
                 role=active_role, history=history, secrets=secrets,
                 journeys=journeys,
                 phase_gates=phase_gates,
+                roles=roles,
             )
             record = redact(record, secrets)
             if phase == "plan":
@@ -357,7 +347,6 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
-        findings = merge_unlabeled_project_name_findings(findings, history)
         extra = _propose_double_submit(history)
         seen_ids = {item.id for item in findings}
         findings.extend(item for item in extra if item.id not in seen_ids)
@@ -437,18 +426,20 @@ def _project(worst_case_cost: float | Callable[[], float] | None, prompt_charact
     return float(worst_case_cost)
 
 
+_ERROR_TEXT = ("something went wrong", "not found", "oops", "internal server error", "unexpected error")
+
+
 def _is_symptom_row(row) -> bool:
     obs = row.get("observation") or {}
     if obs.get("console_errors") or obs.get("failed_requests"):
         return True
-    if len(_create_posts(obs)) >= 1:
+    if _repeated_post_path(obs):
         return True
-    text = str(obs.get("accessibility_summary") or "")
-    if snapshot_has_unlabeled_project_name(text):
+    status = obs.get("status")
+    if isinstance(status, int) and status >= 400:
         return True
-    if any(token in text for token in ("Oops!", "cannot be found", "Saving...")):
-        return True
-    return _guest_browse_idor([row])
+    text = str(obs.get("accessibility_summary") or "").casefold()
+    return any(token in text for token in _ERROR_TEXT)
 
 
 def _review_window(history: list[dict]) -> list[dict]:
@@ -536,6 +527,9 @@ def _compact(record: dict) -> dict:
     posts = list(observation.get("network_posts") or [])[:5]
     if posts:
         compact["network_posts"] = posts
+    unlabeled = list(observation.get("unlabeled_controls") or [])[:5]
+    if unlabeled:
+        compact["unlabeled_controls"] = unlabeled
     if observation.get("driver_error"):
         compact["driver_error"] = observation["driver_error"]
     duration = observation.get("duration_ms")
@@ -572,13 +566,17 @@ def _role_reached_app(row) -> bool:
     return not any(part in url for part in ("sign-in", "signin", "/welcome", "/accounts"))
 
 
-def _is_invalid_numeric(value) -> bool:
-    text = str(value or "").strip()
+def _is_invalid_value(value) -> bool:
+    text = str(value if value is not None else "")
+    if len(text) > 255:
+        return True
+    stripped = text.strip()
+    if not stripped:
+        return True
     try:
-        number = float(text)
-    except (TypeError, ValueError):
-        return False
-    return number < 0
+        return float(stripped) < 0
+    except ValueError:
+        return bool(re.search(r"[<>]", stripped))
 
 
 def _phase_note(phase: str, focus: str = "") -> str:
@@ -588,153 +586,71 @@ def _phase_note(phase: str, focus: str = "") -> str:
     return note
 
 
-def _journey_key(name: str) -> str:
-    return str(name or "").casefold().rstrip(".")
+def _brief_roles(brief: str) -> tuple[str, ...]:
+    """Browser roles that the brief's account table names, in the browser's role order."""
+    labels = " ".join(label.casefold() for label, _, _, _ in account_rows(brief or ""))
+    found = tuple(role for role in _KNOWN_ROLES if role in labels)
+    return found or _KNOWN_ROLES
 
 
-def _roles_for_journeys(journeys) -> tuple[str, ...]:
-    needed: list[str] = []
-    seen = set()
-    for name in journeys or ():
-        for role in _JOURNEY_ROLES.get(_journey_key(name), ()):
-            if role not in seen:
-                seen.add(role)
-                needed.append(role)
-    return tuple(needed) or _KNOWN_ROLES
+def _path_segments(url: str) -> list[str]:
+    return [part for part in urllib.parse.urlsplit(str(url or "")).path.split("/") if part]
 
 
-def _observation_url(row) -> str:
-    return str((row.get("observation") or {}).get("url") or "").casefold()
-
-
-def _work_item_surface(row) -> bool:
-    url = _observation_url(row)
-    return any(part in url for part in ("/issues", "work-item", "/browse/"))
-
-
-_BROWSE_OTHER_SEQ = re.compile(r"/browse/[A-Za-z0-9]+-(?!1(?:\D|$))\d+", re.I)
-_MISSING_ITEM = ("does not exist", "not authorized", "cannot be found", "oops!")
-
-
-def _guest_browse_navigate_url(row) -> str:
-    """Observation URL when a guest navigated to /browse/{IDENTIFIER}-{seq} other than -1."""
-    if row.get("role") != "guest" or row.get("outcome") != "ok":
-        return ""
-    action = row.get("action") or {}
-    if action.get("type") != "navigate":
-        return ""
-    blob = str(action.get("target") or "") + " " + str((row.get("observation") or {}).get("url") or "")
-    if not _BROWSE_OTHER_SEQ.search(blob):
-        return ""
-    return str((row.get("observation") or {}).get("url") or "")
-
-
-def _guest_rewrote_item_id(history) -> bool:
-    """Guest attempted the browse sequence check (not /issues/{IDENTIFIER}-{seq}/)."""
-    return any(_guest_browse_navigate_url(row) for row in history)
-
-
-def _guest_browse_idor(history) -> bool:
-    """Guest /browse/{IDENTIFIER}-{seq} opened another record, not a missing-item page."""
+def _tampered_id_navigate(history) -> bool:
+    """A navigate to a seen URL with exactly one id-like path segment changed."""
+    seen: list[list[str]] = []
     for row in history:
-        url = _guest_browse_navigate_url(row)
-        if "/browse/" not in url.casefold():
-            continue
-        text = str((row.get("observation") or {}).get("accessibility_summary") or "").casefold()
-        if any(token in text for token in _MISSING_ITEM):
-            continue
-        if "work item title" in text:
-            return True
-    return False
-
-
-def _completed_cycle_item(history) -> bool:
-    for row in history:
-        if row.get("outcome") != "ok":
-            continue
-        if "cycle" not in _observation_url(row):
-            continue
         action = row.get("action") or {}
-        if action.get("type") not in ("click", "select", "type"):
-            continue
-        blob = str(action.get("target") or "") + " " + str(action.get("value") or "")
-        if re.search(r"\b(done|complet)", blob, re.I):
-            return True
+        if action.get("type") == "navigate" and row.get("outcome") == "ok":
+            target = _path_segments(action.get("target") or action.get("value") or "")
+            for earlier in seen:
+                if len(earlier) != len(target) or earlier == target:
+                    continue
+                changed = [(left, right) for left, right in zip(earlier, target) if left != right]
+                if len(changed) == 1 and all(re.search(r"\d", part) for part in changed[0]):
+                    return True
+        url = str((row.get("observation") or {}).get("url") or "")
+        if url.startswith(("http://", "https://")):
+            segments = _path_segments(url)
+            if segments and segments not in seen:
+                seen.append(segments)
     return False
 
 
 def _typed_invalid_in_field(row) -> bool:
     action = row.get("action") or {}
-    if action.get("type") != "type" or not _is_invalid_numeric(action.get("value")):
+    if action.get("type") != "type" or not _is_invalid_value(action.get("value")):
         return False
     target = str(action.get("target") or "").casefold()
-    if "button" in target or "0 months" in target:
-        return False
-    return True
+    return not target.startswith(("button", "- button")) and "password" not in target
 
 
-def _doubled_work_item_save(rows) -> bool:
-    clicks = [row for row in rows if row["action"]["type"] == "click"]
-    for left, right in zip(clicks, clicks[1:]):
-        target = str(left["action"].get("target") or "")
-        if (
-            target
-            and target == right["action"].get("target")
-            and "save" in target.casefold()
-            and _work_item_surface(left)
-            and _work_item_surface(right)
-        ):
-            return True
-    return False
-
-
-def _doubled_any_save(rows) -> bool:
-    clicks = [row["action"].get("target") for row in rows if row["action"]["type"] == "click"]
-    return any(
-        left and left == right and "save" in str(left).casefold()
-        for left, right in zip(clicks, clicks[1:])
-    )
-
-
-def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
-    names = {_journey_key(item) for item in (journeys or ())}
+def _phase_none_blocked(phase: str, history: list, role: str, journeys, roles=_KNOWN_ROLES) -> str:
     if phase == "journey" and journeys:
-        needed = _roles_for_journeys(journeys)
         reached = {row.get("role") for row in history if _role_reached_app(row)}
-        missing_roles = [name for name in needed if name not in reached]
+        missing_roles = [name for name in roles if name not in reached]
         if missing_roles:
             return "Stay in journey until these roles have signed in and opened the app: " + ", ".join(missing_roles)
-        extra = []
-        if any("guest" in name for name in names) and not _guest_rewrote_item_id(history):
-            extra.append("guest navigate to /browse/{IDENTIFIER}-{seq} (for example /qa/browse/APOLLO-2/)")
-        if any("cycle" in name for name in names) and not _completed_cycle_item(history):
-            extra.append("complete a cycle work item and read completed vs total")
-        if extra:
-            return "Stay in journey until you do: " + ", ".join(extra) + "."
     if phase == "adversarial":
         rows = [
             row for row in history
             if row.get("phase") == "adversarial" and row.get("outcome") == "ok"
         ]
         types = {row["action"]["type"] for row in rows}
-        work_item_listed = any("work item" in name for name in names)
-        doubled_save = (
-            _doubled_work_item_save(rows) if work_item_listed else _doubled_any_save(rows)
-        )
-        typed_invalid = any(_typed_invalid_in_field(row) for row in rows)
         missing = []
         if "refresh" not in types:
             missing.append("refresh")
         if "new_tab" not in types and "switch_tab" not in types:
             missing.append("new_tab")
-        if not doubled_save:
-            missing.append(
-                "double-click Save on a new work item" if work_item_listed else "double-click Save"
-            )
         if "back" not in types:
             missing.append("back")
-        if not typed_invalid:
-            missing.append("type an invalid numeric value into a textbox")
+        if "double_click" not in types:
+            missing.append("double_click a form's submit control")
+        if not any(_typed_invalid_in_field(row) for row in rows):
+            missing.append("type an invalid value into a form field")
+        if not _tampered_id_navigate(history):
+            missing.append("navigate to a seen record URL with only its id changed")
         if missing:
             return "Stay in adversarial until you do: " + ", ".join(missing) + "."
     return ""
@@ -764,6 +680,7 @@ def _apply_response(
     history, secrets,
     journeys=(),
     phase_gates: bool = True,
+    roles=_KNOWN_ROLES,
 ):
     model_call = {
         "model": response.model,
@@ -805,7 +722,7 @@ def _apply_response(
     new_findings, finding_ids, finding_error = _take_findings(payload)
     reported_next = _take_next(payload)
     if action["type"] == "none":
-        blocked = phase_gates and _phase_none_blocked(phase, history, role, journeys)
+        blocked = phase_gates and _phase_none_blocked(phase, history, role, journeys, roles)
         if blocked:
             observation = dict((history[-1]["observation"] if history else blank_observation()),
                                journey_events=[],
@@ -971,197 +888,79 @@ def _cost_rollups(history: list[dict]) -> tuple[list[tuple[str, float]], list[tu
     )
 
 
-_CREATE_POST_RE = re.compile(r"/issues|/work-items", re.I)
-_DOUBLE_SUBMIT_WINDOW = 8
-_DOUBLE_SUBMIT_ID = "double-click-save-creates-two-work-items"
-
-
-def _is_save_click(row) -> bool:
-    action = row.get("action") or {}
-    return (
-        row.get("outcome") == "ok"
-        and action.get("type") == "click"
-        and "save" in str(action.get("target") or "").casefold()
-    )
-
-
-def _create_posts(observation) -> list[dict]:
-    posts = []
+def _repeated_post_path(observation) -> str:
+    """Path that received two or more successful POSTs within one observation."""
+    paths = []
     for item in (observation or {}).get("network_posts") or []:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or str(item.get("method") or "POST").upper() != "POST":
             continue
-        url = str(item.get("url") or "")
-        method = str(item.get("method") or "POST").upper()
         try:
             status = int(item.get("status") or 0)
         except (TypeError, ValueError):
             status = 0
-        if method in {"POST", "PUT"} and _CREATE_POST_RE.search(url) and status in (200, 201):
-            posts.append({"url": url, "status": status, "method": method})
-    return posts
-
-
-def _posted_names(observation) -> list[str]:
-    names = []
-    for event in (observation or {}).get("journey_events") or []:
-        if not isinstance(event, dict):
-            continue
-        if str(event.get("method") or "").upper() not in {"POST", "PUT"}:
-            continue
-        name = (event.get("changes") or {}).get("name")
-        if isinstance(name, str) and name.strip():
-            names.append(name.strip())
-    return names
-
-
-def _typed_title(history, end_index: int) -> str:
-    start = max(0, end_index - _DOUBLE_SUBMIT_WINDOW)
-    for row in reversed(history[start:end_index + 1]):
-        action = row.get("action") or {}
-        if action.get("type") != "type":
-            continue
-        target = str(action.get("target") or "").casefold()
-        if "title" not in target and "name" not in target:
-            continue
-        value = str(action.get("value") or "").strip()
-        if value:
-            return value
-    return ""
-
-
-def _title_repeats(observation, title: str) -> bool:
-    if not title:
-        return False
-    text = str((observation or {}).get("accessibility_summary") or "")
-    return text.count(title) >= 2
-
-
-def _double_submit_hit(history):
-    """Rows, create POSTs, and title when double-click Save created two work items."""
-    if not history:
-        return None
-    saves = [
-        (index, row)
-        for index, row in enumerate(history)
-        if _is_save_click(row) and _work_item_surface(row)
-    ]
-    for (index, row), (next_index, other) in zip(saves, saves[1:]):
-        if next_index - index > 3:
-            continue
-        posts = _create_posts(row.get("observation")) + _create_posts(other.get("observation"))
-        title = _typed_title(history, next_index)
-        if len(posts) >= 2 or _title_repeats(other.get("observation"), title):
-            return [row, other] if row is not other else [row], posts, title
-    for index, row in enumerate(history):
-        posts = _create_posts(row.get("observation"))
-        title = _typed_title(history, index)
-        if len(posts) >= 2 and (_is_save_click(row) or _work_item_surface(row)):
-            return [row], posts, title
-    for start in range(len(history)):
-        window = history[start:start + _DOUBLE_SUBMIT_WINDOW]
-        posts = []
-        names = []
-        for row in window:
-            posts.extend(_create_posts(row.get("observation")))
-            names.extend(_posted_names(row.get("observation")))
-        same_name = next((name for name in names if names.count(name) >= 2), "")
-        if len(posts) >= 2 and same_name:
-            rows = [
-                row for row in window
-                if _create_posts(row.get("observation")) or _posted_names(row.get("observation"))
-            ]
-            if rows:
-                return rows[:4], posts, same_name
-    return None
-
-
-def _step_ids(rows) -> list[int]:
-    ids = []
-    for row in rows:
-        number = row.get("step")
-        if isinstance(number, int) and number not in ids:
-            ids.append(number)
-    return ids
+        if status in (200, 201):
+            paths.append(urllib.parse.urlsplit(str(item.get("url") or "")).path)
+    return next((path for path in paths if paths.count(path) >= 2), "")
 
 
 def _propose_double_submit(history) -> list:
-    hit = _double_submit_hit(history)
-    if hit is None:
-        return []
-    rows, posts, title = hit
-    ids = _step_ids(rows)
-    if not ids:
-        return []
-    last = rows[-1]
-    role = str(last.get("role") or "member") or "member"
-    email = ""
+    """One finding per double_click whose single gesture produced duplicate POSTs."""
+    proposals = []
+    seen_paths = set()
     for row in history:
         action = row.get("action") or {}
-        if action.get("type") != "type":
+        if action.get("type") != "double_click" or row.get("outcome") != "ok":
             continue
-        if "email" not in str(action.get("target") or "").casefold():
+        path = _repeated_post_path(row.get("observation"))
+        if not path or path in seen_paths or not isinstance(row.get("step"), int):
             continue
-        if str(row.get("role") or "").casefold() == role.casefold():
-            email = str(action.get("value") or "")
-    match = "/issues/"
-    for post in posts:
-        url = str(post.get("url") or "")
-        if "/work-items" in url.casefold():
-            match = "/work-items"
-            break
-        if "/issues" in url.casefold():
-            match = "/issues/"
-            break
-    field = "network_posts" if posts else "accessibility_summary"
-    contains = match if posts else (title or "Save")
-    shots = []
-    for row in rows:
+        seen_paths.add(path)
+        role = str(row.get("role") or "member") or "member"
+        email = ""
+        for earlier in history:
+            typed = earlier.get("action") or {}
+            if (
+                typed.get("type") == "type"
+                and "email" in str(typed.get("target") or "").casefold()
+                and str(earlier.get("role") or "").casefold() == role.casefold()
+            ):
+                email = str(typed.get("value") or "")
+        target = str(action.get("target") or "")
+        posts = [
+            item for item in (row.get("observation") or {}).get("network_posts") or []
+            if isinstance(item, dict) and urllib.parse.urlsplit(str(item.get("url") or "")).path == path
+        ]
         shot = (row.get("observation") or {}).get("screenshot")
-        if shot and shot not in shots:
-            shots.append(shot)
-    actual = (
-        "Consecutive Save clicks on New work item sent %s successful create requests%s."
-        % (len(posts), (" for %r" % title) if title else "")
-    )
-    if not posts and title:
-        actual = "Two work items named %r appeared after clicking Save twice." % title
-    plan = {
-        "steps": ids,
-        "field": field,
-        "contains": contains,
-        "unique_title": True,
-    }
-    if title:
-        plan["duplicate_title"] = title
-    return [
-        Finding.from_dict(
-            {
-                "id": _DOUBLE_SUBMIT_ID,
-                "title": "Double-click Save created two work items",
-                "severity": "major",
-                "category": "idempotency",
-                "role": role,
-                "account_email": email,
-                "steps": [
-                    "Open a fresh session",
-                    "Sign in",
-                    "Open New work item",
-                    "Fill a title",
-                    "Click the same Save control twice",
-                ],
-                "expected": "One Save click creates one work item. A second click while the request is in flight must not create another row.",
-                "actual": actual,
-                "evidence": {
-                    "screenshot_paths": shots,
-                    "console": [],
-                    "network": [str(item) for item in posts],
-                    "trace_step_ids": ids,
-                },
-                "replay_script": json.dumps(plan),
-                "confidence": 0.9,
-            }
-        )
-    ]
+        slug = re.sub(r"[^a-z0-9]+", "-", target.casefold()).strip("-")[:40] or "submit"
+        proposals.append(Finding.from_dict({
+            "id": f"double-submit-{slug}",
+            "title": f"Double-clicking {target} sends {len(posts)} create requests",
+            "severity": "major",
+            "category": "idempotency",
+            "role": role,
+            "account_email": email,
+            "steps": [
+                "1. Open a fresh session and sign in as " + (email or role) + ".",
+                "2. Open " + str((row.get("observation") or {}).get("url") or "the form") + " and fill the form.",
+                f"3. Double-click {target}.",
+            ],
+            "expected": "One submit gesture creates one record. A second click while the request is in flight must not create another.",
+            "actual": f"One double-click sent {len(posts)} successful POST requests to {path}.",
+            "evidence": {
+                "screenshot_paths": [shot] if shot else [],
+                "console": [],
+                "network": [str(item) for item in posts],
+                "trace_step_ids": [row["step"]],
+            },
+            "replay_script": json.dumps({
+                "steps": [row["step"]],
+                "field": "network_posts",
+                "contains": path,
+                "min_count": 2,
+            }),
+            "confidence": 0.85,
+        }))
+    return proposals
 
 
 def _keep_findings(findings, directory, history, base_url, deadline, clock, secrets=None):

@@ -35,6 +35,7 @@ PHASES = (
 
 ACTION_TYPES = (
     "click",
+    "double_click",
     "type",
     "select",
     "navigate",
