@@ -1050,6 +1050,154 @@ class LoopTests(unittest.TestCase):
         self.assertIn("review", [row["phase"] for row in rows])
         self.assertIn("report", [row["phase"] for row in rows])
 
+    def test_two_create_posts_on_consecutive_saves_proposes_finding(self):
+        from agent.loop.runner import _propose_double_submit
+
+        post = {
+            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
+            "status": 201,
+            "method": "POST",
+        }
+        history = [
+            _save_history_row(1, [], action={"type": "type", "target": "Title", "value": "Dup item"}),
+            _save_history_row(2, [post]),
+            _save_history_row(3, [post]),
+        ]
+        findings = _propose_double_submit(history)
+        self.assertEqual(len(findings), 1)
+        finding = findings[0]
+        self.assertEqual(finding.id, "double-click-save-creates-two-work-items")
+        self.assertEqual(finding.severity, "major")
+        self.assertEqual(finding.category, "idempotency")
+        self.assertIn("two work items", finding.title.casefold())
+        self.assertNotIn("seed-06", finding.title.casefold())
+        self.assertNotIn("seed-06", finding.actual.casefold())
+        self.assertNotIn("seed-06", finding.expected.casefold())
+        plan = json.loads(finding.replay_script)
+        self.assertEqual(plan["field"], "network_posts")
+        self.assertEqual(plan["contains"], "/issues/")
+        self.assertEqual(plan["steps"], [2, 3])
+
+    def test_one_create_post_does_not_propose_double_submit(self):
+        from agent.loop.runner import _propose_double_submit
+
+        post = {
+            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
+            "status": 201,
+            "method": "POST",
+        }
+        self.assertEqual(
+            _propose_double_submit([
+                _save_history_row(1, [post]),
+                _save_history_row(2, []),
+            ]),
+            [],
+        )
+        self.assertEqual(_propose_double_submit([_save_history_row(1, [post])]), [])
+        self.assertEqual(
+            _propose_double_submit([
+                _save_history_row(1, []),
+                _save_history_row(2, []),
+            ]),
+            [],
+        )
+
+    def test_same_title_create_posts_in_short_window_propose_finding(self):
+        from agent.loop.runner import _propose_double_submit
+
+        post = {
+            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
+            "status": 201,
+            "method": "POST",
+        }
+        event = {
+            "method": "POST",
+            "path": "/api/workspaces/qa/projects/x/issues/",
+            "status": 201,
+            "changes": {"name": "Same title"},
+        }
+        history = [
+            _save_history_row(
+                1,
+                [post],
+                action={"type": "wait", "target": "", "value": "200"},
+                extra={"journey_events": [event]},
+            ),
+            _save_history_row(
+                2,
+                [post],
+                action={"type": "wait", "target": "", "value": "200"},
+                extra={"journey_events": [event]},
+            ),
+        ]
+        findings = _propose_double_submit(history)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("Same title", findings[0].actual)
+
+    def test_review_compact_includes_network_posts(self):
+        from agent.loop.runner import _compact
+
+        compact = _compact(_save_history_row(
+            4,
+            [{"url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/", "status": 201, "method": "POST"}],
+        ))
+        self.assertEqual(
+            compact["network_posts"],
+            [{"url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/", "status": 201, "method": "POST"}],
+        )
+
+    @patch("agent.loop.runner.replay_diagnostic", return_value=("reproduced", "exit_42"))
+    def test_run_proposes_double_submit_from_fake_posts(self, replay):
+        class PostingBrowser(FakeBrowser):
+            def do(self, action):
+                obs = super().do(action)
+                if action.get("type") == "click" and "save" in str(action.get("target") or "").casefold():
+                    obs = dict(obs)
+                    obs["network_posts"] = [{
+                        "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
+                        "status": 201,
+                        "method": "POST",
+                    }]
+                return obs
+
+        model = FakeModel(_review_script([]))
+        result = run(
+            BRIEF,
+            [],
+            browser=PostingBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        proposed = json.loads(self._text(os.path.join(self.tmpdir.name, "proposed-findings.json")))
+        ids = [item["id"] for item in proposed]
+        self.assertIn("double-click-save-creates-two-work-items", ids)
+        self.assertIn("double-click-save-creates-two-work-items", [item.id for item in result.findings])
+
+
+def _save_history_row(step, posts, action=None, extra=None):
+    observation = {
+        "url": "http://localhost:8080/qa/projects/x/issues/",
+        "status": None,
+        "screenshot": "shots/%03d.png" % step,
+        "console_errors": [],
+        "failed_requests": [],
+        "accessibility_summary": "",
+        "network_posts": list(posts),
+    }
+    if extra:
+        observation.update(extra)
+    return {
+        "step": step,
+        "phase": "adversarial",
+        "role": "member",
+        "intent": "save",
+        "action": action or {"type": "click", "target": "Save", "value": ""},
+        "observation": observation,
+        "outcome": "ok",
+        "finding_ids": [],
+    }
+
 
 class PageBrowser:
     def __init__(self):

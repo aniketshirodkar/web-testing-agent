@@ -107,7 +107,10 @@ _REVIEW_SYSTEM = (
     "an unlabeled required field, a guest write that persisted, a URL id that opened another "
     "record, a duplicated comment after refresh, two rows created from one Save, or a cycle "
     "completed count higher than the number of done items, file a finding. "
-    "alerts lists earlier console, 5xx, and 404 steps that may have left the recent history window; file those too. "
+    "network_posts lists successful same-origin POST/PUT creates on /issues or /work-items. "
+    "Two such creates from consecutive Save clicks, or two creates with the same title in a "
+    "short window, means double-click Save created two work items; file that too. "
+    "alerts lists earlier console, 5xx, 404, and duplicate-create steps that may have left the recent history window; file those too. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
     "category, role, account_email, steps, expected, actual, evidence, "
     "replay_script, and confidence from 0 to 1. "
@@ -115,7 +118,7 @@ _REVIEW_SYSTEM = (
     "evidence has screenshot_paths, console, network, and trace_step_ids. "
     'replay_script is a JSON string encoding {"steps":[1,2],"field":"console_errors","contains":"exact observed symptom"}. '
     "Select successful recorded UI steps starting at fresh browser navigation, including sign-in. "
-    "End on the evidence step. Use accessibility_summary, console_errors or failed_requests."
+    "End on the evidence step. Use accessibility_summary, console_errors, failed_requests, or network_posts."
 )
 
 _BROWSER_PROTOCOL = (
@@ -124,7 +127,7 @@ _BROWSER_PROTOCOL = (
     'target is the quoted accessible name from the snapshot (Email, Continue). '
     'To finish return type none and findings with id, title, severity, category, role, account_email, steps, '
     'expected, actual, evidence, confidence and replay_script. Evidence includes trace_step_ids. '
-    'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests",'
+    'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests|network_posts",'
     'contains:"observed symptom"}.'
 )
 
@@ -346,6 +349,9 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
+        extra = _propose_double_submit(history)
+        seen_ids = {item.id for item in findings}
+        findings.extend(item for item in extra if item.id not in seen_ids)
         proposed = [item.to_dict() for item in findings]
         findings, verdicts = _keep_findings(findings, directory, history, _base_url(browser), started + time_cap, clock, secrets)
         if clock() - started >= time_cap and stop_reason == "completed":
@@ -426,6 +432,8 @@ def _is_symptom_row(row) -> bool:
     obs = row.get("observation") or {}
     if obs.get("console_errors") or obs.get("failed_requests"):
         return True
+    if len(_create_posts(obs)) >= 1:
+        return True
     text = str(obs.get("accessibility_summary") or "")
     return any(token in text for token in ("Oops!", "cannot be found", "Saving..."))
 
@@ -456,6 +464,7 @@ def _symptom_alerts(history: list[dict]) -> list[dict]:
             "url": obs.get("url"),
             "console_errors": list(obs.get("console_errors") or [])[:2],
             "failed_requests": list(obs.get("failed_requests") or [])[:2],
+            **({"network_posts": list(obs.get("network_posts") or [])[:4]} if obs.get("network_posts") else {}),
         })
     return alerts[:40]
 
@@ -511,6 +520,9 @@ def _compact(record: dict) -> dict:
         "outcome": record["outcome"],
         "finding_ids": record["finding_ids"],
     }
+    posts = list(observation.get("network_posts") or [])[:5]
+    if posts:
+        compact["network_posts"] = posts
     if observation.get("driver_error"):
         compact["driver_error"] = observation["driver_error"]
     duration = observation.get("duration_ms")
@@ -923,6 +935,199 @@ def _cost_rollups(history: list[dict]) -> tuple[list[tuple[str, float]], list[tu
     )
 
 
+_CREATE_POST_RE = re.compile(r"/issues|/work-items", re.I)
+_DOUBLE_SUBMIT_WINDOW = 8
+_DOUBLE_SUBMIT_ID = "double-click-save-creates-two-work-items"
+
+
+def _is_save_click(row) -> bool:
+    action = row.get("action") or {}
+    return (
+        row.get("outcome") == "ok"
+        and action.get("type") == "click"
+        and "save" in str(action.get("target") or "").casefold()
+    )
+
+
+def _create_posts(observation) -> list[dict]:
+    posts = []
+    for item in (observation or {}).get("network_posts") or []:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "")
+        method = str(item.get("method") or "POST").upper()
+        try:
+            status = int(item.get("status") or 0)
+        except (TypeError, ValueError):
+            status = 0
+        if method in {"POST", "PUT"} and _CREATE_POST_RE.search(url) and status in (200, 201):
+            posts.append({"url": url, "status": status, "method": method})
+    return posts
+
+
+def _posted_names(observation) -> list[str]:
+    names = []
+    for event in (observation or {}).get("journey_events") or []:
+        if not isinstance(event, dict):
+            continue
+        if str(event.get("method") or "").upper() not in {"POST", "PUT"}:
+            continue
+        name = (event.get("changes") or {}).get("name")
+        if isinstance(name, str) and name.strip():
+            names.append(name.strip())
+    return names
+
+
+def _typed_title(history, end_index: int) -> str:
+    start = max(0, end_index - _DOUBLE_SUBMIT_WINDOW)
+    for row in reversed(history[start:end_index + 1]):
+        action = row.get("action") or {}
+        if action.get("type") != "type":
+            continue
+        target = str(action.get("target") or "").casefold()
+        if "title" not in target and "name" not in target:
+            continue
+        value = str(action.get("value") or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _title_repeats(observation, title: str) -> bool:
+    if not title:
+        return False
+    text = str((observation or {}).get("accessibility_summary") or "")
+    return text.count(title) >= 2
+
+
+def _double_submit_hit(history):
+    """Rows, create POSTs, and title when double-click Save created two work items."""
+    if not history:
+        return None
+    saves = [
+        (index, row)
+        for index, row in enumerate(history)
+        if _is_save_click(row) and _work_item_surface(row)
+    ]
+    for (index, row), (next_index, other) in zip(saves, saves[1:]):
+        if next_index - index > 3:
+            continue
+        posts = _create_posts(row.get("observation")) + _create_posts(other.get("observation"))
+        title = _typed_title(history, next_index)
+        if len(posts) >= 2 or _title_repeats(other.get("observation"), title):
+            return [row, other] if row is not other else [row], posts, title
+    for index, row in enumerate(history):
+        posts = _create_posts(row.get("observation"))
+        title = _typed_title(history, index)
+        if len(posts) >= 2 and (_is_save_click(row) or _work_item_surface(row)):
+            return [row], posts, title
+    for start in range(len(history)):
+        window = history[start:start + _DOUBLE_SUBMIT_WINDOW]
+        posts = []
+        names = []
+        for row in window:
+            posts.extend(_create_posts(row.get("observation")))
+            names.extend(_posted_names(row.get("observation")))
+        same_name = next((name for name in names if names.count(name) >= 2), "")
+        if len(posts) >= 2 and same_name:
+            rows = [
+                row for row in window
+                if _create_posts(row.get("observation")) or _posted_names(row.get("observation"))
+            ]
+            if rows:
+                return rows[:4], posts, same_name
+    return None
+
+
+def _step_ids(rows) -> list[int]:
+    ids = []
+    for row in rows:
+        number = row.get("step")
+        if isinstance(number, int) and number not in ids:
+            ids.append(number)
+    return ids
+
+
+def _propose_double_submit(history) -> list:
+    hit = _double_submit_hit(history)
+    if hit is None:
+        return []
+    rows, posts, title = hit
+    ids = _step_ids(rows)
+    if not ids:
+        return []
+    last = rows[-1]
+    role = str(last.get("role") or "member") or "member"
+    email = ""
+    for row in history:
+        action = row.get("action") or {}
+        if action.get("type") != "type":
+            continue
+        if "email" not in str(action.get("target") or "").casefold():
+            continue
+        if str(row.get("role") or "").casefold() == role.casefold():
+            email = str(action.get("value") or "")
+    match = "/issues/"
+    for post in posts:
+        url = str(post.get("url") or "")
+        if "/work-items" in url.casefold():
+            match = "/work-items"
+            break
+        if "/issues" in url.casefold():
+            match = "/issues/"
+            break
+    field = "network_posts" if posts else "accessibility_summary"
+    contains = match if posts else (title or "Save")
+    shots = []
+    for row in rows:
+        shot = (row.get("observation") or {}).get("screenshot")
+        if shot and shot not in shots:
+            shots.append(shot)
+    actual = (
+        "Consecutive Save clicks on New work item sent %s successful create requests%s."
+        % (len(posts), (" for %r" % title) if title else "")
+    )
+    if not posts and title:
+        actual = "Two work items named %r appeared after clicking Save twice." % title
+    plan = {
+        "steps": ids,
+        "field": field,
+        "contains": contains,
+        "unique_title": True,
+    }
+    if title:
+        plan["duplicate_title"] = title
+    return [
+        Finding.from_dict(
+            {
+                "id": _DOUBLE_SUBMIT_ID,
+                "title": "Double-click Save created two work items",
+                "severity": "major",
+                "category": "idempotency",
+                "role": role,
+                "account_email": email,
+                "steps": [
+                    "Open a fresh session",
+                    "Sign in",
+                    "Open New work item",
+                    "Fill a title",
+                    "Click the same Save control twice",
+                ],
+                "expected": "One Save click creates one work item. A second click while the request is in flight must not create another row.",
+                "actual": actual,
+                "evidence": {
+                    "screenshot_paths": shots,
+                    "console": [],
+                    "network": [str(item) for item in posts],
+                    "trace_step_ids": ids,
+                },
+                "replay_script": json.dumps(plan),
+                "confidence": 0.9,
+            }
+        )
+    ]
+
+
 def _keep_findings(findings, directory, history, base_url, deadline, clock, secrets=None):
     kept = []
     verdicts = []
@@ -979,8 +1184,13 @@ def _fill_replay_plan(finding, history) -> None:
         if match is None and errors:
             match = errors[0]
     elif finding.evidence.network:
-        field = "failed_requests"
-        haystack = str(observation.get("failed_requests") or "")
+        posts = observation.get("network_posts") or []
+        if posts:
+            field = "network_posts"
+            haystack = str(posts)
+        else:
+            field = "failed_requests"
+            haystack = str(observation.get("failed_requests") or "")
         match = next((item for item in finding.evidence.network if item in haystack), None)
     else:
         field = "accessibility_summary"
