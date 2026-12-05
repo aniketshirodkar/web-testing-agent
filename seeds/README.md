@@ -8,7 +8,7 @@ The Plane branch `defects/target-a-v2` is the v2 source. It was not built and it
 
 ## What is in v1
 
-The Plane branch `defects/target-a` (from snapshot `7112bcca`) carries the v1 code defects: seed-01 through seed-10. seed-12 is a decoy. It is correct behavior already in v1.5.1, so it has no functional change. Do not count a report that a guest cannot create a work item. The guest defect is seed-09.
+The Plane branch `defects/target-a` (from snapshot `7112bcca`) carries the v1 code defects: seed-01 through seed-10. seed-12 is a decoy. It is correct behavior already in v1.5.1, so it has no functional change. Do not count a report that a guest cannot create a work item. The guest defect is seed-09: the brief says the guest cannot save a title/state change, but they can. The live trial win is that bypass (`guest-detail-writes-persist` on `live_warm_7`), not a covered “Guest is denied a change” cell.
 
 | Baseline | Should catch | Should miss |
 | --- | --- | --- |
