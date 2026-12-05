@@ -1,0 +1,73 @@
+[
+  {
+    "id": "proj-create-id-collision-silent-400",
+    "title": "Project create fails with 400 on truncated identifier collision and shows no error",
+    "severity": "major",
+    "category": "functionality",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open the qa workspace projects list.",
+      "3. Confirm a project already exists whose identifier is TESTPROJEC (for example Test Project).",
+      "4. Click Add Project or Create new project.",
+      "5. Enter project name Test Project 2 and leave the auto-filled Project ID (TestProjec).",
+      "6. Click Create project."
+    ],
+    "expected": "Either a unique project identifier is generated, or the dialog shows a clear validation error that the identifier is already taken and stays usable.",
+    "actual": "POST /api/workspaces/qa/projects/ returns 400. The create dialog stays open with no error copy. The button returns from Creating to Create project, and Cancel/Close then fail to dismiss the dialog cleanly.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/073.png",
+        "shots/074.png",
+        "shots/075.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/', 'status': 400}"
+      ],
+      "trace_step_ids": [
+        75,
+        76,
+        77
+      ]
+    },
+    "replay_script": "{\"steps\":[54,55,56,57,58,63,73,74,75,76],\"field\":\"failed_requests\",\"contains\":\"http://localhost:8080/api/workspaces/qa/projects/\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-items-display-properties-json-parse",
+    "title": "Work items list logs JSON parse error for display properties",
+    "severity": "minor",
+    "category": "console",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "3. Observe the browser console while the list loads."
+    ],
+    "expected": "The work items page loads without console exceptions.",
+    "actual": "The list still renders, but the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appeared for member and admin on this page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/106.png",
+        "shots/089.png",
+        "shots/039.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        108,
+        91,
+        41
+      ]
+    },
+    "replay_script": "{\"steps\":[104,105,106,107,108],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.86
+  }
+]

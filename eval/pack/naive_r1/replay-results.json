@@ -1,0 +1,7 @@
+[
+  {
+    "id": "bug-002",
+    "verdict": "inconclusive",
+    "reason": "unsupported_observation_field"
+  }
+]

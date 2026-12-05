@@ -1,0 +1,14 @@
+{
+  "run_id": "naive_r3",
+  "journeys_defined": [],
+  "journeys_completed": [],
+  "seconds": 110.63382374995854,
+  "cost": 0.03281635,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:8080/"
+  ]
+}

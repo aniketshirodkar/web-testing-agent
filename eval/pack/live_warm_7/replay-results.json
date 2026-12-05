@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-detail-writes-persist",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "new-work-item-wrong-project",
+    "verdict": "inconclusive",
+    "reason": "browser_action_8 TimeoutError"
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

@@ -1,0 +1,107 @@
+[
+  {
+    "id": "guest-detail-writes-persist",
+    "title": "Guest can change work item title and state on the detail page",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as guest@example.com with the guest password and click Go to workspace.",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "4. Open APOLLO-1 at /qa/browse/APOLLO-1/.",
+      "5. Replace the title with Guest cannot edit this and wait until the page shows Saving then Saved.",
+      "6. Reload the page.",
+      "7. Click State, Backlog, choose Todo, then reload again."
+    ],
+    "expected": "A project guest can open Apollo work items but cannot save title, description, or state changes.",
+    "actual": "List-row state, priority, dates, assignees, modules, cycle, and labels are disabled, and New work item is disabled. The detail page still exposes an editable title and a working state picker. The guest title saved as Guest cannot edit this, survived reload, and activity recorded QA Guest set the name to Guest cannot edit this. Changing state to Todo also survived reload with QA Guest set the state to Todo. Later guest edits to Guest edit attempt and Backlog also persisted.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/036.png",
+        "shots/038.png",
+        "shots/039.png",
+        "shots/040.png",
+        "shots/042.png",
+        "shots/043.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        38,
+        40,
+        41,
+        42,
+        44,
+        45
+      ]
+    },
+    "replay_script": "{\"steps\":[34,35,36,37,38,40,41,42],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest cannot edit this\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "new-work-item-wrong-project",
+    "title": "New work item dialog defaults to the last created project",
+    "severity": "major",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as admin@example.com with the admin password and click Go to workspace.",
+      "3. Create a project named Test Journey Project.",
+      "4. Open /qa/projects/ with Apollo expanded in the sidebar.",
+      "5. Click New work item."
+    ],
+    "expected": "Creating a work item from the Apollo context should target Apollo.",
+    "actual": "The create dialog opened with project control Test Journey Project even though Apollo was expanded. Saving without changing the picker would create the item in the wrong project. After switching the picker to Apollo, a Search projects listbox stayed open with No results found.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/054.png",
+        "shots/056.png",
+        "shots/058.png",
+        "shots/059.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        56,
+        58,
+        60,
+        61
+      ]
+    },
+    "replay_script": "{\"steps\":[47,48,49,50,51,53,54,55,56,58],\"field\":\"accessibility_summary\",\"contains\":\"button \\\"Test Journey Project\\\"\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "title": "Work items list throws a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as admin@example.com with the admin password and click Go to workspace.",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/."
+    ],
+    "expected": "The work items list should load without console errors.",
+    "actual": "The list rendered, but the console repeatedly logged Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error appeared for guest and member on the same page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/061.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        63
+      ]
+    },
+    "replay_script": "{\"steps\":[47,48,49,50,51,63],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.86
+  }
+]

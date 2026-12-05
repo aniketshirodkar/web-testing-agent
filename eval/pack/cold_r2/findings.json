@@ -1,0 +1,35 @@
+[
+  {
+    "id": "work-items-display-properties-json-parse",
+    "title": "Work items list logs JSON parse error for display properties",
+    "severity": "minor",
+    "category": "console",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "3. Observe the browser console while the list loads."
+    ],
+    "expected": "The work items page loads without console exceptions.",
+    "actual": "The list still renders, but the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appeared for member and admin on this page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/106.png",
+        "shots/089.png",
+        "shots/039.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        108,
+        91,
+        41
+      ]
+    },
+    "replay_script": "replays/work-items-display-properties-json-parse.py",
+    "confidence": 0.86
+  }
+]

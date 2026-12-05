@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-can-persist-work-item-title-edit",
+    "verdict": "inconclusive",
+    "reason": "browser_action_1 LookupError"
+  },
+  {
+    "id": "work-item-display-properties-json-parse-error",
+    "verdict": "inconclusive",
+    "reason": "browser_action_1 LookupError"
+  },
+  {
+    "id": "project-picker-overlay-lingers",
+    "verdict": "inconclusive",
+    "reason": "browser_action_1 LookupError"
+  }
+]

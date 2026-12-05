@@ -1,0 +1,70 @@
+[
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Work items page throws JSON parse error for display properties",
+    "severity": "minor",
+    "category": "console",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as admin@example.com with the workspace admin password",
+      "3. Open project Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+      "4. Inspect the browser console"
+    ],
+    "expected": "Work items load without console exceptions; saved display properties are read as valid JSON.",
+    "actual": "The list still renders, but the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input on each visit to the Apollo work items page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/030.png",
+        "shots/017.png",
+        "shots/091.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        19,
+        23,
+        32,
+        90,
+        94
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-json-parse.py",
+    "confidence": 0.93
+  },
+  {
+    "id": "work-item-list-nested-interactives",
+    "title": "Work item rows are links that contain buttons and expose huge accessible names",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as admin@example.com with the workspace admin password",
+      "3. Open Apollo work items",
+      "4. Inspect a row such as APOLLO-4 with an accessibility tree or screen reader"
+    ],
+    "expected": "Each row has a concise name (identifier plus title). State, priority, and other actions are not nested inside that link.",
+    "actual": "Each work item is a link whose accessible name concatenates identifier, title, and every inner control, e.g. APOLLO-4 Test work item State, Backlog Priority, None Start date Due date Assignees Modules Cycle Labels More actions. Clicks on the row often open the inner State combobox instead of the work item.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/030.png",
+        "shots/021.png",
+        "shots/042.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        23,
+        32,
+        44
+      ]
+    },
+    "replay_script": "replays/work-item-list-nested-interactives.py",
+    "confidence": 0.9
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-row-nested-controls",
+    "verdict": "inconclusive",
+    "reason": "browser_action_13 LookupError"
+  }
+]

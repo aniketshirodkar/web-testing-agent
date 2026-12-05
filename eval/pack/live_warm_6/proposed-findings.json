@@ -1,0 +1,94 @@
+[
+  {
+    "id": "guest-can-persist-work-item-title-edit",
+    "title": "Workspace guest can edit and save another user's work item title",
+    "severity": "critical",
+    "category": "basic security hygiene",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as guest@example.com (Email, Continue, Password, Go to workspace).",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "4. Open APOLLO-1 at /qa/browse/APOLLO-1/.",
+      "5. Replace Work item title with Guest edit attempt (the field is an enabled textbox and autosaves).",
+      "6. Refresh the page."
+    ],
+    "expected": "A project guest can open work items but cannot change or save the title, description, or state.",
+    "actual": "The detail page leaves the title editable. After refresh the title is still Guest edit attempt and activity reads QA Guest set the name to Guest edit attempt. List-view property controls were disabled, but the detail page accepted the write.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/033.png",
+        "shots/034.png",
+        "shots/035.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        35,
+        36,
+        37
+      ]
+    },
+    "replay_script": "{\"steps\":[29,30,31,32,33,35,36,37],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest edit attempt\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "work-item-display-properties-json-parse-error",
+    "title": "Issues list throws SyntaxError reading work item display properties",
+    "severity": "minor",
+    "category": "console and network errors",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as admin@example.com (Email, Continue, Password, Go to workspace).",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/."
+    ],
+    "expected": "The work items page loads without client exceptions.",
+    "actual": "Console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input from JSON.parse in page-BdHmqp44.js. The list still renders.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/017.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://localhost:8080/assets/page-BdHmqp44.js:1:3422"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        19
+      ]
+    },
+    "replay_script": "{\"steps\":[4,5,6,7,8,19],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "project-picker-overlay-lingers",
+    "title": "Project search overlay stays open with No results found after choosing a project",
+    "severity": "minor",
+    "category": "layout",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as admin@example.com (Email, Continue, Password, Go to workspace).",
+      "3. Create a second project (Create new project, name Trial Project, Create project) so more than one project exists.",
+      "4. Click New work item.",
+      "5. Open the project control (it shows Trial Project) and select Apollo."
+    ],
+    "expected": "Choosing Apollo closes the project search UI and leaves only the create-work-item dialog.",
+    "actual": "Apollo is selected, but a Search projects... dialog remains with status No results found.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/014.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        16
+      ]
+    },
+    "replay_script": "{\"steps\":[4,5,6,7,8,9,10,11,12,13,14,15,16],\"field\":\"accessibility_summary\",\"contains\":\"No results found\"}",
+    "confidence": 0.84
+  }
+]

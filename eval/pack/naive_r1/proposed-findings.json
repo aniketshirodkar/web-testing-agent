@@ -1,0 +1,27 @@
+[
+  {
+    "id": "bug-002",
+    "title": "Password field not found after role switch, page becomes about:blank",
+    "severity": "critical",
+    "category": "login",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. 14",
+      "2. 16"
+    ],
+    "expected": "Password textbox present on login page after role switch",
+    "actual": "driver_error: no element found for 'Password'",
+    "evidence": {
+      "screenshot_paths": [],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        14,
+        16
+      ]
+    },
+    "replay_script": "{\"steps\":[16],\"field\":\"driver_error\",\"contains\":\"no element found for 'Password'\"}",
+    "confidence": 0.85
+  }
+]

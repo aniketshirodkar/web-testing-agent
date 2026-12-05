@@ -1,0 +1,15 @@
+{
+  "run_id": "naive_r2",
+  "journeys_defined": [],
+  "journeys_completed": [],
+  "seconds": 52.57170516595943,
+  "cost": 0.00784265,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:8080/",
+    "http://localhost:8080/qa/"
+  ]
+}

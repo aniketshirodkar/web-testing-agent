@@ -1,0 +1,19 @@
+{
+  "run_id": "warm_r2",
+  "journeys_defined": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle",
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [],
+  "seconds": 24.512302458984777,
+  "cost": 0.007757450000000001,
+  "stop_reason": "error",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": []
+}
