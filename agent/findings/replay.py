@@ -94,20 +94,84 @@ def _last_signin(history, role):
     return last
 
 
+def _step_index(history, step):
+    for index, row in enumerate(history):
+        if row is step:
+            return index
+    number = step.get("step")
+    if isinstance(number, int) and 1 <= number <= len(history):
+        return number - 1
+    return None
+
+
+def _last_signin_start(history, role):
+    """0-based index of the Email step of the last complete sign-in, or None."""
+    wanted = str(role or "member").casefold()
+    last = None
+    collected = None
+    stage = 0
+    for index, row in enumerate(history):
+        if str(row.get("role") or "").casefold() != wanted or row.get("outcome") != "ok":
+            continue
+        action = row.get("action") or {}
+        kind = action.get("type")
+        target = str(action.get("target") or "").casefold()
+        if kind == "type" and "email" in target:
+            collected = index
+            stage = 1
+        elif collected is not None and stage == 1 and kind == "click" and "continue" in target:
+            stage = 2
+        elif collected is not None and stage == 2 and kind == "type" and "password" in target:
+            stage = 3
+        elif collected is not None and stage == 3 and kind == "click" and "workspace" in target:
+            last = collected
+            collected = None
+            stage = 0
+    return last
+
+
+def _ok_role_actions(history, role, start, end):
+    wanted = str(role or "member").casefold()
+    actions = []
+    for row in history[start:end + 1]:
+        if str(row.get("role") or "").casefold() != wanted or row.get("outcome") != "ok":
+            continue
+        actions.append(dict(row.get("action") or {}))
+    return actions
+
+
+def _contiguous_ok_actions(history, steps, role):
+    """Ok actions for role from last sign-in through the last selected step."""
+    listed = [step for step in steps if step.get("outcome") == "ok"]
+    selected = [dict(step.get("action") or {}) for step in listed]
+    if not listed:
+        return selected
+    end = _step_index(history, listed[-1])
+    if end is None:
+        return selected
+    window = history[: end + 1]
+    start = _last_signin_start(window, role)
+    if start is None:
+        return selected
+    return _ok_role_actions(history, role, start, end)
+
+
 def _bootstrap_actions(history, steps, base_url, role="member", field=None):
-    """Open the app, sign in as role, then the selected ok actions."""
-    selected = [dict(step.get("action") or {}) for step in steps if step.get("outcome") == "ok"]
+    """Open the app, sign in as role, then contiguous ok setup through the last selected step."""
+    ok_steps = [step for step in steps if step.get("outcome") == "ok"]
+    selected = _contiguous_ok_actions(history, steps, role)
     if selected and _is_navigate_to(selected[0], base_url):
         prefix = [selected[0]]
         rest = selected[1:]
     else:
         prefix = [{"type": "navigate", "target": base_url, "value": ""}]
         rest = list(selected)
-    signin = _last_signin(history, role)
+    end = _step_index(history, ok_steps[-1]) if ok_steps else None
+    window = history[: end + 1] if end is not None else history
+    signin = _last_signin(window, role)
     prefix.extend(signin)
     if signin:
         rest = _strip_signin_sequences(rest)
-    ok_steps = [step for step in steps if step.get("outcome") == "ok"]
     if field == "accessibility_summary" and ok_steps:
         evidence_url = str((ok_steps[-1].get("observation") or {}).get("url") or "").strip()
         if _same_origin(evidence_url, base_url) and not (rest and _is_navigate_to(rest[0], evidence_url)):

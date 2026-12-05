@@ -68,12 +68,38 @@ class FakeLocator:
         self.target = target
         self.role = kwargs.get("role")
         self.exact = kwargs.get("exact", False)
+        self.hidden = bool(kwargs.get("hidden", False))
+        visible = kwargs.get("visible")
+        if visible is None:
+            self.visible = not self.hidden
+        else:
+            self.visible = bool(visible)
+            if not self.visible:
+                self.hidden = True
+        self._empty = bool(kwargs.get("empty", False))
 
     def aria_snapshot(self, **kwargs):
         return self.page.aria_snapshot(**kwargs)
 
     def count(self) -> int:
+        if self._empty:
+            return 0
         return 1 if self.page.matches(self) else 0
+
+    def locator(self, selector):
+        if selector == "visible=true":
+            hidden = self.hidden or self.visible is False or self._empty
+            return FakeLocator(
+                self.page,
+                self.kind,
+                self.target,
+                role=self.role,
+                exact=self.exact,
+                hidden=hidden,
+                visible=not hidden,
+                empty=hidden,
+            )
+        return FakeLocator(self.page, "css", selector)
 
     @property
     def first(self):
@@ -122,6 +148,7 @@ class FakePage:
         self.evaluations = []
         self.selects = []
         self.role_names = set()
+        self.hidden_role_names = set()
         self.labels = set()
         self.placeholders = set()
         self.texts = set()
@@ -146,7 +173,12 @@ class FakePage:
 
     def get_by_role(self, role, name=None, exact=False):
         self.calls.append(("role", role, name, exact))
-        return FakeLocator(self, "role", name, role=role, exact=exact)
+        hidden = bool(self.hidden_role_names) and _name_hit(
+            self.hidden_role_names, role, name, exact
+        )
+        return FakeLocator(
+            self, "role", name, role=role, exact=exact, hidden=hidden, visible=not hidden
+        )
 
     def get_by_label(self, name, exact=False):
         self.calls.append(("label", name, exact))
@@ -509,6 +541,23 @@ class FakeSessionTests(unittest.TestCase):
         self.page.texts.add("Welcome")
         self.session.do({"type": "click", "target": "Welcome", "value": None})
         self.assertEqual(self.page.clicks[-1].kind, "text")
+
+    def test_click_and_type_skip_hidden_locator_when_visible_match_exists(self):
+        self.page.role_names = {("button", "Save"), ("link", "Save")}
+        self.page.hidden_role_names = {("button", "Save")}
+        self.session.do({"type": "click", "target": "Save", "value": None})
+        self.assertEqual(self.page.clicks[-1].kind, "role")
+        self.assertEqual(self.page.clicks[-1].role, "link")
+        self.assertFalse(self.page.clicks[-1].hidden)
+        self.assertNotEqual(self.page.clicks[-1].visible, False)
+
+        self.page.role_names = {("textbox", "Email")}
+        self.page.hidden_role_names = {("textbox", "Email")}
+        self.page.labels.add("Email")
+        self.page.fills.clear()
+        self.session.do({"type": "type", "target": "Email", "value": "a@b.c"})
+        self.assertEqual(self.page.fills[-1][0].kind, "label")
+        self.assertFalse(getattr(self.page.fills[-1][0], "hidden", False))
 
     def test_comment_aliases_try_placeholder_names(self):
         self.page.placeholders.add("Add a comment")

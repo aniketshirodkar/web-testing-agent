@@ -323,6 +323,70 @@ class ReplayGateTests(unittest.TestCase):
         self.assertNotIn("Broken control", targets)
         self.assertIn("Projects", targets)
 
+    def test_make_replay_fills_contiguous_ok_setup_before_create_project(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "member", {"type": "navigate", "target": "http://localhost:8080", "value": ""}),
+            _history_step(2, "member", {"type": "type", "target": "Email", "value": "m@example.com"}),
+            _history_step(3, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(4, "member", {"type": "type", "target": "Password", "value": "pw"}),
+            _history_step(5, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                6,
+                "member",
+                {"type": "click", "target": "Projects", "value": ""},
+                url="http://localhost:8080/qa/projects/",
+            ),
+            _history_step(
+                7,
+                "member",
+                {"type": "click", "target": "Create new project", "value": ""},
+                url="http://localhost:8080/qa/",
+                console_errors=["create opened on the wrong page"],
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "contiguous-setup",
+                "title": "Create project skipped setup",
+                "severity": "minor",
+                "category": "functional",
+                "role": "member",
+                "account_email": "m@example.com",
+                "steps": ["Open a fresh session", "Create a project"],
+                "expected": "Create dialog on the projects page",
+                "actual": "Clicked Create new project on the wrong page",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": ["create opened on the wrong page"],
+                    "network": [],
+                    "trace_step_ids": [7],
+                },
+                "replay_script": json.dumps(
+                    {
+                        "steps": [7],
+                        "field": "console_errors",
+                        "contains": "create opened on the wrong page",
+                    }
+                ),
+                "confidence": 0.4,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_replay(finding, history, "http://localhost:8080", directory)
+            actions = _spec_from_script(path)["actions"]
+        self.assertEqual(actions[0]["type"], "navigate")
+        self.assertNotEqual(actions[0].get("target"), "Email")
+        targets = [row.get("target") for row in actions]
+        self.assertIn("Projects", targets)
+        self.assertIn("Create new project", targets)
+        self.assertLess(targets.index("Projects"), targets.index("Create new project"))
+        self.assertEqual(
+            [row.get("target") for row in actions[1:5]],
+            ["Email", "Continue", "Password", "Go to workspace"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
