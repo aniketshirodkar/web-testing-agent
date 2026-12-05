@@ -3,7 +3,7 @@
 These numbers come from `runs/` against Plane Target A at http://localhost:8080.
 They are **not** the fixture table in `eval/results.md`. That file is sample harness output from `eval/fixtures/sample_runs.json`.
 
-Hand triage is `eval/live_triage.json`. Charts were **not** regenerated: recall vs 10 seeds is not computed, so a recall-vs-cost plot would be invented. `eval/recall_vs_cost.png` and `eval/learning_curve.png` are still fixture charts from `sample_runs.json`.
+Hand triage is `eval/live_triage.json`. `eval/recall_vs_cost.png` and `eval/learning_curve.png` are still fixture charts from `sample_runs.json`.
 
 ## Matrix is incomplete
 
@@ -98,3 +98,7 @@ Caps on every agent/naive `run.json`: budget $4.00, 2400 s, 200 steps.
 ## Scripted baseline (scored runs)
 
 The already scored `scripted_r1`–`r3` runs were logged-out and never left `/` and `/sign-up/`; those 9 issues were expected 401s.
+
+## Live charts
+
+Live Plane charts are `eval/live_coverage_vs_cost.png` (journey coverage vs cost per scored run, colored by warm/cold/naive/scripted) and `eval/live_learning_curve.png` (kept findings count over run order). Coverage is completed / 6 defined product journeys; `warm_complete_1` is included (3/6 journeys, $2.105, one kept finding). The learning plot is `live_warm_7` then `warm_complete_1` as warm-with-memory, and `cold_r1`–`r3` as cold rediscovery — y is replay-kept findings, not matched/10 recall. Fixture PNGs `eval/recall_vs_cost.png` and `eval/learning_curve.png` were not overwritten; they remain sample harness output from `eval/fixtures/sample_runs.json`.
