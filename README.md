@@ -134,7 +134,7 @@ Twenty CRM is a second target at http://localhost:3000. Do not `docker compose d
 python -m agent.run --target twenty --brief targets/twenty/product-brief.md --url http://localhost:3000 --mode cold --live
 ```
 
-Signed-in Twenty pilots exist. Journey credit is 0 so far (coverage wiring is being fixed in another worktree).
+`twenty_policy_3` (policy memory from Plane `live_warm_7`, empty `app/`) completed with **3/4 journeys**: Sign in, Create a company, Create a person and link it. Create an opportunity fired GraphQL `createOpportunity` but was not credited (row had no `companyId`). Earlier `twenty_cold_2` / `twenty_policy_2` signed in with 0 credit before capture was fixed.
 
 ## Design decisions
 
@@ -149,10 +149,10 @@ Signed-in Twenty pilots exist. Journey credit is 0 so far (coverage wiring is be
 ## Known limits
 
 - Seeded recall is not a clean 10/10. Demonstrated kept and replayed: seed-01, 02, 03, 07, 09 (`hunt_v1` plus warm runs). Remaining unkept / unattempted: seed-04, 05, 06, 08, 10. seed-12 is a decoy.
-- Spec recall-vs-cost charts are still fixtures (`eval/recall_vs_cost.png`, `eval/learning_curve.png` from `eval/fixtures/sample_runs.json`). Live plots are journey coverage and kept-finding counts, not matched/10 recall.
-- Target A v2 warm n=3 is `warm_v2_n1`–`n3` (not folded into the v1 warm mean). `warm_v2` remains an extra n=1 pilot.
-- Twenty signed in; journey credit is still 0.
-- Scored scripted cells `r1`–`r3` are the logged-out crawls. Logged-in member crawls exist as extra evidence, not as the replacement scored cell.
+- Spec-named `eval/recall_vs_cost.png` and `eval/learning_curve.png` stay fixtures from `eval/fixtures/sample_runs.json`. Live spec-axis plots are `eval/live_recall_vs_cost.png` and `eval/live_recall_learning_curve.png` (matched/10; unattempted seeds stay 0). Journey coverage and kept-count live charts remain.
+- Target A v2 warm n=3 is `warm_v2_n1`–`n3` (not folded into the v1 warm mean). seed-02 was not kept on v2 (fixed). `warm_v2` remains an extra n=1 pilot.
+- Twenty `twenty_policy_3` credited 3/4 journeys. Opportunity association still does not count.
+- Scored scripted cells are logged-in `scripted_logged_in_r1`–`r3` (seed-02 at $0, precision 0.077). Logged-out `scripted_r1`–`r3` are extras (401s are not bugs).
 - `python -m eval.matrix --execute` returns `NOT_RUN` by design. The scoring path accepts recorded, triaged runs.
 - The 3×4 matrix is on disk with documented exclusions. Warm n=3: `live_warm_7`, `warm_complete_1`, `warm_complete_3`. Naive n=3 kept 0. See `eval/live_results.md`.
 - Coverage uses authenticated, same-origin Plane traffic. Unobserved postconditions receive no credit.

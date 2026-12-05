@@ -18,7 +18,7 @@ Trial emails and passwords: `targets/twenty/accounts.env` (gitignored). The same
 | Member | member@twenty.local | Built-in Member. Can create and edit records. |
 | Guest | guest@twenty.local | Custom Guest role: can see records, cannot create or edit them. |
 
-Signed-in pilots (`twenty_cold_2`, `twenty_policy_2`) exist. Journey credit is 0 so far because Twenty GraphQL `crm_events` did not fire. That wiring is being fixed in another worktree.
+`twenty_policy_3` completed with 3/4 journeys (Sign in, Create a company, Create a person and link it) after GraphQL `crm_events` capture was fixed. Earlier `twenty_cold_2` / `twenty_policy_2` signed in with 0 credit because `currentUser` was dropped.
 
 ## Start / stop
 
