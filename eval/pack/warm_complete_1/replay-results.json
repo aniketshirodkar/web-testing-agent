@@ -1,0 +1,32 @@
+[
+  {
+    "id": "guest-detail-title-write-persists",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "guest-detail-state-write-persists",
+    "verdict": "inconclusive",
+    "reason": "browser_action_9 LookupError"
+  },
+  {
+    "id": "project-create-truncated-id-collision-silent-400",
+    "verdict": "inconclusive",
+    "reason": "browser_action_6 TimeoutError"
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "inconclusive",
+    "reason": "browser_action_6 LookupError"
+  },
+  {
+    "id": "work-item-row-click-opens-state-picker",
+    "verdict": "inconclusive",
+    "reason": "browser_action_12 LookupError"
+  },
+  {
+    "id": "state-picker-leaves-empty-results-dialog",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  }
+]

@@ -1,0 +1,195 @@
+[
+  {
+    "id": "guest-detail-title-write-persists",
+    "title": "Guest can persist title edits on the work item detail page",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as guest@example.com with the guest password.",
+      "3. Open Apollo work items, then open Draft the launch checklist (APOLLO-1) on the full detail page.",
+      "4. Replace the Work item title with Guest cannot change and wait until the header shows Saving/Saved.",
+      "5. Reload /qa/browse/APOLLO-1/."
+    ],
+    "expected": "A project guest cannot change a work item they did not create. Title should stay read-only or the write should be rejected after reload.",
+    "actual": "List-row title/state controls are disabled, but the detail title field is editable. The guest save succeeds, reload keeps title Guest cannot change, and activity records QA Guest set the name to Guest cannot change.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/102.png",
+        "shots/103.png",
+        "shots/104.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        101,
+        105,
+        106,
+        107
+      ]
+    },
+    "replay_script": "{\"steps\":[97,98,99,100,101,105,106,107],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest cannot change\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "guest-detail-state-write-persists",
+    "title": "Guest can persist state changes on the work item detail page",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as guest@example.com with the guest password.",
+      "3. Open Apollo work items and confirm list-row State controls are disabled.",
+      "4. Open APOLLO-1 in the full detail page.",
+      "5. Click State, choose Todo, then reload the detail page."
+    ],
+    "expected": "Guests cannot change work item state. The detail state control should be disabled or the new state should not survive reload.",
+    "actual": "Detail state is an enabled combobox. Choosing Todo shows Saved, reload keeps State Todo, and the list later shows APOLLO-1 in Todo. A later In Progress change also survived refresh.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/098.png",
+        "shots/106.png",
+        "shots/107.png",
+        "shots/108.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        101,
+        109,
+        110,
+        111
+      ]
+    },
+    "replay_script": "{\"steps\":[97,98,99,100,101,105,109,110,111],\"field\":\"accessibility_summary\",\"contains\":\"button \\\"State, Todo\\\": Todo\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "project-create-truncated-id-collision-silent-400",
+    "title": "Project create fails with a silent 400 when the auto-truncated ID collides",
+    "severity": "major",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as admin@example.com with the admin password.",
+      "3. Go to workspace qa. A project named Trial Project with identifier TRIALPROJE is already present.",
+      "4. Open Create project and type Trial Project 2 as the name so Project ID auto-fills TrialProje.",
+      "5. Click Create project."
+    ],
+    "expected": "Create either succeeds with a unique identifier, or the dialog shows a clear identifier-collision error and leaves the user able to fix the ID.",
+    "actual": "The request POST /api/workspaces/qa/projects/ returns 400. The dialog leaves Creating and returns to Create project with no error copy, and the overlay still blocks the page underneath.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/073.png",
+        "shots/074.png",
+        "shots/075.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/', 'status': 400}"
+      ],
+      "trace_step_ids": [
+        75,
+        76,
+        77
+      ]
+    },
+    "replay_script": "{\"steps\":[53,54,55,56,74,75,76,77],\"field\":\"console_errors\",\"contains\":\"the server responded with a status of 400 (Bad Request)\"}",
+    "confidence": 0.88
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Work items list throws a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as admin@example.com with the admin password.",
+      "3. Open Apollo and go to Work items."
+    ],
+    "expected": "The work items list loads without console exceptions.",
+    "actual": "Loading the list logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appears for the guest on the same page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/062.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        64
+      ]
+    },
+    "replay_script": "{\"steps\":[53,54,55,56,64],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-row-click-opens-state-picker",
+    "title": "Clicking a work item row opens the state picker instead of the item",
+    "severity": "minor",
+    "category": "ux",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as admin@example.com with the admin password.",
+      "3. Open Apollo Work items.",
+      "4. Click the APOLLO-5 row (New trial item / Updated trial item)."
+    ],
+    "expected": "Clicking the row opens the work item (peek or full page).",
+    "actual": "The click expands the in-row State combobox and a Search states dialog instead of navigating. Opening the item required a later click on the APOLLO-5 identifier.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/067.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        69
+      ]
+    },
+    "replay_script": "{\"steps\":[53,54,55,56,64,65,66,67,68,69],\"field\":\"accessibility_summary\",\"contains\":\"dialog \\\"Search states...\\\"\"}",
+    "confidence": 0.86
+  },
+  {
+    "id": "state-picker-leaves-empty-results-dialog",
+    "title": "Choosing a state leaves an empty Search states dialog open",
+    "severity": "cosmetic",
+    "category": "ux",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as guest@example.com with the guest password.",
+      "3. Open /qa/browse/APOLLO-1/.",
+      "4. Open State and select Todo."
+    ],
+    "expected": "The state menu closes after a selection.",
+    "actual": "A Search states dialog remains with status No results found, overlaying the detail page. The same leftover dialog appeared after In Progress.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/107.png",
+        "shots/123.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        110,
+        126
+      ]
+    },
+    "replay_script": "{\"steps\":[97,98,99,100,101,105,109,110],\"field\":\"accessibility_summary\",\"contains\":\"No results found\"}",
+    "confidence": 0.82
+  }
+]

@@ -1,0 +1,36 @@
+[
+  {
+    "id": "guest-detail-title-write-persists",
+    "title": "Guest can persist title edits on the work item detail page",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as guest@example.com with the guest password.",
+      "3. Open Apollo work items, then open Draft the launch checklist (APOLLO-1) on the full detail page.",
+      "4. Replace the Work item title with Guest cannot change and wait until the header shows Saving/Saved.",
+      "5. Reload /qa/browse/APOLLO-1/."
+    ],
+    "expected": "A project guest cannot change a work item they did not create. Title should stay read-only or the write should be rejected after reload.",
+    "actual": "List-row title/state controls are disabled, but the detail title field is editable. The guest save succeeds, reload keeps title Guest cannot change, and activity records QA Guest set the name to Guest cannot change.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/102.png",
+        "shots/103.png",
+        "shots/104.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        101,
+        105,
+        106,
+        107
+      ]
+    },
+    "replay_script": "replays/guest-detail-title-write-persists.py",
+    "confidence": 0.95
+  }
+]
