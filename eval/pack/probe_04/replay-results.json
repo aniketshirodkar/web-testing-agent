@@ -3,5 +3,10 @@
     "id": "your-work-not-found",
     "verdict": "reproduced",
     "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-project-name",
+    "verdict": "reproduced",
+    "reason": "exit_42"
   }
 ]

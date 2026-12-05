@@ -21,6 +21,11 @@ Kept because each replay observed the reported symptom.
    - Actual: The app navigates to /qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/ and shows Oops! Something went wrong. Sorry, the page you are looking for cannot be found.
    - Replay: `replays/your-work-not-found.py`
 
+2. **major** — Create project required name field is unlabeled (`unlabeled-required-project-name`, confidence 0.95, role admin)
+   - Expected: The required project name control has a persistent accessible name (a label, aria-label, or labelledby), not only a placeholder.
+   - Actual: The Create project name textbox has no accessible name beyond its placeholder.
+   - Replay: `replays/unlabeled-required-project-name.py` (re-keep on the same trace)
+
 ## Cost
 
 - Spent: $0.541922

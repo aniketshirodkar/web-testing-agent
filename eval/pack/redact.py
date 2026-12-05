@@ -52,6 +52,7 @@ RUN_IDS = (
     "probe_04",
     "probe_05",
     "probe_06",
+    "probe_06b",
     "probe_08",
     "probe_10",
 )

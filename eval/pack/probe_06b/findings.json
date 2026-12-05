@@ -1,0 +1,126 @@
+[
+  {
+    "id": "your-work-profile-not-found",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Enter member@example.com in Email and click Continue.",
+      "3. Enter the member password and click Go to workspace.",
+      "4. In the main sidebar, click Your work."
+    ],
+    "expected": "The Your work destination loads the signed-in member profile and their work.",
+    "actual": "Navigation goes to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and renders Oops! Something went wrong with Sorry, the page you are looking for cannot be found. The only recovery control is Go to Home.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "replays/your-work-profile-not-found.py",
+    "confidence": 0.95
+  },
+  {
+    "id": "apollo-pages-api-500",
+    "title": "Apollo Pages API returns 500 and the Pages view stays empty",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com and land in workspace qa.",
+      "3. Click Apollo in the sidebar, then click Pages.",
+      "4. Watch the Pages view and the pages API."
+    ],
+    "expected": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ succeeds and the Pages list renders available pages or a true empty state.",
+    "actual": "The pages endpoint returns 500 Internal Server Error (repeated). The UI shows the empty-state heading Document everything \u2014 from notes to PRDs and Create your first Page. The same 500 later reappears after leaving Pages.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        12
+      ]
+    },
+    "replay_script": "replays/apollo-pages-api-500.py",
+    "confidence": 0.93
+  },
+  {
+    "id": "issues-display-properties-json-parse",
+    "title": "Work items list logs a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com and land in workspace qa.",
+      "3. Open Apollo Work items (issues list)."
+    ],
+    "expected": "The issues list loads without console errors and can read saved display properties.",
+    "actual": "On the Apollo issues list the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The list still shows work items. The same error repeats after refresh and later revisits of the list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/012.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        13
+      ]
+    },
+    "replay_script": "replays/issues-display-properties-json-parse.py",
+    "confidence": 0.88
+  },
+  {
+    "id": "double-click-save-creates-two-work-items",
+    "title": "Double-click Save created two work items",
+    "severity": "major",
+    "category": "idempotency",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "Open a fresh session",
+      "Sign in",
+      "Open New work item",
+      "Fill a title",
+      "Click the same Save control twice"
+    ],
+    "expected": "One Save click creates one work item. A second click while the request is in flight must not create another row.",
+    "actual": "Double-clicking the same New work item Save control issues two in-flight POSTs to /issues/ and creates two work items with the same title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/015.png",
+        "shots/016.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        16,
+        17
+      ]
+    },
+    "replay_script": "replays/double-click-save-creates-two-work-items.py",
+    "confidence": 0.9
+  }
+]

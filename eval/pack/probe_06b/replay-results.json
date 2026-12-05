@@ -1,0 +1,22 @@
+[
+  {
+    "id": "your-work-profile-not-found",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "apollo-pages-api-500",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "issues-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "double-click-save-creates-two-work-items",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

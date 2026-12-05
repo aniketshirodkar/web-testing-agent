@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1–r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1–r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1–n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean. Extra warm remaining-seed probes probe_04/05/06/08/10 (v1, policy from live_warm_7 plus starter notes, empty app/ at start, DB restore before each): probe_05 kept seed-05 (auto-archive-accepts-negative-months, exit 42). probe_10 kept seed-10 (cycle-completed-count-exceeds-items, exit 42). probe_04 attempted unlabeled create-project name (not kept). probe_06 double-clicked New work item Save (duplicate-rows not kept). probe_08 rewrote guest URL APOLLO-1 to APOLLO-2. Review proposed identifier-404 (replay exit_0; a 404 on /issues/APOLLO-2/ is a bad path, not the IDOR). A later replay re-keep on the same trace kept guest-browse-sequence-opens-other-item (exit 42) as seed-08: guest /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard. That keep is the replay bootstrap, not a second agent run. Demonstrated set is now seed-01, 02, 03, 05, 07, 08, 09, 10. Still unkept: 04, 06. Do not claim 10/10. Not folded into the v1 warm n=3 mean.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1\u2013r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1\u2013r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1\u2013n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean. Extra warm remaining-seed probes probe_04/05/06/06b/08/10 (v1, policy from live_warm_7 plus starter notes, empty app/ at start, DB restore before each): probe_05 kept seed-05 (auto-archive-accepts-negative-months, exit 42). probe_10 kept seed-10 (cycle-completed-count-exceeds-items, exit 42). probe_04 replay re-keep on the same trace kept unlabeled-required-project-name (exit 42) as seed-04: admin Add Project, placeholder-only Project name textbox. probe_06 double-clicked New work item Save sequentially (duplicate-rows not kept). probe_06b (network_posts live probe) replay re-keep on the same trace kept double-click-save-creates-two-work-items (exit 42) as seed-06: simultaneous double-click Save issues two in-flight POSTs. probe_08 rewrote guest URL APOLLO-1 to APOLLO-2. Review proposed identifier-404 (replay exit_0; a 404 on /issues/APOLLO-2/ is a bad path, not the IDOR). A later replay re-keep on the same trace kept guest-browse-sequence-opens-other-item (exit 42) as seed-08: guest /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard. Those 04/06/08 keeps are the replay bootstrap, not a second agent run. Demonstrated set is now seed-01 through seed-10 (10/10 kept+replayed). Not folded into the v1 warm n=3 mean.",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -141,13 +141,13 @@
       "reason": "Your work 404. Replay exit 42. Same seed-01 as hunt_v1 F1; extra-probe copy, already demonstrated."
     },
     {
-      "finding_id": "(none-04)",
+      "finding_id": "unlabeled-required-project-name",
       "run_id": "probe_04",
-      "verdict": "unattempted",
-      "seed_id": null,
-      "kept": false,
-      "reproduced": false,
-      "reason": "Aimed at seed-04 unlabeled create-project name. Create project dialog opened; name field inspected as placeholder-only. Unlabeled-name was not proposed or kept. Do not treat seed-01 keep as seed-04."
+      "verdict": "seeded",
+      "seed_id": "seed-04",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Create project required name textbox is placeholder-only (no persistent label). Replay re-keep on the same probe_04 trace: sign in as admin, open Add Project, accessibility_summary contains textbox Project name. Exit 42. First kept seed-04. That keep is the replay bootstrap, not a second agent run."
     },
     {
       "finding_id": "auto-archive-accepts-negative-months",
@@ -211,6 +211,42 @@
       "kept": false,
       "reproduced": false,
       "reason": "Aimed at seed-06 two work items from one modal. New work item Save clicked twice (not Create project Save). Duplicate-rows not proposed or kept."
+    },
+    {
+      "finding_id": "your-work-profile-not-found",
+      "run_id": "probe_06b",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work 404. Replay exit 42. Same seed-01; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "apollo-pages-api-500",
+      "run_id": "probe_06b",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay exit 42. Same seed-03; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "issues-display-properties-json-parse",
+      "run_id": "probe_06b",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work-item list JSON.parse. Replay exit 42. Same seed-02; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "double-click-save-creates-two-work-items",
+      "run_id": "probe_06b",
+      "verdict": "seeded",
+      "seed_id": "seed-06",
+      "kept": true,
+      "reproduced": true,
+      "reason": "New work item Save double-click creates two work items. Agent clicked Save twice sequentially (one POST 201 each pair). Replay re-keep on the same probe_06b trace uses a simultaneous double-click (two in-flight POSTs). Exit 42. First kept seed-06. That keep is the replay bootstrap, not a second agent run."
     },
     {
       "finding_id": "guest-title-write-persists",

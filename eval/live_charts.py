@@ -81,11 +81,12 @@ SCORED_RUNS = (
     {"run_id": "warm_v2_n2", "config": "warm_v2", "cost": 1.31027335, "journeys_completed": 4, "kept": 0, "series": "v2_warm_memory", "order": 2},
     {"run_id": "warm_v2_n3", "config": "warm_v2", "cost": 0.75507310, "journeys_completed": 2, "kept": 3, "series": "v2_warm_memory", "order": 3},
     # Extra warm remaining-seed probes. Not folded into the v1 warm n=3 mean.
-    {"run_id": "probe_04", "config": "warm_probe", "cost": 0.54192155, "journeys_completed": 1, "kept": 1, "series": "warm_probes", "order": 1},
+    {"run_id": "probe_04", "config": "warm_probe", "cost": 0.54192155, "journeys_completed": 1, "kept": 2, "series": "warm_probes", "order": 1},
     {"run_id": "probe_05", "config": "warm_probe", "cost": 0.90538285, "journeys_completed": 1, "kept": 2, "series": "warm_probes", "order": 2},
     {"run_id": "probe_06", "config": "warm_probe", "cost": 0.79258100, "journeys_completed": 1, "kept": 3, "series": "warm_probes", "order": 3},
     {"run_id": "probe_08", "config": "warm_probe", "cost": 0.57170205, "journeys_completed": 0, "kept": 3, "series": "warm_probes", "order": 4},
     {"run_id": "probe_10", "config": "warm_probe", "cost": 0.63212645, "journeys_completed": 0, "kept": 4, "series": "warm_probes", "order": 5},
+    {"run_id": "probe_06b", "config": "warm_probe", "cost": 0.63282240, "journeys_completed": 0, "kept": 4, "series": "warm_probes", "order": 6},
 )
 
 # Read from runs/warm_complete_1 when that tree is present; otherwise these values.

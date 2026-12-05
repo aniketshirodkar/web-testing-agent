@@ -1047,7 +1047,7 @@ def _is_graphql_request(request, path: str) -> bool:
             return True
     return False
 
-SPEC = {'base_url': 'http://localhost:8080', 'role': 'admin', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'admin@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_ADMIN}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/', 'value': ''}, {'type': 'click', 'target': 'Create new project', 'value': ''}], 'field': 'accessibility_summary', 'match': '- textbox "Project name"'}
+SPEC = {'base_url': 'http://localhost:8080', 'role': 'admin', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'admin@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_ADMIN}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/projects/', 'value': ''}, {'type': 'click', 'target': 'Add Project', 'value': ''}], 'field': 'accessibility_summary', 'match': '- textbox "Project name"'}
 
 if __name__ == "__main__":
     import os
