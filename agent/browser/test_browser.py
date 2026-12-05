@@ -47,9 +47,10 @@ class FakeFrame:
 
 
 class FakeRequest:
-    def __init__(self, page, navigation: bool):
+    def __init__(self, page, navigation: bool, method: str = "GET"):
         self._page = page
         self._navigation = navigation
+        self.method = method
 
     @property
     def frame(self):
@@ -60,11 +61,11 @@ class FakeRequest:
 
 
 class FakeResponse:
-    def __init__(self, url: str, status: int, page, navigation: bool):
+    def __init__(self, url: str, status: int, page, navigation: bool, method: str = "GET"):
         self.url = url
         self.status = status
         self.frame = page.main_frame
-        self.request = FakeRequest(page, navigation)
+        self.request = FakeRequest(page, navigation, method)
 
 
 class FakeLocator:
@@ -263,8 +264,8 @@ class FakePage:
         for handler in self._listeners.get("console", []):
             handler(message)
 
-    def emit_response(self, url: str, status: int, navigation: bool = False):
-        response = FakeResponse(url, status, self, navigation)
+    def emit_response(self, url: str, status: int, navigation: bool = False, method: str = "GET"):
+        response = FakeResponse(url, status, self, navigation, method)
         for handler in self._listeners.get("response", []):
             handler(response)
 
@@ -661,6 +662,30 @@ class FakeSessionTests(unittest.TestCase):
         )
         self.assertEqual(self.session.do(_none())["console_errors"], [])
         self.assertEqual(self.session.do(_none())["failed_requests"], [])
+
+    def test_successful_issue_posts_are_recorded(self):
+        self.session.do(_none())
+        created = "http://localhost:8080/api/workspaces/qa/projects/x/issues/"
+        self.page.emit_response(created, 201, method="POST")
+        self.page.emit_response(created, 200, method="GET")
+        self.page.emit_response("http://localhost:8080/api/workspaces/qa/projects/x/work-items/", 200, method="PUT")
+        self.page.emit_response("https://cdn.example/issues/", 201, method="POST")
+        self.page.emit_response(created, 500, method="POST")
+        self.page.emit_response("http://localhost:8080/api/workspaces/qa/projects/x/cycles/", 201, method="POST")
+        obs = self.session.do(_none())
+        self.assertEqual(
+            obs["network_posts"],
+            [
+                {"url": created, "status": 201, "method": "POST"},
+                {
+                    "url": "http://localhost:8080/api/workspaces/qa/projects/x/work-items/",
+                    "status": 200,
+                    "method": "PUT",
+                },
+            ],
+        )
+        self.assertEqual(obs["failed_requests"], [{"url": created, "status": 500}])
+        self.assertNotIn("network_posts", self.session.do(_none()))
 
     def test_console_and_failed_request_caps(self):
         self.session.do(_none())

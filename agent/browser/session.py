@@ -73,6 +73,7 @@ _A11Y_LIMIT_BYTES = 8 * 1024
 _MAX_CONSOLE_ERRORS = 100
 _MAX_FAILED_REQUESTS = 100
 _MAX_BUFFER = 500
+_CREATE_POST_PATH = re.compile(r"/issues|/work-items", re.I)
 _MAX_WAIT_MS = 30_000
 _DEFAULT_WAIT_MS = 500
 _CONSOLE_TEXT_LIMIT = 2000
@@ -102,6 +103,12 @@ class FailedRequest(TypedDict):
     status: int
 
 
+class NetworkPost(TypedDict):
+    url: str
+    status: int
+    method: str
+
+
 class Observation(TypedDict):
     url: str
     status: int | None
@@ -110,6 +117,7 @@ class Observation(TypedDict):
     failed_requests: list[FailedRequest]
     accessibility_summary: str
     duration_ms: NotRequired[int]
+    network_posts: NotRequired[list[NetworkPost]]
 
 
 def validate_action(action: object) -> dict:
@@ -312,6 +320,7 @@ class BrowserSession:
         self._wired: set[int] = set()
         self._console: list[tuple[int | None, str]] = []
         self._failed: list[tuple[int | None, FailedRequest]] = []
+        self._posts: list[tuple[int | None, NetworkPost]] = []
         self._doc_status: dict[int, int | None] = {}
 
     @property
@@ -415,6 +424,7 @@ class BrowserSession:
         self._wired.clear()
         self._console.clear()
         self._failed.clear()
+        self._posts.clear()
         self._doc_status.clear()
 
     def __enter__(self) -> BrowserSession:
@@ -574,7 +584,7 @@ class BrowserSession:
     def _observe(self, page, status: int | None) -> Observation:
         screenshot = self._shoot(page)
         summary = self._accessibility(page)
-        console_errors, failed_requests = self._drain(page.context)
+        console_errors, failed_requests, network_posts = self._drain(page.context)
         crm = self._take_bucket(self._crm_events, page)
         journeys = self._take_bucket(self._journey_events, page)
         self._finished_ids.clear()
@@ -585,6 +595,7 @@ class BrowserSession:
             "console_errors": console_errors,
             "failed_requests": failed_requests,
             "accessibility_summary": summary,
+            **({"network_posts": network_posts} if network_posts else {}),
             **({"crm_events": crm} if crm is not None else {}),
             **({"journey_events": journeys} if journeys is not None else {}),
         }
@@ -658,7 +669,7 @@ class BrowserSession:
             text = ""
         return _truncate(text, _A11Y_LIMIT_BYTES)
 
-    def _drain(self, context) -> tuple[list[str], list[FailedRequest]]:
+    def _drain(self, context) -> tuple[list[str], list[FailedRequest], list[NetworkPost]]:
         context_id = id(context)
         console: list[str] = []
         kept_console: list[tuple[int | None, str]] = []
@@ -674,9 +685,19 @@ class BrowserSession:
                 failed.append({"url": item["url"], "status": item["status"]})
             else:
                 kept_failed.append((owner, item))
+        posts: list[NetworkPost] = []
+        kept_posts: list[tuple[int | None, NetworkPost]] = []
+        for owner, item in self._posts:
+            if owner == context_id or owner is None:
+                posts.append(
+                    {"url": item["url"], "status": item["status"], "method": item["method"]}
+                )
+            else:
+                kept_posts.append((owner, item))
         self._console = kept_console
         self._failed = kept_failed
-        return _cap_console(console), failed[:_MAX_FAILED_REQUESTS]
+        self._posts = kept_posts
+        return _cap_console(console), failed[:_MAX_FAILED_REQUESTS], posts[:_MAX_FAILED_REQUESTS]
 
     def _wire_page(self, page) -> None:
         if page is None:
@@ -804,15 +825,20 @@ class BrowserSession:
             return
         page = None
         navigation = False
+        method = "GET"
         try:
+            request = response.request
+            method = str(getattr(request, "method", None) or "GET").upper()
             frame = response.frame
             page = frame.page
-            navigation = bool(response.request.is_navigation_request()) and frame == page.main_frame
+            navigation = bool(request.is_navigation_request()) and frame == page.main_frame
         except Exception:
             navigation = False
         owner = _context_id(page)
         if status >= 400 and len(self._failed) < _MAX_BUFFER:
             self._failed.append((owner, {"url": url, "status": status}))
+        if _is_create_post(url, method, status, self.base_url) and len(self._posts) < _MAX_BUFFER:
+            self._posts.append((owner, {"url": url, "status": status, "method": method}))
         if navigation and owner is not None:
             self._doc_status[owner] = status
 
@@ -895,6 +921,17 @@ def _resolve_url(base_url: str, raw: str) -> str:
             (base.scheme, base.netloc) or "\\" in destination or target.username is not None):
         raise ValueError("Navigation must stay on the configured application origin")
     return destination
+
+
+def _is_create_post(url: str, method: str, status: int, base_url: str) -> bool:
+    """True for a same-origin POST/PUT that created a work item."""
+    if method not in {"POST", "PUT"} or status not in (200, 201):
+        return False
+    if not _CREATE_POST_PATH.search(url or ""):
+        return False
+    origin = urllib.parse.urlsplit(base_url)
+    target = urllib.parse.urlsplit(url)
+    return (target.scheme, target.netloc) == (origin.scheme, origin.netloc)
 
 
 def _parse_wait_ms(value) -> int:

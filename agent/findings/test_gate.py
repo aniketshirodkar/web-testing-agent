@@ -718,6 +718,88 @@ class ReplayGateTests(unittest.TestCase):
         self.assertTrue(any(row.get("type") == "click" and row.get("target") == "Create new project" for row in actions))
         self.assertEqual(actions[-1], {"type": "click", "target": "Create new project", "value": ""})
 
+    def test_double_save_replay_opens_new_work_item_and_clicks_save_twice(self):
+        from agent.findings.replay import make_replay
+
+        post = {
+            "url": "http://localhost:8080/api/workspaces/qa/projects/x/issues/",
+            "status": 201,
+            "method": "POST",
+        }
+        history = [
+            _history_step(1, "member", {"type": "type", "target": "Email", "value": "m@example.com"}),
+            _history_step(2, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "member", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_MEMBER}"}),
+            _history_step(4, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                5,
+                "member",
+                {"type": "click", "target": "New work item", "value": ""},
+                url="http://localhost:8080/qa/projects/x/issues/",
+            ),
+            _history_step(
+                6,
+                "member",
+                {"type": "type", "target": "Title", "value": "Dup item"},
+                url="http://localhost:8080/qa/projects/x/issues/",
+            ),
+            _history_step(
+                7,
+                "member",
+                {"type": "click", "target": "Save", "value": ""},
+                url="http://localhost:8080/qa/projects/x/issues/",
+                network_posts=[post],
+            ),
+            _history_step(
+                8,
+                "member",
+                {"type": "click", "target": "Save", "value": ""},
+                url="http://localhost:8080/qa/projects/x/issues/",
+                network_posts=[post],
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "double-click-save-creates-two-work-items",
+                "title": "Double-click Save created two work items",
+                "severity": "major",
+                "category": "idempotency",
+                "role": "member",
+                "account_email": "m@example.com",
+                "steps": ["Open New work item", "Click Save twice"],
+                "expected": "one row",
+                "actual": "two rows",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": [],
+                    "network": [str(post)],
+                    "trace_step_ids": [7, 8],
+                },
+                "replay_script": json.dumps(
+                    {
+                        "steps": [7, 8],
+                        "field": "network_posts",
+                        "contains": "/issues/",
+                        "duplicate_title": "Dup item",
+                        "unique_title": True,
+                    }
+                ),
+                "confidence": 0.9,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_replay(finding, history, "http://localhost:8080", directory)
+            spec = _spec_from_script(path)
+            source = Path(path).read_text(encoding="utf-8")
+        targets = [row.get("target") for row in spec["actions"]]
+        self.assertEqual(spec["field"], "network_posts")
+        self.assertTrue(spec.get("unique_title"))
+        self.assertIn("New work item", targets)
+        self.assertIn("Title", targets)
+        self.assertEqual(targets[-2:], ["Save", "Save"])
+        self.assertIn("el.click(); el.click();", source)
+        self.assertIn("names.count(title) >= 2", source)
+
 
 if __name__ == "__main__":
     unittest.main()
