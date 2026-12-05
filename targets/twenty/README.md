@@ -18,6 +18,8 @@ Trial emails and passwords: `targets/twenty/accounts.env` (gitignored). The same
 | Member | member@twenty.local | Built-in Member. Can create and edit records. |
 | Guest | guest@twenty.local | Custom Guest role: can see records, cannot create or edit them. |
 
+Signed-in pilots (`twenty_cold_2`, `twenty_policy_2`) exist. Journey credit is 0 so far because Twenty GraphQL `crm_events` did not fire. That wiring is being fixed in another worktree.
+
 ## Start / stop
 
 From this directory (`targets/twenty/`):
@@ -40,13 +42,13 @@ Compose project name is `twenty`. Containers: `twenty-server-1` (host port 3000)
 
 ## Runs
 
-The agent run uses the same entrypoint as Plane:
+The agent run uses the same entrypoint as Plane. Pass `--target twenty` and the Twenty brief. Do not give the agent `brief/product-brief.md`.
 
 ```bash
-python -m agent.run --memory-dir <store>
+python -m agent.run --target twenty --brief targets/twenty/product-brief.md --url http://localhost:3000 --mode cold --live
 ```
 
-Give the agent `targets/twenty/product-brief.md`. Do not give it `brief/product-brief.md`.
+`--target twenty` already defaults the brief to `targets/twenty/product-brief.md`. Caps stay $4 and 40 minutes.
 
 `agent/memory/` is code, not a store. Notes live in the directory you pass as `--memory-dir`. A store has two layers: `app/` (facts about one product) and `policy/` (testing tactics that may move). See `agent/memory/README.md`.
 
