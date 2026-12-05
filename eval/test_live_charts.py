@@ -153,6 +153,13 @@ class LiveChartsTest(unittest.TestCase):
         self.assertEqual(set(remaining_2["matched_seed_ids"]), {"seed-01", "seed-03"})
         self.assertAlmostEqual(remaining_2["recall"], 0.2)
         self.assertEqual(remaining_2["kept"], 2)
+        self.assertEqual(rows["warm_v2_n1"]["matched_seed_ids"], ["seed-01"])
+        self.assertEqual(rows["warm_v2_n2"]["matched_seed_ids"], [])
+        self.assertEqual(set(rows["warm_v2_n3"]["matched_seed_ids"]), {"seed-01", "seed-03", "seed-09"})
+        self.assertNotIn("seed-02", set(rows["warm_v2_n1"]["matched_seed_ids"] + rows["warm_v2_n2"]["matched_seed_ids"] + rows["warm_v2_n3"]["matched_seed_ids"]))
+        v2_series = next(bucket for bucket in unique_matched_series(default_runs()) if bucket["series"] == "v2_warm_memory")
+        self.assertEqual([row["run_id"] for row in v2_series["rows"]], ["warm_v2_n1", "warm_v2_n2", "warm_v2_n3"])
+        self.assertEqual([row["unique_matched"] for row in v2_series["rows"]], [1, 1, 3])
 
     def test_matched_seeds_require_kept_reproduced_seeded(self):
         triage = {

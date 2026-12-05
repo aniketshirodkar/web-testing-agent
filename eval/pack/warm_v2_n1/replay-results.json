@@ -1,0 +1,17 @@
+[
+  {
+    "id": "your-work-404",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "apollo-pages-500",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "copy-work-item-id-console",
+    "verdict": "absent",
+    "reason": "exit_0"
+  }
+]

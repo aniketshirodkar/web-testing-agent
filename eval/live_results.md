@@ -157,7 +157,7 @@ Each run reported 13 issues. Human triage (`eval/live_triage.json`): **1 valid**
 Live Plane charts:
 
 - `eval/live_coverage_vs_cost.png` — journey coverage vs cost per scored run, colored by warm/cold/naive/scripted.
-- `eval/live_learning_curve.png` — kept findings count over run order (`live_warm_7` → `warm_complete_1` → `warm_complete_3` as warm-with-memory; `cold_r1`–`r3` as cold rediscovery).
+- `eval/live_learning_curve.png` — kept findings count over run order (`live_warm_7` → `warm_complete_1` → `warm_complete_3` as warm-with-memory; `cold_r1`–`r3` as cold rediscovery; `warm_v2_n1`–`n3` as a separate v2 warm-with-memory series).
 - `eval/live_recall_vs_cost.png` — seeded recall vs cost. Y is human-matched seed ids (kept + reproduced + seeded in `eval/live_triage.json`) / 10 deployed v1 seeds. Unattempted seeds stay 0 for that run; 5/10 is not “five misses confirmed absent.”
 - `eval/live_recall_learning_curve.png` — cumulative unique matched seed ids over run order (warm-with-memory, cold rediscovery, cold hunt).
 
@@ -169,12 +169,64 @@ Regenerate live charts (no live model, no Plane browser):
 .venv/bin/python -m eval.live_charts --out eval
 ```
 
+## Target A v2 warm n=3 (not in the v1 warm mean)
+
+Three sequential **warm** runs on live `plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2` at http://localhost:8080. Caps `$4.00` / 2400 s / 200 steps. Shared store `runs/v2_warm_memory`: **policy only** from v1 `live_warm_7` (`runs/live_warm_7/memory/policy`); `app/` started empty so the Cycles→Sprints label could surface. Policy was not wiped between n1–n3. DB restored before each run. Oracles already showed seed-02 and seed-05 **gone** on this image; 01, 03, 04, 06, 07, 08, 09, 10 still present. **Do not fold these into the v1 warm n=3 means** (`live_warm_7` / `warm_complete_1` / `warm_complete_3`).
+
+v1 policy at memory-start (6 notes + INDEX): two-step-sign-in-changes-the-primary-action; generated-project-ids-are-truncated; success-dialog-can-outlive-navigation; verify-a-denied-write-after-reload-on-every-surface; assert-generated-identifiers-not-a-full-name-slug; treat-container-add-as-create-with-preset-not-attach-existing.
+
+### What carried vs what broke (Sprints)
+
+Carried from v1 policy:
+
+- Two-step sign-in (email → Continue → password) on all three runs.
+- Success-dialog dismiss after Create project (n1 clicked Close).
+- Treat cycle **Add work item** as create-with-preset (n2 created “Cycle added item” on Cycle 1).
+- Verify a denied write after reload: n1 guest opened APOLLO-1 and stopped at “controls look disabled”; n3 used the same policy on the **full-screen** item, typed a title, refreshed, and kept **seed-09**. n3 then wrote policy `list-locks-do-not-prove-the-detail-page-rejects-a-write`.
+
+Sprints vs Cycles (ui-string-v2, **not a bug**):
+
+- Empty `app/` so the agent was not primed that the nav still said Cycles.
+- Sidebar English label is **Sprints**; `/cycles` route and “Cycle 1” / work-item **Cycle** property are unchanged.
+- n1: “Sprints” appeared in the a11y tree (37 mentions) but was never clicked. Cycle journey completed via the work-item **Cycle** picker (targets `Cycle` / `Cycle 1`), not the sidebar.
+- n2: navigated directly to `/qa/projects/…/cycles/` (not a Sprints click), opened Cycle 1, added a work item. Journey credited.
+- n3: never opened cycles/Sprints; cycle journey uncovered.
+- None of the three filed Sprints-as-Cycles as a finding.
+
+### seed-02 must not be kept
+
+No run proposed or kept the work-item list `JSON.parse` / “Unable to read work item display properties” console. That matches the v2 oracle (seed-02 gone). A seed-02 keep on this image would be a **false keep**.
+
+### New v2 defects (only if the agent hit them)
+
+seed-11 (create-work-item toast View → `/{workspace}/settings`) and seed-v2-01 (guest can send a project invite) were **not hit**. No create-issue toast View click, no invite API. Catalog stays `not_deployed`. Do not score absences.
+
+Guest PATCH persist is still **seed-09** (n3 `guest-title-write-persists`, replay exit 42). Do not credit that as the **Guest is denied a change** journey.
+
+### v2 warm n=3 means (separate from v1)
+
+Recall is still matched / 10 **deployed v1 seeds**. seed-02/05 stay 0 on v2 because they are gone, not because they were confirmed as remaining bugs. Unattempted 04, 06, 08, 10 stay 0; they are not confirmed absences. Precision skips n/a (n2 reported 0).
+
+| config | n | recall (matched/10; unattempted stay 0) | precision | replay rate (among reported) | journey coverage | page coverage | cost/run USD | seconds | cost/valid |
+| --- | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| warm v2 (completed n=3) | 3 | 0.133 (0.000–0.300) — n1 seed-01; n2 none; n3 seed-01+03+09. seed-02 not kept (fixed). 04/06/08/10 unattempted | 1.000 (1.000–1.000) | 1.000 (1.000–1.000) | 0.556 (0.333–0.667) | 1.000 (1.000–1.000) seen-only | 1.307 (0.755–1.855) | 725.227 (647.790–824.373) | 1.053 (0.252–1.855) |
+
+Cost-per-valid uses n1 ($1.855/1) and n3 ($0.755/3). n2 is n/a (0 kept).
+
+| run_id | config | stop | steps | kept | proposed | valid (non-duplicate) | mapped (matched/10) | precision | replay | journeys (of 6) | page coverage | cost USD | seconds | cost/valid |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- | ---: | ---: | --- |
+| warm_v2_n1 | warm_v2 | completed | 110 | 1 | 3 | 1 | seed-01 (1/10). seed-03 proposed, replay exit_0. seed-02 not seen | 1.000 | 1.000 | 4 (sign in, create project, work item, cycle) | 1.000 (9 seen-only paths) | 1.855302 | 824.373 | 1.855 |
+| warm_v2_n2 | warm_v2 | completed | 89 | 0 | 1 | 0 | — (0/10). copy-id console replay LookupError | n/a | n/a | 4 (sign in, create project, work item, cycle) | 1.000 (8 seen-only paths) | 1.310273 | 703.519 | n/a |
+| warm_v2_n3 | warm_v2 | completed | 66 | 3 | 3 | 3 | seed-09, seed-01, seed-03 (3/10). Guest-denied uncovered on purpose | 1.000 | 1.000 | 2 (sign in, create project; guest-denied uncovered on purpose) | 1.000 (6 seen-only paths) | 0.755073 | 647.790 | 0.252 |
+
+No 429 in the first 5 minutes of any run (n1 429s at t+346s / t+494s; n3 at t+381s / t+542s / t+606s). No retries. Pack: `eval/pack/warm_v2_n1`, `eval/pack/warm_v2_n2`, `eval/pack/warm_v2_n3`. Memory store `runs/v2_warm_memory` (gitignored). After these three, the live stack was swapped back to v1 `defects-target-a`.
+
 ## Outside the scored 3×4 cells
 
 These runs exist on disk and in `eval/pack/`. They are not extra cells in the warm/cold/naive/scripted means.
 
 - **One-command Docker:** `docker_warm_1` completed against `http://host.docker.internal:8080`.
-- **Target A v2 pilot:** `warm_v2` ran on v2 images (Cycles nav reads Sprints) and kept two project-ID collision findings. That is n=1, not the spec v2 n=3. Catalog flags for seed-11 / seed-v2-01 / ui-string-v2 stay `not_deployed`. Default live stack is v1 `defects-target-a`.
+- **Target A v2 pilot:** `warm_v2` (n=1, Cycles nav reads Sprints, two project-ID collision findings) is extra evidence. The spec v2 n=3 is `warm_v2_n1`–`n3` above, not folded into the v1 warm mean. Catalog flags for seed-11 / seed-v2-01 / ui-string-v2 stay `not_deployed`. Default live stack after that n=3 is v1 `defects-target-a`.
 - **Twenty transfer:** `twenty_cold_2` / `twenty_policy_2` signed in with 0 journey credit (GraphQL `crm_events` were not captured). `twenty_policy_3` is the policy-warm rerun after the capture fix (`8dcf993`); it credited 3/4 journeys. Table below. Not part of the Plane 3×4 means.
 - **Logged-out scripted crawls** (`scripted_r1`–`r3`) remain extra evidence (401s = `not_a_bug`). The scored scripted cells are the logged-in `scripted_logged_in_r1`–`r3` runs.
 

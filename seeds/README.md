@@ -4,9 +4,9 @@ Ground truth for the black-box trial. The agent under test must not be given thi
 
 `catalog.yaml` lists **12** entries under `seeds`. seed-01 through seed-10 and the seed-12 decoy are `status: deployed` on the v1 image tags. Catalog flags remain the source of truth for deploy status on those tags.
 
-Live `web` and `api` currently use `plane-frontend:defects-target-a-v2` and `plane-backend:defects-target-a-v2` after the Wave 3 oracle swap. Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`.
+Default live `web` and `api` are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` (v1) after the Target A v2 warm n=3. Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`. v2 tags still exist.
 
-The Plane branch `defects/target-a-v2` is the v2 source. v2 extras (seed-11, seed-v2-01, Cycles→Sprints) stay `not_deployed` in the catalog because they have no oracles. The running v2 images include those patches. Cycles nav reads Sprints; that is not a bug.
+The Plane branch `defects/target-a-v2` is the v2 source. v2 extras (seed-11, seed-v2-01, Cycles→Sprints) stay `not_deployed` in the catalog because they have no oracles. Cycles nav reads Sprints on the v2 image; that is not a bug.
 
 ## What is in v1
 
@@ -35,7 +35,7 @@ Scripts were run once against http://localhost:8080 after the v1 image swap, the
 
 ### v2 check (`defects-target-a-v2`)
 
-Scripts were run against http://localhost:8080 after swapping live `web`/`api` to `plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2`. The clean snapshot was restored before the suite, after seed-06, and after the suite. This is oracles only; there is no v2 n=3 warm in this check. Full table: `eval/pack/notes/v2_oracle_notes.md`.
+Scripts were run against http://localhost:8080 after swapping live `web`/`api` to `plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2`. The clean snapshot was restored before the suite, after seed-06, and after the suite. Oracles only; the later v2 warm n=3 is `warm_v2_n1`–`n3` in `eval/live_results.md`. Full oracle table: `eval/pack/notes/v2_oracle_notes.md`.
 
 | Script | Exit | Meaning |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Scripts were run against http://localhost:8080 after swapping live `web`/`api` t
 
 ## What the v2 source adds
 
-These are in `defects/target-a-v2`. Catalog status is `not_deployed` (no oracles). Live web/api are currently the v2 image tags, so the patches are in the running containers.
+These are in `defects/target-a-v2`. Catalog status is `not_deployed` (no oracles). They were in the running containers during the v2 oracle check and v2 warm n=3; the default live stack is v1 again.
 
 - **seed-11** (`release: v2`, `status: not_deployed`). The success toast in `apps/web/components/issues/create-issue-toast-action-items.tsx` points the View action at `/{workspace}/settings` instead of the new work item.
 - **seed-v2-01** (`v2_extra`, `release: v2`, `status: not_deployed`). `ProjectInvitationsViewset.create` in `apps/api/plane/app/views/project/invite.py` allows `ROLE.GUEST`, so a project guest can create an invitation.
@@ -77,7 +77,7 @@ seed-04 and seed-06 need Playwright (`playwright` Python package and Chromium). 
 
 ## Building and swapping images
 
-Do not do this as part of seeding. Live containers are currently on v2 `defects-target-a-v2` after the Wave 3 oracle swap. v1 tags remain `defects-target-a`. Catalog `not_deployed` flags for v2 extras remain the source of truth (no oracles). Leave the stack on v2 for a later warm; do not swap back here.
+Do not do this as part of seeding. Default live containers are v1 `defects-target-a` after the v2 warm n=3. v2 tags remain `defects-target-a-v2`. Catalog `not_deployed` flags for v2 extras remain the source of truth (no oracles).
 
 Patches are only in the web app and the API. There is no migration. `archive_in` lost a Python validator, not a database constraint. Leave proxy, space, admin, live, Postgres, Redis, RabbitMQ, and MinIO alone. Leave `worker`, `beat-worker`, and `migrator` on `makeplane/plane-backend:v1.5.1`. They do not serve these bugs.
 

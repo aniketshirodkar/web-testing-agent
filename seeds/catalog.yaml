@@ -2,8 +2,8 @@
 # `seeds` has 12 entries. seed-02 and seed-05 are fixed in the v2 source (fixed_in: v2).
 # seed-11 and v2_extra are release: v2 and are in the defects/target-a-v2 source.
 # v1 seeds seed-01 through seed-10 and the seed-12 decoy are status deployed
-# on the v1 image tags. Live web/api are currently defects-target-a-v2.
-# seed-02 and seed-05 oracles exited 0 on that live stack (fixed_in: v2).
+# on the v1 image tags. Default live web/api are defects-target-a (v1) after the v2 warm n=3.
+# seed-02 and seed-05 oracles exited 0 on the v2 live stack (fixed_in: v2).
 # seed-11, seed-v2-01, and ui-string-v2 stay not_deployed (no oracles).
 
 seeds:
@@ -31,7 +31,7 @@ seeds:
     release: v1
     fixed_in: v2
     status: deployed
-    note: Fixed in v2 on defects/target-a-v2. The empty localStorage JSON.parse was removed. Status stays deployed because the v1 image still has the bug. Live stack is plane-frontend:defects-target-a-v2; seed_02_console_error.py exited 0.
+    note: Fixed in v2 on defects/target-a-v2. The empty localStorage JSON.parse was removed. Status stays deployed because the v1 image still has the bug. On the v2 live stack, seed_02_console_error.py exited 0. Default live stack is v1 again after warm n=3.
     expected: Opening a project's work item list does not log a console error.
     actual: Fixed in v2 source. Opening a project's work item list does not JSON.parse an empty localStorage value and does not log "Unable to read work item display properties". Previously the page did, while the list still rendered.
     patch: apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/page.tsx
@@ -76,7 +76,7 @@ seeds:
     release: v1
     fixed_in: v2
     status: deployed
-    note: Fixed in v2 on defects/target-a-v2. MinValueValidator(0) is back on archive_in, and the customize-months field has min 1 again. Status stays deployed because the v1 image still has the bug. Live stack is plane-backend:defects-target-a-v2; seed_05_negative_archive.py exited 0.
+    note: Fixed in v2 on defects/target-a-v2. MinValueValidator(0) is back on archive_in, and the customize-months field has min 1 again. Status stays deployed because the v1 image still has the bug. On the v2 live stack, seed_05_negative_archive.py exited 0. Default live stack is v1 again after warm n=3.
     expected: Project archive_in is rejected when it is below 0. The customize-months form blocks it, and the API rejects it.
     actual: Fixed in v2 source. archive_in again rejects values below 0, and the customize-months field has a minimum of 1. Previously the field had no minimum and the model saved archive_in=-1. Auto-close still requires 1 to 12.
     patch:

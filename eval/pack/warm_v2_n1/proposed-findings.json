@@ -1,0 +1,98 @@
+[
+  {
+    "id": "your-work-404",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com",
+      "3. In workspace qa, click Your work in the main sidebar"
+    ],
+    "expected": "Your work opens the signed-in member's work/profile page.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and shows Oops! Something went wrong with a page-not-found message. Sidebar Your work uses /profiles/ (plural) while profile links elsewhere use /profile/ (singular).",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "{\"steps\":[2,7],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "apollo-pages-500",
+    "title": "Apollo Pages API returns 500 Internal Server Error",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com",
+      "3. Open project Apollo",
+      "4. Open Pages from the project sidebar"
+    ],
+    "expected": "Pages loads without server errors, or shows a clear error if the request fails.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returns 500 Internal Server Error. The Pages surface still shows the empty Create your first Page marketing state instead of an error.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/010.png",
+        "shots/011.png",
+        "shots/012.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        11,
+        12,
+        13,
+        21
+      ]
+    },
+    "replay_script": "{\"steps\":[2,11],\"field\":\"failed_requests\",\"contains\":\"/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "copy-work-item-id-console",
+    "title": "Opening a work item peek view logs Failed to copy work item ID",
+    "severity": "minor",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as admin@example.com",
+      "3. Open Apollo work items",
+      "4. Click APOLLO-5 to open the peek view"
+    ],
+    "expected": "Opening a work item does not throw console errors, and copy-ID succeeds or fails with a visible message.",
+    "actual": "Opening the peek view logs Failed to copy work item ID for admin on APOLLO-5 and again for guest on APOLLO-1. No success or failure toast is shown.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/063.png",
+        "shots/081.png"
+      ],
+      "console": [
+        "Failed to copy work item ID"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        65,
+        83
+      ]
+    },
+    "replay_script": "{\"steps\":[64,65],\"field\":\"console_errors\",\"contains\":\"Failed to copy work item ID\"}",
+    "confidence": 0.72
+  }
+]

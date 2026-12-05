@@ -48,6 +48,7 @@ SERIES_LABELS = {
     "warm_memory": "warm-with-memory",
     "cold_rediscovery": "cold rediscovery",
     "cold_hunt": "cold hunt",
+    "v2_warm_memory": "v2 warm-with-memory",
 }
 
 # Scored runs from eval/live_results.md and matching pack/*/run.json
@@ -74,6 +75,10 @@ SCORED_RUNS = (
     {"run_id": "scripted_logged_in_r1", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 1, "matched_seed_ids": ["seed-02"]},
     {"run_id": "scripted_logged_in_r2", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 1, "matched_seed_ids": ["seed-02"]},
     {"run_id": "scripted_logged_in_r3", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 1, "matched_seed_ids": ["seed-02"]},
+    # Target A v2 warm n=3. Separate config/series so these are not folded into v1 warm means.
+    {"run_id": "warm_v2_n1", "config": "warm_v2", "cost": 1.85530205, "journeys_completed": 4, "kept": 1, "series": "v2_warm_memory", "order": 1},
+    {"run_id": "warm_v2_n2", "config": "warm_v2", "cost": 1.31027335, "journeys_completed": 4, "kept": 0, "series": "v2_warm_memory", "order": 2},
+    {"run_id": "warm_v2_n3", "config": "warm_v2", "cost": 0.75507310, "journeys_completed": 2, "kept": 3, "series": "v2_warm_memory", "order": 3},
 )
 
 # Read from runs/warm_complete_1 when that tree is present; otherwise these values.
@@ -355,14 +360,15 @@ def _write_matplotlib_charts(out_dir, rows):
     annotate = {
         "warm_memory": {"xytext": (-8, 9), "ha": "right", "va": "bottom"},
         "cold_rediscovery": {"xytext": (8, -11), "ha": "left", "va": "top"},
+        "v2_warm_memory": {"xytext": (8, 9), "ha": "left", "va": "bottom"},
     }
     for position, bucket in enumerate(groups):
         xs = [row["order"] for row in bucket["rows"]]
         ys = [row["kept"] for row in bucket["rows"]]
         ymax = max([ymax, *ys], default=0)
         name = bucket["series"]
-        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
-        marker = "o" if name == "warm_memory" else "s"
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else "warm_v2" if name == "v2_warm_memory" else name
+        marker = "o" if name in ("warm_memory", "v2_warm_memory") else "s"
         axis.plot(
             xs,
             ys,
@@ -431,14 +437,15 @@ def _write_matplotlib_charts(out_dir, rows):
         "warm_memory": {"xytext": (-8, 9), "ha": "right", "va": "bottom"},
         "cold_rediscovery": {"xytext": (8, -11), "ha": "left", "va": "top"},
         "cold_hunt": {"xytext": (8, 9), "ha": "left", "va": "bottom"},
+        "v2_warm_memory": {"xytext": (-8, -11), "ha": "right", "va": "top"},
     }
     for position, bucket in enumerate(groups):
         xs = [row["order"] for row in bucket["rows"]]
         ys = [row["unique_matched"] for row in bucket["rows"]]
         ymax = max([ymax, *ys], default=0)
         name = bucket["series"]
-        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
-        marker = "o" if name == "warm_memory" else "s"
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else "warm_v2" if name == "v2_warm_memory" else name
+        marker = "o" if name in ("warm_memory", "v2_warm_memory") else "s"
         axis.plot(
             xs,
             ys,
@@ -684,7 +691,7 @@ def _write_stdlib_charts(out_dir, rows):
     legend_y = 60
     for position, bucket in enumerate(groups):
         name = bucket["series"]
-        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else "warm_v2" if name == "v2_warm_memory" else name
         color = _color_for(color_key, position)
         pts = [(_map(row["order"], x_lo, x_hi, left, right), _map(row["kept"], y_lo, y_hi, bottom, top), row) for row in bucket["rows"]]
         for (x0, y0, _row0), (x1, y1, _row1) in zip(pts, pts[1:]):
@@ -772,7 +779,7 @@ def _write_stdlib_charts(out_dir, rows):
     legend_y = 60
     for position, bucket in enumerate(groups):
         name = bucket["series"]
-        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else "warm_v2" if name == "v2_warm_memory" else name
         color = _color_for(color_key, position)
         pts = [(_map(row["order"], x_lo, x_hi, left, right), _map(row["unique_matched"], y_lo, y_hi, bottom, top), row) for row in bucket["rows"]]
         for (x0, y0, _row0), (x1, y1, _row1) in zip(pts, pts[1:]):

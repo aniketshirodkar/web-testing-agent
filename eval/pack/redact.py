@@ -46,6 +46,9 @@ RUN_IDS = (
     "twenty_cold_2",
     "twenty_policy_2",
     "twenty_policy_3",
+    "warm_v2_n1",
+    "warm_v2_n2",
+    "warm_v2_n3",
 )
 RUN_TEXT_FILES = (
     "trace.jsonl",

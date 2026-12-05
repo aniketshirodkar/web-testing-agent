@@ -126,7 +126,7 @@ Open http://localhost:8765/viewer/. Under **Run folder with screenshots**, choos
 
 ## Target A v2 and Twenty
 
-Default live stack is v1 `defects-target-a`. v2 images exist and can be swapped; `warm_v2` was a pilot (Cycles nav reads Sprints; two project-ID collision findings). Catalog flags for v2 extras stay `not_deployed`.
+Default live stack is v1 `defects-target-a` after the v2 warm n=3 (`warm_v2_n1`–`n3`). v2 images exist and can be swapped. An earlier `warm_v2` pilot (Cycles nav reads Sprints; two project-ID collision findings) is extra n=1. Catalog flags for v2 extras stay `not_deployed`.
 
 Twenty CRM is a second target at http://localhost:3000. Do not `docker compose down` Plane.
 
@@ -150,7 +150,7 @@ Signed-in Twenty pilots exist. Journey credit is 0 so far (coverage wiring is be
 
 - Seeded recall is not a clean 10/10. Demonstrated kept and replayed: seed-01, 02, 03, 07, 09 (`hunt_v1` plus warm runs). Remaining unkept / unattempted: seed-04, 05, 06, 08, 10. seed-12 is a decoy.
 - Spec recall-vs-cost charts are still fixtures (`eval/recall_vs_cost.png`, `eval/learning_curve.png` from `eval/fixtures/sample_runs.json`). Live plots are journey coverage and kept-finding counts, not matched/10 recall.
-- Target A v2 is a single `warm_v2` pilot, not v2 n=3.
+- Target A v2 warm n=3 is `warm_v2_n1`–`n3` (not folded into the v1 warm mean). `warm_v2` remains an extra n=1 pilot.
 - Twenty signed in; journey credit is still 0.
 - Scored scripted cells `r1`–`r3` are the logged-out crawls. Logged-in member crawls exist as extra evidence, not as the replacement scored cell.
 - `python -m eval.matrix --execute` returns `NOT_RUN` by design. The scoring path accepts recorded, triaged runs.

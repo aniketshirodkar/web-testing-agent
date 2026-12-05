@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1–r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1–r3 stay extra evidence; 401s are not_a_bug.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1\u2013r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1\u2013r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1\u2013n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean.",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -867,6 +867,69 @@
       "reproduced": false,
       "reason": "same unlabeled hidden input pattern on /qa/workspace-views/all-issues/",
       "duplicate_of": "scripted_logged_in_r3/issue-1"
+    },
+    {
+      "finding_id": "your-work-404",
+      "run_id": "warm_v2_n1",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work opens /qa/profiles/ and 404s on v2. Replay exit 42. seed-02 JSON.parse was not observed (fixed on v2). Do not keep seed-02 on this image."
+    },
+    {
+      "finding_id": "apollo-pages-500",
+      "run_id": "warm_v2_n1",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed Pages API 500; replay absent (exit_0); not in findings.json"
+    },
+    {
+      "finding_id": "copy-work-item-id-console",
+      "run_id": "warm_v2_n1",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed Failed to copy work item ID console; replay absent (exit_0); not in findings.json; not a planted seed"
+    },
+    {
+      "finding_id": "work-item-peek-copy-id-fails",
+      "run_id": "warm_v2_n2",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed peek copy-id console; replay inconclusive (LookupError); not in findings.json; 0 kept this run"
+    },
+    {
+      "finding_id": "guest-title-write-persists",
+      "run_id": "warm_v2_n3",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest saved a title change on the full-screen item; activity recorded QA Guest set the name. Replay exit 42. Guest PATCH persist is still seed-09 on v2. Coverage cell Guest is denied a change stays uncovered because the denial failed."
+    },
+    {
+      "finding_id": "your-work-not-found",
+      "run_id": "warm_v2_n3",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work 404 on /qa/profiles/. Replay exit 42. Same seed-01 as n1."
+    },
+    {
+      "finding_id": "apollo-pages-500",
+      "run_id": "warm_v2_n3",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay exit 42. Same seed-03 proposed-but-dropped on n1."
     }
   ]
 }

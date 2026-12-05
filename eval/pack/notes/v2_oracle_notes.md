@@ -50,6 +50,6 @@ New in v2 source / live v2 images, **no oracle** (catalog `status: not_deployed`
 
 Catalog `deployed` flags for seed-02/05 stay on the v1 image tags. Notes record that the running app is v2 and those two oracles exited 0.
 
-## Not done
+## Later
 
-No v2 warm ×3. No swap back to v1. Stack remains on `defects-target-a-v2`.
+v2 warm n=3 is `warm_v2_n1`–`n3` in `eval/live_results.md`. After those runs the live stack was swapped back to v1 `defects-target-a`.

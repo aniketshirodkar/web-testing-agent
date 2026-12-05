@@ -1,0 +1,29 @@
+[
+  {
+    "id": "your-work-404",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com",
+      "3. In workspace qa, click Your work in the main sidebar"
+    ],
+    "expected": "Your work opens the signed-in member's work/profile page.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and shows Oops! Something went wrong with a page-not-found message. Sidebar Your work uses /profiles/ (plural) while profile links elsewhere use /profile/ (singular).",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "replays/your-work-404.py",
+    "confidence": 0.95
+  }
+]

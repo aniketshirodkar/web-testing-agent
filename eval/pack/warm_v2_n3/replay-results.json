@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-title-write-persists",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "your-work-not-found",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "apollo-pages-500",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

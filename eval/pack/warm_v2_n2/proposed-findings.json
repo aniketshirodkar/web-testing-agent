@@ -1,0 +1,38 @@
+[
+  {
+    "id": "work-item-peek-copy-id-fails",
+    "title": "Opening a work item logs \u201cFailed to copy work item ID\u201d",
+    "severity": "minor",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/",
+      "2. Enter admin@example.com in Email",
+      "3. Click Continue",
+      "4. Enter the workspace admin password in Password",
+      "5. Click Go to workspace",
+      "6. Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+      "7. Click the APOLLO-4 identifier",
+      "8. Click APOLLO-4 again to open the peek view"
+    ],
+    "expected": "Opening a work item should not fail clipboard copy or write a console error.",
+    "actual": "Peek view opens, but the console reports Failed to copy work item ID. The same error occurred for guest@example.com on APOLLO-3.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/042.png",
+        "shots/011.png"
+      ],
+      "console": [
+        "Failed to copy work item ID"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        44,
+        13
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,5,6,7,8],\"field\":\"console_errors\",\"contains\":\"Failed to copy work item ID\"}",
+    "confidence": 0.86
+  }
+]

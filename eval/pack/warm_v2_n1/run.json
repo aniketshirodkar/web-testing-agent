@@ -1,0 +1,34 @@
+{
+  "run_id": "warm_v2_n1",
+  "journeys_defined": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle",
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Add a work item to a cycle"
+  ],
+  "seconds": 824.3729776670225,
+  "cost": 1.85530205,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:8080/",
+    "http://localhost:8080/qa/",
+    "http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/",
+    "http://localhost:8080/qa/projects/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/",
+    "http://localhost:8080/qa/projects/d396a803-7b7c-4570-b6be-3433ea20fb11/issues/",
+    "http://localhost:8080/qa/settings/projects/d396a803-7b7c-4570-b6be-3433ea20fb11/",
+    "http://localhost:8080/qa/settings/projects/d396a803-7b7c-4570-b6be-3433ea20fb11/automations/"
+  ]
+}
