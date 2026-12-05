@@ -213,12 +213,20 @@ class _Locator:
 
     def fill(self, value, **kwargs):
         self.page.fills.append((self.selector, value))
+        self.page.events.append(("fill", self.selector, value))
 
     def click(self, **kwargs):
         self.page.clicks.append(("locator", self.selector))
+        self.page.events.append(("click", self.selector))
 
     def press(self, key, **kwargs):
         self.page.presses.append((self.selector, key))
+
+    def evaluate(self, script, value=None, **kwargs):
+        return "set"
+
+    def count(self):
+        return 1
 
 
 class _API:
@@ -243,12 +251,14 @@ class _Page:
         self.gotos = []
         self.closed = False
         self.request = None
+        self.events = []
 
     def on(self, event, handler):
         self.handlers.setdefault(event, []).append(handler)
 
     def goto(self, url, **kwargs):
         self.gotos.append(url)
+        self.events.append("goto")
         if url not in self.pages:
             raise AssertionError(url)
         self.url = url
@@ -268,7 +278,19 @@ class _Page:
     def locator(self, selector):
         return _Locator(self, selector)
 
+    def get_by_label(self, name, **kwargs):
+        return _Locator(self, f"label:{name}")
+
+    def get_by_role(self, role, name=None, **kwargs):
+        return _Locator(self, f"role:{role}:{name}")
+
+    def wait_for_url(self, url, **kwargs):
+        self.events.append(("wait_for_url", url))
+        if callable(url):
+            url(self.url)
+
     def evaluate(self, script):
+        self.events.append("evaluate")
         lowered = script.lower()
         if ".click(" in lowered or ".submit(" in lowered:
             raise AssertionError("evaluate tried to click or submit")
@@ -568,6 +590,43 @@ class BrowserCrawlTest(unittest.TestCase):
         owned.close.assert_called_once()
         runner.stop.assert_called_once()
 
+    def test_login_fills_and_clicks_before_collecting_links(self):
+        page = _Page({
+            START: {
+                "status": 200,
+                "dom": _empty_dom(links=[OTHER], text_fields=[{
+                    "selector": 'input[name="title"]',
+                    "name": "title",
+                    "type": "text",
+                    "value": "",
+                }]),
+            },
+            OTHER: {"status": 200, "dom": _empty_dom()},
+        })
+        findings = crawl_browser(
+            START,
+            browser=_Browser(page),
+            email="member@example.test",
+            password="dummy-password",
+        )
+        json.dumps(findings)
+        self.assertIn(("label:Email", "member@example.test"), page.fills)
+        self.assertIn(("label:Password", "dummy-password"), page.fills)
+        self.assertIn(("locator", "role:button:Continue"), page.clicks)
+        self.assertIn(("locator", "role:button:Go to workspace"), page.clicks)
+        self.assertIn("evaluate", page.events)
+        self.assertLess(page.events.index(("fill", "label:Email", "member@example.test")), page.events.index("evaluate"))
+        self.assertLess(page.events.index(("click", "role:button:Continue")), page.events.index("evaluate"))
+        self.assertLess(
+            page.events.index(("fill", "label:Password", "dummy-password")),
+            page.events.index("evaluate"),
+        )
+        self.assertLess(
+            page.events.index(("click", "role:button:Go to workspace")),
+            page.events.index("evaluate"),
+        )
+        self.assertEqual(page.gotos, [START, OTHER])
+
     def test_cli_keeps_urllib_unless_browser_is_set(self):
         stdout = io.StringIO()
         with redirect_stdout(stdout):
@@ -599,6 +658,24 @@ class BrowserCrawlTest(unittest.TestCase):
             "http://fixture.test/index.html",
             page_limit=3,
             depth_limit=1,
+        )
+
+        with mock.patch("baselines.scripted.crawl.crawl", return_value=[]) as crawled, \
+                mock.patch("baselines.scripted.crawl.crawl_browser", return_value=[]) as browsed, \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(main([
+                "http://fixture.test/index.html",
+                "--browser",
+                "--email", "member@example.test",
+                "--password", "dummy-password",
+            ]), 0)
+        crawled.assert_not_called()
+        browsed.assert_called_once_with(
+            "http://fixture.test/index.html",
+            page_limit=8,
+            depth_limit=5,
+            email="member@example.test",
+            password="dummy-password",
         )
 
         with self.assertRaises(SystemExit):

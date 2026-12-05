@@ -10,6 +10,7 @@ Same-origin links only. depth_limit counts the start page as depth 0.
 Folder mode does not use a browser or the network. URL mode fetches
 HTML with urllib unless a fetcher is injected. Tests use the folder.
 Default for an http URL stays urllib; pass --browser to force Playwright (the matrix does).
+With --browser, --email and --password sign in after the first page load, then the crawl starts.
 """
 
 from __future__ import annotations
@@ -463,7 +464,26 @@ def crawl(source, depth_limit=5, fetcher=None):
 _GOTO_TIMEOUT_MS = 30_000
 _SETTLE_TIMEOUT_MS = 3_000
 _FILL_TIMEOUT_MS = 5_000
+_LOGIN_TIMEOUT_MS = 15_000
 _CONSOLE_TEXT_LIMIT = 2_000
+
+# React keeps a value tracker on inputs. fill() paints the DOM; the native
+# setter plus input/change events is what enables the Continue button.
+_LOGIN_VALUE_JS = """(el, value) => {
+  const field = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+  if (!field) return "skipped";
+  const proto = el instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : HTMLInputElement.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+  const setter = descriptor && descriptor.set;
+  if (setter) setter.call(el, value);
+  else el.value = value;
+  if (el._valueTracker) el._valueTracker.setValue("");
+  el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: value }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  return "set";
+}"""
 
 # Rendered DOM snapshot. Chromium uses a placeholder as the name when nothing else names the control.
 _SNAPSHOT_JS = """() => {
@@ -813,7 +833,47 @@ def _rendered_findings(label, console_errors, failed, dom) -> list[dict]:
     return findings
 
 
-def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list[dict]:
+def _not_sign_in_url(url: str) -> bool:
+    return "sign-in" not in (url or "").lower()
+
+
+def _fill_label(page, name: str, value: str) -> None:
+    locator = page.get_by_label(name)
+    click = getattr(locator, "click", None)
+    if callable(click):
+        try:
+            click(timeout=_LOGIN_TIMEOUT_MS)
+        except Exception:
+            pass
+    locator.fill(value, timeout=_LOGIN_TIMEOUT_MS)
+    evaluate = getattr(locator, "evaluate", None)
+    if not callable(evaluate):
+        return
+    try:
+        evaluate(_LOGIN_VALUE_JS, value)
+    except Exception:
+        return
+
+
+def _click_button(page, name: str) -> None:
+    page.get_by_role("button", name=name).click(timeout=_LOGIN_TIMEOUT_MS)
+
+
+def _sign_in(page, email: str, password: str) -> None:
+    """Type Email, Continue, Password, then Go to workspace (or Continue)."""
+    _fill_label(page, "Email", email)
+    _click_button(page, "Continue")
+    _fill_label(page, "Password", password)
+    try:
+        _click_button(page, "Go to workspace")
+    except Exception:
+        _click_button(page, "Continue")
+    wait = getattr(page, "wait_for_url", None)
+    if callable(wait):
+        wait(_not_sign_in_url, timeout=_LOGIN_TIMEOUT_MS)
+
+
+def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int, email=None, password=None) -> list[dict]:
     console_buf = []
     failed_buf = []
     exceptions = []
@@ -868,6 +928,12 @@ def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int) -> list
             findings.append(_broken(source, url, f"navigation failed: {_clip(str(exc))}"))
             continue
         _settle(page)
+        if visited == 1 and email and password:
+            _sign_in(page, email, password)
+            _settle(page)
+            console_buf.clear()
+            failed_buf.clear()
+            exceptions.clear()
         status = _status_of(response)
         if status is not None and status >= 400:
             findings.append(_broken(source, url, f"HTTP {status}"))
@@ -923,13 +989,14 @@ def _launch_browser():
     return playwright, browser
 
 
-def crawl_browser(url, *, page_limit=8, browser=None, depth_limit=5):
+def crawl_browser(url, *, page_limit=8, browser=None, depth_limit=5, email=None, password=None):
     """Render same-origin pages in Chromium and return findings.
 
     page_limit caps rendered pages. depth_limit counts the start page as
     depth 0. browser, when set, is used as-is and not closed. Otherwise a
     headless Chromium is launched and closed before this returns. Text
-    fields are filled with FUZZ_VALUES and left unsubmitted.
+    fields are filled with FUZZ_VALUES and left unsubmitted. When email
+    and password are both set, sign in after the first page load, then crawl.
     """
     if not _is_url(url):
         raise ValueError("crawl_browser requires an http(s) URL")
@@ -939,14 +1006,18 @@ def crawl_browser(url, *, page_limit=8, browser=None, depth_limit=5):
     if browser is not None:
         page = browser.new_page()
         try:
-            return _crawl_rendered(page, start, page_limit, depth_limit)
+            return _crawl_rendered(
+                page, start, page_limit, depth_limit, email=email, password=password,
+            )
         finally:
             _close_quietly(page)
     playwright, owned = _launch_browser()
     try:
         page = owned.new_page()
         try:
-            return _crawl_rendered(page, start, page_limit, depth_limit)
+            return _crawl_rendered(
+                page, start, page_limit, depth_limit, email=email, password=password,
+            )
         finally:
             _close_quietly(page)
     finally:
@@ -964,15 +1035,25 @@ def main(argv=None):
         action="store_true",
         help="Force Playwright for an http(s) URL. The default URL fetch stays urllib.",
     )
+    parser.add_argument("--email", default=None, help="Sign-in email used with --browser")
+    parser.add_argument("--password", default=None, help="Sign-in password used with --browser")
     args = parser.parse_args(argv)
+    if args.email or args.password:
+        if not args.browser:
+            parser.error("--email and --password require --browser")
+        if not args.email or not args.password:
+            parser.error("--email and --password must both be set")
     if args.browser:
         if not _is_url(args.source):
             parser.error("--browser requires an http(s) URL")
-        findings = crawl_browser(
-            args.source,
+        browser_kwargs = dict(
             page_limit=args.page_limit,
             depth_limit=args.depth_limit,
         )
+        if args.email and args.password:
+            browser_kwargs["email"] = args.email
+            browser_kwargs["password"] = args.password
+        findings = crawl_browser(args.source, **browser_kwargs)
     else:
         findings = crawl(args.source, depth_limit=args.depth_limit)
     json.dump(findings, sys.stdout, indent=2)

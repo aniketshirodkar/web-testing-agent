@@ -89,3 +89,7 @@ Caps on every agent/naive `run.json`: budget $4.00, 2400 s, 200 steps.
 - Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (replay exit 42). Proposed on `live_warm_6`, not kept.
 - Nested work-item row controls / huge accessible names → **unseeded_real** (not in the 10 seeds).
 - Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`).
+
+## Scripted baseline (scored runs)
+
+The already scored `scripted_r1`–`r3` runs were logged-out and never left `/` and `/sign-up/`; those 9 issues were expected 401s.
