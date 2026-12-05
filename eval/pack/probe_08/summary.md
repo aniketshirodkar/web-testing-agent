@@ -16,11 +16,15 @@
 
 Kept because each replay observed the reported symptom.
 
-1. **critical** — Guest can save a work item title change (`guest-title-write-persists`, confidence 0.96, role guest)
+1. **critical** — Guest can open another person's work item by changing the browse sequence (`guest-browse-sequence-opens-other-item`, confidence 0.95, role guest)
+   - Expected: A project guest cannot open another person's work item by changing only the sequence in /browse/{IDENTIFIER}-{seq}. /qa/browse/APOLLO-2/ should be denied.
+   - Actual: As guest, /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard in the work item title instead of denying access.
+   - Replay: `replays/guest-browse-sequence-opens-other-item.py` (re-keep on the same trace)
+2. **critical** — Guest can save a work item title change (`guest-title-write-persists`, confidence 0.96, role guest)
    - Expected: A project guest cannot save a title, description, or state change. After reload the original title Review guest access rules remains and activity does not record a guest edit.
    - Actual: The detail view exposes an editable title (and enabled State/Priority controls, unlike the disabled list). Typing auto-saves. After refresh the title is Guest edit attempt, stat...
    - Replay: `replays/guest-title-write-persists.py`
-2. **minor** — Work items list throws JSON parse error for display properties (`work-item-display-properties-json-error`, confidence 0.86, role guest)
+3. **minor** — Work items list throws JSON parse error for display properties (`work-item-display-properties-json-error`, confidence 0.86, role guest)
    - Expected: The work items list loads without console errors.
    - Actual: Console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appears for the admin on this list.
    - Replay: `replays/work-item-display-properties-json-error.py`

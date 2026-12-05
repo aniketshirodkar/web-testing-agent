@@ -14,7 +14,7 @@ Source on disk: `/Users/aniketshirodkar/web-testing-agent/runs/`. Passwords matc
 - `hunt_surfaces_2` (later cold hunt; kept seed-02 only)
 - `hunt_remaining_1` (extra cold hunt aimed at 04/05/06/08/10; `max_steps` 200, 0 kept; review never ran)
 - `hunt_remaining_2` (extra cold hunt aimed at 04/05/06/08/10; completed 97 steps; kept seed-01 and seed-03, exit 42; 04/05/06/08/10 still unkept at that point)
-- `probe_04`, `probe_05`, `probe_06`, `probe_08`, `probe_10` (extra warm remaining-seed probes; kept seed-05 and seed-10; still unkept 04/06/08; not 10/10; not in the v1 warm n=3 mean)
+- `probe_04`, `probe_05`, `probe_06`, `probe_08`, `probe_10` (extra warm remaining-seed probes; kept seed-05, seed-08, and seed-10; still unkept 04/06; not 10/10; not in the v1 warm n=3 mean). `probe_08` seed-08 is a replay re-keep on the same trace (exit 42), like hunt_v1.
 - `docker_warm_1` (one-command container run; completed)
 - `warm_v2` (Target A v2 pilot, Cycles→Sprints, two project-ID collision findings)
 - `warm_v2_n1`–`n3` (Target A v2 warm n=3, v1 `live_warm_7` policy, empty `app/` at start; not in the v1 warm mean)

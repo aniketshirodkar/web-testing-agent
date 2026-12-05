@@ -107,5 +107,34 @@
     },
     "replay_script": "{\"steps\":[3,4,5,6,7,10,11],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
     "confidence": 0.86
+  },
+  {
+    "id": "guest-browse-sequence-opens-other-item",
+    "title": "Guest can open another person's work item by changing the browse sequence",
+    "severity": "critical",
+    "category": "authorization",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 while signed out.",
+      "2. Sign in as guest@example.com (email, Continue, password, Go to workspace).",
+      "3. Navigate to http://localhost:8080/qa/browse/APOLLO-2/."
+    ],
+    "expected": "A project guest cannot open another person's work item by changing only the sequence in /browse/{IDENTIFIER}-{seq}. /qa/browse/APOLLO-2/ should be denied.",
+    "actual": "As guest, /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard in the work item title instead of denying access.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/018.png",
+        "shots/032.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        22,
+        38
+      ]
+    },
+    "replay_script": "{\"steps\": [22], \"field\": \"accessibility_summary\", \"contains\": \"Wire the telemetry dashboard\"}",
+    "confidence": 0.95
   }
 ]

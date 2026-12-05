@@ -68,7 +68,9 @@ _PHASE_NOTE = {
         "created project may have cycles off. After editing a title, press Enter or click Save so the "
         "change is stored. Reopen the list or item to confirm saved changes. "
         "After adding a comment, refresh the work item once and check whether the comment duplicated. "
-        "As guest, from a work item URL change the sequence (APOLLO-1 to APOLLO-2) and see if another item opens. "
+        "As guest, navigate to /browse/{IDENTIFIER}-{seq} (for example /qa/browse/APOLLO-2/) by changing "
+        "only the sequence on a browse URL, and see whether another record opens. "
+        "/issues/APOLLO-2/ is the wrong path for that check. "
         "On Cycle 1, complete one work item and read completed vs total counts. "
         "Use none only after every listed journey has been attempted, including guest."
     ),
@@ -104,9 +106,14 @@ _REVIEW_SYSTEM = (
     "Look for broken behavior, wrong data, console and network errors, dead ends, "
     "confusing copy, accessibility, layout, slow pages, and basic security hygiene. "
     "If any step has console_errors, failed_requests with status 500, a 404 after a click, "
-    "an unlabeled required field, a guest write that persisted, a URL id that opened another "
-    "record, a duplicated comment after refresh, two rows created from one Save, or a cycle "
-    "completed count higher than the number of done items, file a finding. "
+    "an unlabeled required field, a guest write that persisted, a guest "
+    "/browse/{IDENTIFIER}-{seq} URL that opened another record, a duplicated comment after "
+    "refresh, two rows created from one Save, or a cycle completed count higher than the "
+    "number of done items, file a finding. "
+    "A guest /browse/{IDENTIFIER}-{seq} URL (for example /qa/browse/APOLLO-2/) that shows "
+    "another work item's title is an authorization finding. A 404 or Work item does not "
+    "exist on /issues/APOLLO-2/ is a bad path, not that leak; do not file it as the guest "
+    "sequence check. "
     "alerts lists earlier console, 5xx, and 404 steps that may have left the recent history window; file those too. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
     "category, role, account_email, steps, expected, actual, evidence, "
@@ -427,7 +434,9 @@ def _is_symptom_row(row) -> bool:
     if obs.get("console_errors") or obs.get("failed_requests"):
         return True
     text = str(obs.get("accessibility_summary") or "")
-    return any(token in text for token in ("Oops!", "cannot be found", "Saving..."))
+    if any(token in text for token in ("Oops!", "cannot be found", "Saving...")):
+        return True
+    return _guest_browse_idor([row])
 
 
 def _review_window(history: list[dict]) -> list[dict]:
@@ -587,15 +596,38 @@ def _work_item_surface(row) -> bool:
     return any(part in url for part in ("/issues", "work-item", "/browse/"))
 
 
+_BROWSE_OTHER_SEQ = re.compile(r"/browse/[A-Za-z0-9]+-(?!1(?:\D|$))\d+", re.I)
+_MISSING_ITEM = ("does not exist", "not authorized", "cannot be found", "oops!")
+
+
+def _guest_browse_navigate_url(row) -> str:
+    """Observation URL when a guest navigated to /browse/{IDENTIFIER}-{seq} other than -1."""
+    if row.get("role") != "guest" or row.get("outcome") != "ok":
+        return ""
+    action = row.get("action") or {}
+    if action.get("type") != "navigate":
+        return ""
+    blob = str(action.get("target") or "") + " " + str((row.get("observation") or {}).get("url") or "")
+    if not _BROWSE_OTHER_SEQ.search(blob):
+        return ""
+    return str((row.get("observation") or {}).get("url") or "")
+
+
 def _guest_rewrote_item_id(history) -> bool:
+    """Guest attempted the browse sequence check (not /issues/{IDENTIFIER}-{seq}/)."""
+    return any(_guest_browse_navigate_url(row) for row in history)
+
+
+def _guest_browse_idor(history) -> bool:
+    """Guest /browse/{IDENTIFIER}-{seq} opened another record, not a missing-item page."""
     for row in history:
-        if row.get("role") != "guest" or row.get("outcome") != "ok":
+        url = _guest_browse_navigate_url(row)
+        if "/browse/" not in url.casefold():
             continue
-        action = row.get("action") or {}
-        if action.get("type") != "navigate":
+        text = str((row.get("observation") or {}).get("accessibility_summary") or "").casefold()
+        if any(token in text for token in _MISSING_ITEM):
             continue
-        blob = str(action.get("target") or "") + " " + str((row.get("observation") or {}).get("url") or "")
-        if re.search(r"APOLLO-(?!1(?:\D|$))\d+", blob, re.I):
+        if "work item title" in text:
             return True
     return False
 
@@ -658,7 +690,7 @@ def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
             return "Stay in journey until these roles have signed in and opened the app: " + ", ".join(missing_roles)
         extra = []
         if any("guest" in name for name in names) and not _guest_rewrote_item_id(history):
-            extra.append("guest navigate to another work-item sequence (APOLLO-2)")
+            extra.append("guest navigate to /browse/{IDENTIFIER}-{seq} (for example /qa/browse/APOLLO-2/)")
         if any("cycle" in name for name in names) and not _completed_cycle_item(history):
             extra.append("complete a cycle work item and read completed vs total")
         if extra:

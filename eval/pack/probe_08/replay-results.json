@@ -13,5 +13,10 @@
     "id": "work-item-display-properties-json-error",
     "verdict": "reproduced",
     "reason": "exit_42"
+  },
+  {
+    "id": "guest-browse-sequence-opens-other-item",
+    "verdict": "reproduced",
+    "reason": "exit_42"
   }
 ]

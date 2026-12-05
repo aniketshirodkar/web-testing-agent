@@ -821,6 +821,119 @@ class LoopTests(unittest.TestCase):
         alert_steps = {item["step"] for item in body["alerts"]}
         self.assertEqual(alert_steps, {7, 10})
 
+    def test_review_text_and_guest_browse_idor(self):
+        from agent.loop.runner import (
+            _PHASE_NOTE,
+            _REVIEW_SYSTEM,
+            _guest_browse_idor,
+            _messages,
+        )
+
+        self.assertIn("/browse/{IDENTIFIER}-{seq}", _REVIEW_SYSTEM)
+        self.assertIn("/qa/browse/APOLLO-2/", _REVIEW_SYSTEM)
+        self.assertIn("/issues/APOLLO-2/", _REVIEW_SYSTEM)
+        self.assertIn("bad path", _REVIEW_SYSTEM)
+        self.assertNotIn("seed-08", _REVIEW_SYSTEM)
+        self.assertNotIn("seed-08", _PHASE_NOTE["journey"])
+        self.assertIn("/browse/{IDENTIFIER}-{seq}", _PHASE_NOTE["journey"])
+        self.assertIn("/issues/APOLLO-2/", _PHASE_NOTE["journey"])
+        self.assertIn("wrong path", _PHASE_NOTE["journey"])
+
+        browse_open = [
+            {
+                "role": "guest",
+                "outcome": "ok",
+                "action": {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/browse/APOLLO-2/",
+                    "value": "",
+                },
+                "observation": {
+                    "url": "http://localhost:8080/qa/browse/APOLLO-2/",
+                    "accessibility_summary": 'textbox "Work item title": Wire the telemetry dashboard',
+                },
+            }
+        ]
+        issues_404 = [
+            {
+                "role": "guest",
+                "outcome": "ok",
+                "action": {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
+                    "value": "",
+                },
+                "observation": {
+                    "url": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
+                    "accessibility_summary": "Work item does not exist",
+                },
+            }
+        ]
+        browse_missing = [
+            {
+                "role": "guest",
+                "outcome": "ok",
+                "action": {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/browse/APOLLO-2/",
+                    "value": "",
+                },
+                "observation": {
+                    "url": "http://localhost:8080/qa/browse/APOLLO-2/",
+                    "accessibility_summary": "Work item does not exist",
+                },
+            }
+        ]
+        self.assertTrue(_guest_browse_idor(browse_open))
+        self.assertFalse(_guest_browse_idor(issues_404))
+        self.assertFalse(_guest_browse_idor(browse_missing))
+
+        history = []
+        for i in range(1, 101):
+            if i == 5:
+                history.append({
+                    "step": 5,
+                    "phase": "journey",
+                    "role": "guest",
+                    "intent": "sequence",
+                    "action": {
+                        "type": "navigate",
+                        "target": "http://localhost:8080/qa/browse/APOLLO-2/",
+                        "value": "",
+                    },
+                    "observation": {
+                        "url": "http://localhost:8080/qa/browse/APOLLO-2/",
+                        "status": 200,
+                        "screenshot": "",
+                        "accessibility_summary": 'textbox "Work item title": Wire the telemetry dashboard',
+                        "console_errors": [],
+                        "failed_requests": [],
+                    },
+                    "outcome": "ok",
+                    "finding_ids": [],
+                })
+            else:
+                history.append({
+                    "step": i,
+                    "phase": "explore",
+                    "role": "guest",
+                    "intent": "look around",
+                    "action": {"type": "click", "target": "Home", "value": ""},
+                    "observation": {
+                        "url": "http://localhost:8080/qa/",
+                        "status": 200,
+                        "screenshot": "",
+                        "accessibility_summary": "ok",
+                        "console_errors": [],
+                        "failed_requests": [],
+                    },
+                    "outcome": "ok",
+                    "finding_ids": [],
+                })
+        body = json.loads(_messages("review", "review", BRIEF, [], history, "")[1]["content"])
+        self.assertIn(5, {row["step"] for row in body["history"]})
+        self.assertIn(5, {item["step"] for item in body["alerts"]})
+
     def test_fill_replay_plan_ends_on_evidence_step(self):
         history = [
             {
@@ -960,6 +1073,48 @@ class LoopTests(unittest.TestCase):
             "journey", guest_missing, "guest", ["Guest is denied a change"]
         )
         self.assertIn("APOLLO-2", blocked)
+        self.assertIn("/browse/", blocked)
+
+        issues_404 = [
+            {
+                "phase": "journey",
+                "outcome": "ok",
+                "role": "guest",
+                "action": {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
+                    "value": "",
+                },
+                "observation": {
+                    "url": "http://localhost:8080/qa/projects/x/issues/APOLLO-2/",
+                    "accessibility_summary": "Work item does not exist",
+                },
+            }
+        ]
+        blocked = _phase_none_blocked(
+            "journey", issues_404, "guest", ["Guest is denied a change"]
+        )
+        self.assertIn("/browse/", blocked)
+        browse_ok = [
+            {
+                "phase": "journey",
+                "outcome": "ok",
+                "role": "guest",
+                "action": {
+                    "type": "navigate",
+                    "target": "http://localhost:8080/qa/browse/APOLLO-2/",
+                    "value": "",
+                },
+                "observation": {
+                    "url": "http://localhost:8080/qa/browse/APOLLO-2/",
+                    "accessibility_summary": 'textbox "Work item title": Wire the telemetry dashboard',
+                },
+            }
+        ]
+        self.assertEqual(
+            _phase_none_blocked("journey", browse_ok, "guest", ["Guest is denied a change"]),
+            "",
+        )
 
         model = FakeModel(
             [

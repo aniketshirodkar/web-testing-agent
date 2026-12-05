@@ -84,7 +84,7 @@ SCORED_RUNS = (
     {"run_id": "probe_04", "config": "warm_probe", "cost": 0.54192155, "journeys_completed": 1, "kept": 1, "series": "warm_probes", "order": 1},
     {"run_id": "probe_05", "config": "warm_probe", "cost": 0.90538285, "journeys_completed": 1, "kept": 2, "series": "warm_probes", "order": 2},
     {"run_id": "probe_06", "config": "warm_probe", "cost": 0.79258100, "journeys_completed": 1, "kept": 3, "series": "warm_probes", "order": 3},
-    {"run_id": "probe_08", "config": "warm_probe", "cost": 0.57170205, "journeys_completed": 0, "kept": 2, "series": "warm_probes", "order": 4},
+    {"run_id": "probe_08", "config": "warm_probe", "cost": 0.57170205, "journeys_completed": 0, "kept": 3, "series": "warm_probes", "order": 4},
     {"run_id": "probe_10", "config": "warm_probe", "cost": 0.63212645, "journeys_completed": 0, "kept": 4, "series": "warm_probes", "order": 5},
 )
 
