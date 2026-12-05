@@ -17,7 +17,13 @@ if __name__ == "__main__" and __package__ is None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from agent.browser import ACTION_TYPES, ROLES, BrowserSession, validate_action
-from agent.browser.session import _truncate
+from agent.browser.session import (
+    _crm_row,
+    _graphql_rows,
+    _is_graphql_request,
+    _nested_email,
+    _truncate,
+)
 
 
 def _none():
@@ -758,6 +764,136 @@ class LocalhostSmokeTest(unittest.TestCase):
             json.dumps(obs)
         finally:
             session.stop()
+
+
+class FakeGraphQLResponse:
+    def __init__(self, status, body):
+        self.status = status
+        self._body = body
+
+    def json(self):
+        if isinstance(self._body, Exception):
+            raise self._body
+        return self._body
+
+
+class FakeGraphQLRequest:
+    def __init__(self, url, body, page=None, frame=True, post=None, status=200):
+        self.url = url
+        self.method = "POST"
+        self._page = page
+        self._frame = FakeFrame(page) if frame and page is not None else None
+        self._response = FakeGraphQLResponse(status, body)
+        self.post_data_json = post
+
+    @property
+    def frame(self):
+        return self._frame
+
+    def response(self):
+        return self._response
+
+
+class GraphqlHelperTests(unittest.TestCase):
+    def test_rows_accept_object_edges_and_lists(self):
+        self.assertEqual(_graphql_rows({"id": "1", "name": "Acme"}), [{"id": "1", "name": "Acme"}])
+        self.assertEqual(
+            _graphql_rows({"edges": [{"node": {"id": "1"}}, {"node": {"id": "2"}}]}),
+            [{"id": "1"}, {"id": "2"}],
+        )
+        self.assertEqual(_graphql_rows([{"id": "1"}, "skip", {"id": "2"}]), [{"id": "1"}, {"id": "2"}])
+        self.assertEqual(_graphql_rows(None), [])
+
+    def test_nested_email_from_object_and_user(self):
+        self.assertEqual(_nested_email({"email": "a@b.c"}), "a@b.c")
+        self.assertEqual(_nested_email({"emails": {"primaryEmail": "a@b.c"}}), "a@b.c")
+        self.assertEqual(_nested_email({"user": {"email": "a@b.c"}}), "a@b.c")
+        self.assertEqual(_crm_row({"id": "u1", "user": {"email": "a@b.c"}})["email"], "a@b.c")
+
+    def test_graphql_url_or_post_body(self):
+        graphql = FakeGraphQLRequest("http://localhost:3000/graphql", {}, post=None)
+        other = FakeGraphQLRequest(
+            "http://localhost:3000/api",
+            {},
+            post={"query": "query { currentUser { email } }"},
+        )
+        html = FakeGraphQLRequest("http://localhost:3000/objects/companies", {}, post={"name": "Acme"})
+        self.assertTrue(_is_graphql_request(graphql, "/graphql"))
+        self.assertTrue(_is_graphql_request(other, "/api"))
+        self.assertFalse(_is_graphql_request(html, "/objects/companies"))
+
+
+class CrmCaptureTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.session = BrowserSession(self.tmp.name, base_url="http://localhost:3000")
+        self.session.coverage_target = "twenty"
+        self.session._browser = FakeBrowser()
+        self.session._playwright = FakePlaywright()
+        self.session.start("member")
+        self.page = self.session._slots["member"]["context"].pages[0]
+        self.page.url = "http://localhost:3000/objects/companies"
+
+    def tearDown(self):
+        self.session.stop()
+        self.tmp.cleanup()
+
+    def _finish(self, body, url="http://localhost:3000/graphql", frame=True, post=None, status=200):
+        request = FakeGraphQLRequest(url, body, page=self.page, frame=frame, post=post, status=status)
+        self.session._on_finished(request)
+        return request
+
+    def test_errors_with_data_populate_current_user(self):
+        self._finish({
+            "errors": [{"message": "partial"}],
+            "data": {"currentUser": {"id": "u1", "email": "member@twenty.local"}},
+        })
+        obs = self.session.do(_none())
+        self.assertEqual(
+            obs["crm_events"],
+            [{"field": "currentUser", "rows": [{"id": "u1", "email": "member@twenty.local"}], "denied": True}],
+        )
+
+    def test_frame_none_uses_current_page_context(self):
+        self._finish(
+            {"data": {"createCompany": {"id": "c1", "name": "Acme"}}},
+            frame=False,
+        )
+        obs = self.session.do(_none())
+        self.assertEqual(
+            obs["crm_events"][0]["rows"],
+            [{"id": "c1", "name": "Acme"}],
+        )
+
+    def test_nested_email_and_company_edges(self):
+        self._finish({
+            "data": {
+                "me": {"id": "u1", "emails": {"primaryEmail": "member@twenty.local"}},
+                "companies": {
+                    "edges": [
+                        {"node": {"id": "c1", "name": "Acme", "people": {"edges": [{"node": {"id": "p1"}}]}}},
+                    ]
+                },
+            }
+        })
+        obs = self.session.do(_none())
+        fields = {event["field"]: event["rows"] for event in obs["crm_events"]}
+        self.assertEqual(fields["me"][0]["email"], "member@twenty.local")
+        self.assertEqual(fields["companies"][0]["people"], ["p1"])
+
+    def test_array_payload_and_post_body_without_graphql_path(self):
+        self._finish(
+            [{"data": {"createPerson": {"id": "p1", "company": {"id": "c1"}}}}],
+            url="http://localhost:3000/api",
+            post={"operationName": "CreatePerson", "query": "mutation CreatePerson { createPerson { id } }"},
+        )
+        obs = self.session.do(_none())
+        self.assertEqual(obs["crm_events"][0]["rows"], [{"id": "p1", "companyId": "c1"}])
+
+    def test_errors_without_data_are_ignored(self):
+        self._finish({"errors": [{"message": "Authentication required"}]})
+        obs = self.session.do(_none())
+        self.assertNotIn("crm_events", obs)
 
 
 def _plane_down(exc: Exception) -> bool:

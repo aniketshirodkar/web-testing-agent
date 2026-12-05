@@ -82,6 +82,19 @@ _SNAPSHOT_TARGET = re.compile(
     r"""^\s*(?:-\s*)?(?P<role>[A-Za-z][A-Za-z0-9]*)\s+["'](?P<name>.*)["']\s*$"""
 )
 _ARIA_ROLES = frozenset(_CLICK_ROLES + _TYPE_ROLES + _SELECT_ROLES)
+_CRM_FIELDS = frozenset({
+    "me",
+    "currentUser",
+    "createCompany",
+    "createPerson",
+    "createOpportunity",
+    "company",
+    "companies",
+    "person",
+    "people",
+    "opportunity",
+    "opportunities",
+})
 
 
 class FailedRequest(TypedDict):
@@ -293,6 +306,7 @@ class BrowserSession:
         self._browser = None
         self._crm_events = {}
         self._journey_events = {}
+        self._finished_ids: set[int] = set()
         self._slots: dict[str, dict] = {}
         self._role: str | None = None
         self._wired: set[int] = set()
@@ -323,6 +337,10 @@ class BrowserSession:
             context.set_default_timeout(self.timeout_ms)
             context.set_default_navigation_timeout(self.timeout_ms)
             context.on("page", self._wire_page)
+            # Twenty GraphQL often has request.frame is None; the context
+            # listener still sees those responses.
+            if getattr(self, "coverage_target", "plane") == "twenty":
+                context.on("requestfinished", self._on_finished)
             page = context.new_page()
             self._wire_page(page)
             self._slots[role] = {"context": context, "active": 0}
@@ -393,6 +411,7 @@ class BrowserSession:
                 pass
         self._crm_events.clear()
         self._journey_events.clear()
+        self._finished_ids.clear()
         self._wired.clear()
         self._console.clear()
         self._failed.clear()
@@ -556,6 +575,9 @@ class BrowserSession:
         screenshot = self._shoot(page)
         summary = self._accessibility(page)
         console_errors, failed_requests = self._drain(page.context)
+        crm = self._take_bucket(self._crm_events, page)
+        journeys = self._take_bucket(self._journey_events, page)
+        self._finished_ids.clear()
         return {
             "url": page.url,
             "status": status,
@@ -563,10 +585,56 @@ class BrowserSession:
             "console_errors": console_errors,
             "failed_requests": failed_requests,
             "accessibility_summary": summary,
-            **({"crm_events": self._crm_events.pop(id(page.context))} if id(page.context) in self._crm_events else {}),
-            **({"journey_events": self._journey_events.pop(id(page.context))}
-               if id(page.context) in self._journey_events else {}),
+            **({"crm_events": crm} if crm is not None else {}),
+            **({"journey_events": journeys} if journeys is not None else {}),
         }
+
+    def _take_bucket(self, store, page):
+        for key in self._owner_keys(page=page):
+            if key in store:
+                return store.pop(key)
+        return None
+
+    def _owner_keys(self, request=None, page=None) -> list[int]:
+        pages = []
+        if request is not None:
+            try:
+                frame = request.frame
+            except Exception:
+                frame = None
+            if frame is not None:
+                try:
+                    pages.append(frame.page)
+                except Exception:
+                    pass
+        if page is not None:
+            pages.append(page)
+        try:
+            pages.append(self._current_page())
+        except Exception:
+            pass
+        keys: list[int] = []
+        seen: set[int] = set()
+
+        def add(key):
+            if key is not None and key not in seen:
+                seen.add(key)
+                keys.append(key)
+
+        for candidate in pages:
+            context = None
+            try:
+                context = candidate.context
+            except Exception:
+                context = None
+            if context is not None:
+                for slot in self._slots.values():
+                    stored = slot.get("context")
+                    if stored is context:
+                        add(id(stored))
+                add(id(context))
+            add(_context_id(candidate))
+        return keys
 
     def _shoot(self, page) -> str:
         self._shot += 1
@@ -641,38 +709,39 @@ class BrowserSession:
         if response is None or response.status != 200:
             return
         body = response.json()
-        if not isinstance(body, dict) or body.get("errors") or not isinstance(body.get("data"), dict):
+        payloads = body if isinstance(body, list) else [body]
+        keys = self._owner_keys(request=request)
+        if not keys:
             return
-        events = self._crm_events.setdefault(id(request.frame.page.context), [])
-        for field, data in body["data"].items():
-            if field not in {"me", "currentUser", "createCompany", "createPerson", "createOpportunity",
-                             "company", "companies", "person", "people", "opportunity", "opportunities"}:
+        events = None
+        for payload in payloads:
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
                 continue
-            rows = []
-            for item in _graphql_rows(data):
-                row = {k: item[k] for k in ("id", "name", "companyId", "pointOfContactId")
-                       if isinstance(item.get(k), str)}
-                if field in ("me", "currentUser") and isinstance(item.get("email"), str):
-                    row["email"] = item["email"]
-                for relation in ("company", "pointOfContact"):
-                    related = item.get(relation)
-                    if isinstance(related, dict) and isinstance(related.get("id"), str):
-                        row[relation + "Id"] = related["id"]
-                if "people" in item:
-                    row["people"] = [p["id"] for p in _graphql_rows(item["people"]) if isinstance(p.get("id"), str)]
-                rows.append(row)
-            if len(events) < 128:
-                events.append({"field": field, "rows": rows})
+            denied = bool(payload.get("errors"))
+            for field, data in payload["data"].items():
+                if field not in _CRM_FIELDS:
+                    continue
+                if events is None:
+                    events = self._crm_events.setdefault(keys[0], [])
+                if len(events) < 128:
+                    event = {"field": field, "rows": [_crm_row(item) for item in _graphql_rows(data)]}
+                    if denied:
+                        event["denied"] = True
+                    events.append(event)
 
     def _on_finished(self, request):
         """Store minimal facts for scoring. Ignore all unrelated response bodies."""
+        marker = id(request)
+        if marker in self._finished_ids:
+            return
+        self._finished_ids.add(marker)
         url = urllib.parse.urlsplit(request.url)
         origin = urllib.parse.urlsplit(self.base_url)
         if (url.scheme, url.netloc) != (origin.scheme, origin.netloc):
             return
         path = url.path
         if getattr(self, "coverage_target", "plane") == "twenty":
-            if path.rstrip("/").endswith("/graphql"):
+            if _is_graphql_request(request, path):
                 try:
                     self._capture_crm(request)
                 except Exception:
@@ -684,7 +753,8 @@ class BrowserSession:
         )):
             return
         try:
-            owner = _context_id(request.frame.page)
+            owner = self._owner_keys(request=request)
+            owner = owner[0] if owner else _context_id(request.frame.page)
         except Exception:
             return
         if owner is None:
@@ -892,8 +962,87 @@ def _cap_console(items: list[str]) -> list[str]:
 
 
 def _graphql_rows(data):
-    if isinstance(data, dict) and isinstance(data.get("edges"), list):
-        data = [edge.get("node") for edge in data["edges"][:250] if isinstance(edge, dict)]
+    if data is None:
+        return []
     if isinstance(data, dict):
-        data = [data]
-    return [row for row in data[:250] if isinstance(row, dict)] if isinstance(data, list) else []
+        if isinstance(data.get("edges"), list):
+            data = [edge.get("node") for edge in data["edges"][:250] if isinstance(edge, dict)]
+        elif isinstance(data.get("nodes"), list):
+            data = data["nodes"]
+        elif isinstance(data.get("records"), list):
+            data = data["records"]
+        else:
+            data = [data]
+    if not isinstance(data, list):
+        return []
+    return [row for row in data[:250] if isinstance(row, dict)]
+
+
+def _nested_email(item):
+    if isinstance(item, str):
+        return item if "@" in item else None
+    if isinstance(item, list):
+        for part in item:
+            found = _nested_email(part)
+            if found:
+                return found
+        return None
+    if not isinstance(item, dict):
+        return None
+    for key in ("email", "userEmail", "primaryEmail", "emails"):
+        found = _nested_email(item.get(key))
+        if found:
+            return found
+    user = item.get("user")
+    if isinstance(user, dict):
+        return _nested_email(user)
+    return None
+
+
+def _crm_row(item):
+    row = {key: item[key] for key in ("id", "companyId", "pointOfContactId")
+           if isinstance(item.get(key), str)}
+    name = item.get("name")
+    if isinstance(name, str):
+        row["name"] = name
+    elif isinstance(name, dict):
+        joined = " ".join(
+            part for part in (name.get("firstName"), name.get("lastName"))
+            if isinstance(part, str) and part.strip()
+        )
+        if joined:
+            row["name"] = joined
+    email = _nested_email(item)
+    if email:
+        row["email"] = email
+    for relation in ("company", "pointOfContact"):
+        related = item.get(relation)
+        if isinstance(related, dict) and isinstance(related.get("id"), str):
+            row[relation + "Id"] = related["id"]
+    if "people" in item:
+        row["people"] = [
+            person["id"] for person in _graphql_rows(item["people"])
+            if isinstance(person.get("id"), str)
+        ]
+    return row
+
+
+def _post_json(request):
+    try:
+        return request.post_data_json
+    except Exception:
+        return None
+
+
+def _is_graphql_request(request, path: str) -> bool:
+    lowered = (path or "").casefold()
+    if "/graphql" in lowered:
+        return True
+    body = _post_json(request)
+    payloads = body if isinstance(body, list) else [body]
+    for payload in payloads:
+        if isinstance(payload, dict) and (
+            isinstance(payload.get("query"), str) or payload.get("operationName")
+        ):
+            return True
+    return False
