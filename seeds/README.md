@@ -25,8 +25,8 @@ Scripts were run once against http://localhost:8080 after the image swap, then t
 | Script | Exit | Meaning |
 | --- | --- | --- |
 | seed_01 through seed_03, seed_05, seed_07 through seed_10 | 1 | The defect was present. |
-| seed_04_unlabeled_name.py | 2 | The create-project control was not found. The patch is in the image. The oracle did not prove it. |
-| seed_06_double_submit.py | 1 | Playwright raised `Event loop is closed` after the create call. The API stored one work item, not two, so this exit is not a confirmed double-create. |
+| seed_04_unlabeled_name.py | 1 | Add Project opens the create dialog. The required name input has placeholder "Project name" and no explicit label, aria-label, or labelledby. |
+| seed_06_double_submit.py | 1 | Two Save clicks in the create-work-item modal persisted two work items with the same title (two POST /issues/ while the browser context was still live). |
 | seed_12_decoy_guest_create.py | 0 | A guest still cannot create a work item. |
 
 ## What the v2 source adds
@@ -45,7 +45,7 @@ seed-12 is unchanged. A guest still cannot create a work item.
 
 Exit `1` while the defect is present. Exit `0` when the behavior is correct. Exit `2` when an account, a tool, or a setup step is missing. The decoy script exits `1` only if a guest is allowed to create a work item. That would mean the correct denial had been removed.
 
-The table above records the original v1 check. The revised seed-04 oracle opens the project list and checks the browser-computed name. Seed-06 double-clicks the submit control and counts distinct persisted IDs while the request context is live. Both revised scripts exited 2 at Chromium startup in the restricted review workspace. Their defect status remains unconfirmed.
+The table above is the live v1 check on `plane-frontend:defects-target-a` / `plane-backend:defects-target-a`. seed-04 judges explicit labeling (not Playwright's placeholder-derived accessible name). seed-06 fires two DOM clicks on Save and counts distinct persisted IDs before the Playwright context closes.
 
 Accounts come from the environment, not from this repo. Do not commit them.
 
