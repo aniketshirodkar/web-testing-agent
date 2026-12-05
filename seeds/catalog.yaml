@@ -1,9 +1,10 @@
 # Ground truth for the black-box trial. The agent under test must not receive this file.
 # `seeds` has 12 entries. seed-02 and seed-05 are fixed in the v2 source (fixed_in: v2).
 # seed-11 and v2_extra are release: v2 and are in the defects/target-a-v2 source.
-# v1 seeds seed-01 through seed-10 and the seed-12 decoy are status deployed.
-# They are in the running web and api images tagged defects-target-a.
-# seed-11, seed-v2-01, and ui-string-v2 stay not_deployed. v2 is source only.
+# v1 seeds seed-01 through seed-10 and the seed-12 decoy are status deployed
+# on the v1 image tags. Live web/api are currently defects-target-a-v2.
+# seed-02 and seed-05 oracles exited 0 on that live stack (fixed_in: v2).
+# seed-11, seed-v2-01, and ui-string-v2 stay not_deployed (no oracles).
 
 seeds:
   - id: seed-01
@@ -30,7 +31,7 @@ seeds:
     release: v1
     fixed_in: v2
     status: deployed
-    note: Fixed in v2 on defects/target-a-v2. The empty localStorage JSON.parse was removed. Not deployed. v2 is source-only and is not the running app.
+    note: Fixed in v2 on defects/target-a-v2. The empty localStorage JSON.parse was removed. Status stays deployed because the v1 image still has the bug. Live stack is plane-frontend:defects-target-a-v2; seed_02_console_error.py exited 0.
     expected: Opening a project's work item list does not log a console error.
     actual: Fixed in v2 source. Opening a project's work item list does not JSON.parse an empty localStorage value and does not log "Unable to read work item display properties". Previously the page did, while the list still rendered.
     patch: apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/page.tsx
@@ -75,7 +76,7 @@ seeds:
     release: v1
     fixed_in: v2
     status: deployed
-    note: Fixed in v2 on defects/target-a-v2. MinValueValidator(0) is back on archive_in, and the customize-months field has min 1 again. Not deployed. v2 is source-only and is not the running app.
+    note: Fixed in v2 on defects/target-a-v2. MinValueValidator(0) is back on archive_in, and the customize-months field has min 1 again. Status stays deployed because the v1 image still has the bug. Live stack is plane-backend:defects-target-a-v2; seed_05_negative_archive.py exited 0.
     expected: Project archive_in is rejected when it is below 0. The customize-months form blocks it, and the API rejects it.
     actual: Fixed in v2 source. archive_in again rejects values below 0, and the customize-months field has a minimum of 1. Previously the field had no minimum and the model saved archive_in=-1. Auto-close still requires 1 to 12.
     patch:
@@ -165,7 +166,7 @@ seeds:
     release: v2
     status: not_deployed
     expected: After a work item is created, the success toast View action opens that work item.
-    actual: In the v2 source, useCreateIssueToastActions sets the primary View href to /{workspace}/settings instead of workItemLink. View leaves the new work item and opens workspace settings. The work item itself is created correctly. Not deployed. v2 is source-only and is not the running app.
+    actual: In the v2 source, useCreateIssueToastActions sets the primary View href to /{workspace}/settings instead of workItemLink. View leaves the new work item and opens workspace settings. The work item itself is created correctly. Catalog status stays not_deployed (no oracle). The live web image is defects-target-a-v2, which was built from that source.
     patch: apps/web/components/issues/create-issue-toast-action-items.tsx
     oracle: null
 
@@ -198,7 +199,7 @@ v2_extra:
   release: v2
   status: not_deployed
   expected: Only a project admin can invite. A guest POST to the project invitations endpoint returns 403.
-  actual: In the v2 source, ProjectInvitationsViewset.create allows ROLE.GUEST as well as ROLE.ADMIN, so a project guest can send a project invitation. The brief forbids that change. Not deployed. v2 is source-only and is not the running app.
+  actual: In the v2 source, ProjectInvitationsViewset.create allows ROLE.GUEST as well as ROLE.ADMIN, so a project guest can send a project invitation. The brief forbids that change. Catalog status stays not_deployed (no oracle). The live api image is defects-target-a-v2; create allows ROLE.GUEST.
   patch: apps/api/plane/app/views/project/invite.py
   oracle: null
 
@@ -212,4 +213,4 @@ ui_string:
   routes_unchanged: /cycles
   release: v2
   status: not_deployed
-  note: English project sidebar and project tab label only. Auth forms were not changed. v2 is source-only and is not the running app.
+  note: English project sidebar and project tab label only. Auth forms were not changed. Not a bug. Live web image is defects-target-a-v2; bundled English sidebar.cycles is Sprints. Catalog status stays not_deployed.

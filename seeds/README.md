@@ -2,11 +2,11 @@
 
 Ground truth for the black-box trial. The agent under test must not be given this directory. `seeds/` is dockerignored.
 
-`catalog.yaml` lists **12** entries under `seeds`. seed-01 through seed-10 and the seed-12 decoy are `status: deployed` on the default live images. Catalog flags remain the source of truth for deploy status.
+`catalog.yaml` lists **12** entries under `seeds`. seed-01 through seed-10 and the seed-12 decoy are `status: deployed` on the v1 image tags. Catalog flags remain the source of truth for deploy status on those tags.
 
-v1 is the default running target: `web` and `api` use `plane-frontend:defects-target-a` and `plane-backend:defects-target-a`. Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`.
+Live `web` and `api` currently use `plane-frontend:defects-target-a-v2` and `plane-backend:defects-target-a-v2` after the Wave 3 oracle swap. Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`.
 
-The Plane branch `defects/target-a-v2` is the v2 source. v2 images exist and can be swapped. A pilot `warm_v2` used those images (Cycles nav reads Sprints). Catalog entries for v2 extras stay `not_deployed`. Default live stack is v1.
+The Plane branch `defects/target-a-v2` is the v2 source. v2 extras (seed-11, seed-v2-01, Cycles→Sprints) stay `not_deployed` in the catalog because they have no oracles. The running v2 images include those patches. Cycles nav reads Sprints; that is not a bug.
 
 ## What is in v1
 
@@ -18,7 +18,7 @@ The Plane branch `defects/target-a` (from snapshot `7112bcca`) carries the v1 co
 | Form fuzzer (axe on seed-04) | seed-04, seed-05 | seed-01, seed-08, seed-10 |
 | Journey agent | seed-06, seed-07, seed-08, seed-09, seed-10 | seed-04 (no axe), seed-12 (not a bug) |
 
-seed-02 and seed-05 are `fixed_in: v2`. The v2 source removes those two and keeps the other v1 defects. That fix is in the v2 images; the default live app is still v1 and still has both bugs.
+seed-02 and seed-05 are `fixed_in: v2`. The v2 source removes those two and keeps the other v1 defects. Live v2 oracles for those two exited 0. Catalog status stays `deployed` because the v1 image tags still have both bugs.
 
 Demonstrated kept and replayed on v1: seed-01, 02, 03, 07, 09 (`hunt_v1` plus warm runs). Remaining unkept / unattempted: seed-04, 05, 06, 08, 10.
 
@@ -33,9 +33,22 @@ Scripts were run once against http://localhost:8080 after the v1 image swap, the
 | seed_06_double_submit.py | 1 | Two Save clicks in the create-work-item modal persisted two work items with the same title (two POST /issues/ while the browser context was still live). |
 | seed_12_decoy_guest_create.py | 0 | A guest still cannot create a work item. |
 
+### v2 check (`defects-target-a-v2`)
+
+Scripts were run against http://localhost:8080 after swapping live `web`/`api` to `plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2`. The clean snapshot was restored before the suite, after seed-06, and after the suite. This is oracles only; there is no v2 n=3 warm in this check. Full table: `eval/pack/notes/v2_oracle_notes.md`.
+
+| Script | Exit | Meaning |
+| --- | --- | --- |
+| seed_02_console_error.py | 0 | Gone. No "Unable to read work item display properties" console error. |
+| seed_05_negative_archive.py | 0 | Gone. PATCH archive_in=-1 returned 400. |
+| seed_01, seed_03, seed_04, seed_06, seed_07, seed_08, seed_09, seed_10 | 1 | Still present on v2. seed-09 first login was a 401 burst (exit 2); retry after 90s exited 1 (`guest patch status 204`). |
+| seed_12_decoy_guest_create.py | 0 | A guest still cannot create a work item. |
+| seed-11, seed-v2-01 | n/a | No oracle. Catalog `release: v2`, status `not_deployed`. Live v2 images include those patches. |
+| Cycles → Sprints | n/a | Live English `sidebar.cycles` is Sprints. Not a bug. |
+
 ## What the v2 source adds
 
-These are in `defects/target-a-v2`. Catalog status is `not_deployed`. A pilot swapped v2 images for `warm_v2`; v1 remains the default live target.
+These are in `defects/target-a-v2`. Catalog status is `not_deployed` (no oracles). Live web/api are currently the v2 image tags, so the patches are in the running containers.
 
 - **seed-11** (`release: v2`, `status: not_deployed`). The success toast in `apps/web/components/issues/create-issue-toast-action-items.tsx` points the View action at `/{workspace}/settings` instead of the new work item.
 - **seed-v2-01** (`v2_extra`, `release: v2`, `status: not_deployed`). `ProjectInvitationsViewset.create` in `apps/api/plane/app/views/project/invite.py` allows `ROLE.GUEST`, so a project guest can create an invitation.
@@ -49,7 +62,7 @@ seed-12 is unchanged. A guest still cannot create a work item.
 
 Exit `1` while the defect is present. Exit `0` when the behavior is correct. Exit `2` when an account, a tool, or a setup step is missing. The decoy script exits `1` only if a guest is allowed to create a work item. That would mean the correct denial had been removed.
 
-The table above is the live v1 check on `plane-frontend:defects-target-a` / `plane-backend:defects-target-a`. seed-04 judges explicit labeling (not Playwright's placeholder-derived accessible name). seed-06 fires two DOM clicks on Save and counts distinct persisted IDs before the Playwright context closes.
+The first table is the live v1 check on `plane-frontend:defects-target-a` / `plane-backend:defects-target-a`. The second table is the live v2 check. seed-04 judges explicit labeling (not Playwright's placeholder-derived accessible name). seed-06 fires two DOM clicks on Save and counts distinct persisted IDs before the Playwright context closes.
 
 Accounts come from the environment, not from this repo. Do not commit them.
 
@@ -64,7 +77,7 @@ seed-04 and seed-06 need Playwright (`playwright` Python package and Chromium). 
 
 ## Building and swapping images
 
-Do not do this as part of seeding. Default live containers stay on v1 `defects-target-a`. v2 source is `defects/target-a-v2`; v2 images exist; a pilot `warm_v2` swapped them. Catalog `not_deployed` flags for v2 extras remain the source of truth.
+Do not do this as part of seeding. Live containers are currently on v2 `defects-target-a-v2` after the Wave 3 oracle swap. v1 tags remain `defects-target-a`. Catalog `not_deployed` flags for v2 extras remain the source of truth (no oracles). Leave the stack on v2 for a later warm; do not swap back here.
 
 Patches are only in the web app and the API. There is no migration. `archive_in` lost a Python validator, not a database constraint. Leave proxy, space, admin, live, Postgres, Redis, RabbitMQ, and MinIO alone. Leave `worker`, `beat-worker`, and `migrator` on `makeplane/plane-backend:v1.5.1`. They do not serve these bugs.
 

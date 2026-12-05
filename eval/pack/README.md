@@ -19,7 +19,7 @@ Source on disk: `/Users/aniketshirodkar/web-testing-agent/runs/`. Passwords matc
 - `twenty_cold_2`, `twenty_policy_2` (signed in to companies/people; packed traces have 0 journey credit)
 - `scripted_logged_in_r1`–`r3`: logged-in member crawler `issues.json` only (the scored scripted n=3 cells)
 - `scripted_r1`–`r3`: logged-out crawler `issues.json` only (extra evidence; 401s are not_a_bug)
-- `notes/`: `eval_matrix_notes.md`, `naive_notes.md`, `scripted_triage.md`, `twenty_notes.md`
+- `notes/`: `eval_matrix_notes.md`, `naive_notes.md`, `scripted_triage.md`, `twenty_notes.md`, `v2_oracle_notes.md`
 - Screenshots: runs with kept findings (`live_warm_7`, `cold_r1`, `cold_r2`, `cold_r3`, `warm_complete_1`, `hunt_v1`, `hunt_surfaces_2`, `hunt_remaining_2`) plus packed `warm_complete_3` / `warm_v2` shots where present. Each of those has the PNGs named in `findings.json` `evidence.screenshot_paths`, plus the first and last shot. Runs with 0 findings have no `shots/`.
 
 Rebuild from the source runs directory:
