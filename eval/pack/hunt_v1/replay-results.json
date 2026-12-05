@@ -1,0 +1,27 @@
+[
+  {
+    "id": "F1",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  },
+  {
+    "id": "F2",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "F3",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "F4",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  },
+  {
+    "id": "F5",
+    "verdict": "absent",
+    "reason": "exit_0"
+  }
+]

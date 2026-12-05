@@ -43,7 +43,9 @@ Loses / gaps:
 - `warm_r2` / `warm_r3` failed (connection reset after 2 steps; read timeout at 0 steps).
 - Create a project is not always covered (`live_warm_7`, `live_warm_6`, `cold_r1`, `cold_r2`, `warm_r1` missed it).
 - **Guest is denied a change** is uncovered on every scored run on purpose (including `live_warm_7`). That is not a missed journey: the denial failed, seed-09 is the bypass report. Do not treat a guest PATCH 204 as this cell.
-- Seeds not matched in any kept report: seed-01, seed-03, seed-04, seed-05, seed-06, seed-07, seed-08, seed-10.
+- Seeds not matched in any **kept** report: seed-01, seed-03, seed-04, seed-05, seed-06, seed-07, seed-08, seed-10.
+
+`hunt_v1` (cold, after surface checklist) **proposed** seed-01 (Your work 404), seed-03 (Pages 500), seed-07 (comment duplicated on refresh), seed-09, and seed-02. Replay did not keep them (`final_step_missing_from_evidence` then LookupError/exit_0 after a plan fix). The agent can now *see* those bugs; keeping them still needs replay to land on the evidence step.
 - `live_warm_6` proposed seed-09 and seed-02 but replay `LookupError` dropped both.
 - `warm_r1` ran 142 steps through review, then error; 0 proposed, 0 kept.
 

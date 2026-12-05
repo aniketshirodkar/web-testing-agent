@@ -18,7 +18,8 @@ from agent.loop.model import (
     default_worst_case_cost_usd,
     model_for_purpose,
 )
-from agent.loop.runner import run
+from agent.findings.model import Finding
+from agent.loop.runner import run, _fill_replay_plan
 from agent.loop.shape import (
     ACTION_TYPES,
     BUDGET_CAP_USD,
@@ -738,6 +739,49 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(rows[5]["outcome"], "phase_done")
         proposed = json.loads(self._text(os.path.join(self.tmpdir.name, "proposed-findings.json")))
         self.assertEqual(proposed, [])
+
+    def test_fill_replay_plan_ends_on_evidence_step(self):
+        history = [
+            {
+                "step": i,
+                "role": "member",
+                "outcome": "ok",
+                "action": {"type": "none", "target": "", "value": ""},
+                "observation": {
+                    "url": "http://localhost:8080/qa/",
+                    "accessibility_summary": "Oops! Something went wrong." if i == 7 else "ok",
+                    "console_errors": [],
+                    "failed_requests": [],
+                },
+            }
+            for i in range(1, 8)
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "F1",
+                "title": "404",
+                "severity": "minor",
+                "category": "navigation",
+                "role": "member",
+                "account_email": "m@example.com",
+                "steps": ["1. Open Your work"],
+                "expected": "profile",
+                "actual": "404",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": [],
+                    "network": [],
+                    "trace_step_ids": [7],
+                },
+                "replay_script": json.dumps(
+                    {"steps": [1, 2, 3, 4, 5], "field": "accessibility_summary", "contains": "Oops"}
+                ),
+                "confidence": 0.9,
+            }
+        )
+        _fill_replay_plan(finding, history)
+        plan = json.loads(finding.replay_script)
+        self.assertEqual(plan["steps"][-1], 7)
 
 
 class PageBrowser:

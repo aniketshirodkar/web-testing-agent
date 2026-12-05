@@ -761,6 +761,14 @@ def _fill_replay_plan(finding, history) -> None:
     except (TypeError, ValueError, json.JSONDecodeError):
         plan = None
     if isinstance(plan, dict) and plan.get("steps") and plan.get("field") and plan.get("contains"):
+        evid = [i for i in finding.evidence.trace_step_ids if type(i) is int]
+        steps = [i for i in plan["steps"] if type(i) is int]
+        if evid and (not steps or steps[-1] not in evid):
+            last = evid[-1]
+            steps = [i for i in steps if i < last]
+            steps.append(last)
+            plan["steps"] = steps
+            finding.replay_script = json.dumps(plan)
         return
     ids = [item for item in finding.evidence.trace_step_ids if isinstance(item, int)]
     if not ids or ids[-1] < 1 or ids[-1] > len(history):
