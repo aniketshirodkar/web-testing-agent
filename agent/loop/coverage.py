@@ -66,6 +66,10 @@ def covered_journeys(journeys, history, base_url, brief):
                     created[role, path + row["id"] + "/"] = row
                 elif COMMENTS.fullmatch(path):
                     pending[role, path, row["id"]] = ("comment", {})
+            elif method == "POST" and PROJECTS.fullmatch(path):
+                name = (event.get("changes") or {}).get("name")
+                if name:
+                    pending[role, path, name] = ("create a project", {"name": name})
             if method == "POST" and CYCLE.fullmatch(path) and 200 <= status < 300:
                 before = cycle_members.get((role, path))
                 for issue in event.get("added", []):
@@ -93,16 +97,20 @@ def covered_journeys(journeys, history, base_url, brief):
                     initial = created.get((role, path))
                     if initial and initial["id"] == row.get("id"):
                         reopened.add((role, path))
-                    for identifier in (row.get("id"), row.get("issue")):
+                    for identifier in (row.get("id"), row.get("issue"), row.get("name")):
                         check = pending.get((role, path, identifier))
                         if check and all(v and row.get(k) == v for k, v in check[1].items()):
                             done.add(check[0])
+                            if check[0] == "create a project" and row.get("id"):
+                                created_project_ids.setdefault(role, []).append(row["id"])
         # A cached project list can reopen without a new GET. Require the
-        # authenticated list view and the exact name of this run's saved project.
+        # authenticated list view and this run's saved project name, ignoring
+        # a leading emoji or symbol on the link or row.
         if (identities.get(role) and page.path.rstrip("/") == "/qa/projects"
                 and step.get("action", {}).get("type") in ("click", "navigate", "back", "refresh")
                 and step["outcome"] == "ok"):
             listed = set(re.findall(r'^\s*- (?:link|row) "([^"]+)"', obs.get("accessibility_summary", ""), re.M))
+            listed |= {re.sub(r"^[^\w]+", "", label, flags=re.UNICODE).strip() for label in listed}
             for (saved_role, _, _), (journey, fields) in pending.items():
                 if saved_role == role and journey == "create a project" and fields.get("name") in listed:
                     done.add(journey)

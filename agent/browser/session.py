@@ -179,6 +179,27 @@ def _split_snapshot_target(target: str) -> tuple[str | None, str]:
     return role, name
 
 
+def _visible_first(locator):
+    """First visible match, or None. Hidden controls still report count() > 0."""
+    chain = getattr(locator, "locator", None)
+    if callable(chain):
+        try:
+            visible = chain("visible=true")
+        except Exception:
+            visible = None
+        if visible is not None:
+            count = getattr(visible, "count", None)
+            if callable(count) and count() > 0:
+                return getattr(visible, "first", visible)
+            return None
+    count = getattr(locator, "count", None)
+    if not callable(count) or count() <= 0:
+        return None
+    if getattr(locator, "hidden", False) or getattr(locator, "visible", True) is False:
+        return None
+    return getattr(locator, "first", locator)
+
+
 def resolve_locator(page, target: str, *, kind: str = "click"):
     """Find a locator by accessible name, or by CSS when target starts with ``css=``."""
     if not isinstance(target, str) or not target.strip():
@@ -188,7 +209,14 @@ def resolve_locator(page, target: str, *, kind: str = "click"):
         selector = target[4:]
         if not selector.strip():
             raise ValueError("css= target has an empty selector")
-        return page.locator(selector)
+        locator = page.locator(selector)
+        chain = getattr(locator, "locator", None)
+        if callable(chain):
+            try:
+                return chain("visible=true")
+            except Exception:
+                pass
+        return locator
     roles = {"click": _CLICK_ROLES, "type": _TYPE_ROLES, "select": _SELECT_ROLES}[kind]
     hinted_role, name = _split_snapshot_target(target)
     comment = _comment_locator(page, name, kind)
@@ -200,16 +228,16 @@ def resolve_locator(page, target: str, *, kind: str = "click"):
     for candidate in _name_aliases(name):
         for exact in (True, False):
             for role in search_roles:
-                locator = page.get_by_role(role, name=candidate, exact=exact)
-                if locator.count() > 0:
-                    return locator.first
-            label = page.get_by_label(candidate, exact=exact)
-            if label.count() > 0:
-                return label.first
+                visible = _visible_first(page.get_by_role(role, name=candidate, exact=exact))
+                if visible is not None:
+                    return visible
+            visible = _visible_first(page.get_by_label(candidate, exact=exact))
+            if visible is not None:
+                return visible
             for method_name in _NAME_METHODS:
-                locator = getattr(page, method_name)(candidate, exact=exact)
-                if locator.count() > 0:
-                    return locator.first
+                visible = _visible_first(getattr(page, method_name)(candidate, exact=exact))
+                if visible is not None:
+                    return visible
     raise LookupError(
         f"no element found for {target!r}. "
         "Pass an accessible name, or a CSS selector as css=<selector>."
@@ -230,8 +258,9 @@ def _comment_locator(page, name: str, kind: str):
     if name.casefold() not in {"add comment", "add a comment"}:
         return None
     field = page.locator('[data-placeholder="Add comment"]')
-    if field.count() > 0:
-        return field.first
+    visible = _visible_first(field)
+    if visible is not None:
+        return visible
     return None
 
 

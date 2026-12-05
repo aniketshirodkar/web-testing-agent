@@ -140,6 +140,45 @@ class CoverageTest(unittest.TestCase):
             ["Sign in"],
         )
 
+    def test_create_counts_empty_post_201_when_name_is_read_back(self):
+        name = ["Create a project"]
+        login = event("GET", "/api/users/me/", [{"email": "m@example.com"}])
+        create = event("POST", PROJECTS, [], 201, changes={"name": "Trial Project"})
+        project = {"id": "abc", "name": "Trial Project"}
+        history = [step("member", login, create)]
+        self.assertEqual(covered_journeys(name, history, BASE, BRIEF), [])
+        self.assertEqual(
+            covered_journeys(
+                name, history + [step("member", event("GET", PROJECTS + "details/", [project]))], BASE, BRIEF
+            ),
+            name,
+        )
+        self.assertEqual(
+            covered_journeys(name, history + [step("member", event("GET", PROJECTS, [project]))], BASE, BRIEF),
+            name,
+        )
+        opened = {
+            "role": "member",
+            "outcome": "ok",
+            "action": {"type": "click"},
+            "observation": {
+                "url": BASE + "/qa/projects/abc/issues/",
+                "journey_events": [event("GET", PROJECTS, [project])],
+            },
+        }
+        self.assertEqual(covered_journeys(name, history + [opened], BASE, BRIEF), name)
+        listed = {
+            "role": "member",
+            "outcome": "ok",
+            "action": {"type": "navigate"},
+            "observation": {
+                "url": BASE + "/qa/projects/",
+                "journey_events": [],
+                "accessibility_summary": '- link "💼 Trial Project"\n- row "Trial Project"',
+            },
+        }
+        self.assertEqual(covered_journeys(name, history + [listed], BASE, BRIEF), name)
+
     def test_guest_patch_204_does_not_count_as_denied(self):
         item = PROJECTS + "p/issues/i/"
         history = [step("guest",

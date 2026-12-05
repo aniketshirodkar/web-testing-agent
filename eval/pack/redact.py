@@ -28,6 +28,7 @@ RUN_IDS = (
     "warm_r1",
     "warm_r2",
     "warm_r3",
+    "warm_complete_1",
     "naive_r1",
     "naive_r2",
     "naive_r3",
