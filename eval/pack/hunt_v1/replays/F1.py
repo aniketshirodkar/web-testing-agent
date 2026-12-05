@@ -898,7 +898,7 @@ def _graphql_rows(data):
         data = [data]
     return [row for row in data[:250] if isinstance(row, dict)] if isinstance(data, list) else []
 
-SPEC = {'base_url': 'http://localhost:8080', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'member@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_MEMBER}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/', 'value': ''}, {'type': 'click', 'target': 'Your work', 'value': ''}], 'field': 'accessibility_summary', 'match': 'Oops! Something went wrong.'}
+SPEC = {'base_url': 'http://localhost:8080', 'role': 'member', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'member@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_MEMBER}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/', 'value': ''}], 'field': 'accessibility_summary', 'match': 'Oops! Something went wrong.'}
 
 if __name__ == "__main__":
     import os
@@ -908,7 +908,7 @@ if __name__ == "__main__":
         browser = BrowserSession(temp, base_url=SPEC["base_url"])
         try:
             stage = "browser_start"
-            browser.start("member")
+            browser.start(SPEC.get("role") or "member")
             for index, action in enumerate(SPEC["actions"], 1):
                 stage = f"browser_action_{index}"
                 value = action.get("value")

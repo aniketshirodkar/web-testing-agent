@@ -12,6 +12,7 @@ from eval.metrics import (
     page_coverage,
     precision,
     replay_rate,
+    same_origin_paths,
     seeded_recall,
 )
 
@@ -48,6 +49,18 @@ class MetricsTest(unittest.TestCase):
         self.assertIsNone(journey_coverage(["sign_in"], []))
         self.assertEqual(page_coverage(["/a", "/a", "/missing"], ["/a", "/b"]), 0.5)
         self.assertIsNone(page_coverage(["/a"], []))
+        self.assertEqual(
+            same_origin_paths(
+                [
+                    "http://localhost:8080/qa/projects/",
+                    "http://localhost:8080/qa/projects/?next=1",
+                    "https://other.example/qa/",
+                    "/already-a-path",
+                ],
+                origin="http://localhost:8080",
+            ),
+            ["/qa/projects/", "/already-a-path"],
+        )
 
     def test_cost_per_valid(self):
         self.assertEqual(cost_per_valid(4.0, 2), 2.0)

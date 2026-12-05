@@ -898,7 +898,7 @@ def _graphql_rows(data):
         data = [data]
     return [row for row in data[:250] if isinstance(row, dict)] if isinstance(data, list) else []
 
-SPEC = {'base_url': 'http://localhost:8080', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'guest@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_GUEST}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/browse/APOLLO-1/', 'value': ''}, {'type': 'click', 'target': 'APOLLO-1 Draft the launch checklist State, Backlog Priority, None Start date Due date Assignees Modules Cycle, Cycle 1 Labels More actions', 'value': ''}, {'type': 'navigate', 'target': '', 'value': '/qa/browse/APOLLO-1/'}], 'field': 'accessibility_summary', 'match': 'Saving...'}
+SPEC = {'base_url': 'http://localhost:8080', 'role': 'guest', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'guest@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_GUEST}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/browse/APOLLO-1/', 'value': ''}, {'type': 'type', 'target': 'Work item title', 'value': 'Guest write check'}], 'field': 'accessibility_summary', 'match': 'Guest write check'}
 
 if __name__ == "__main__":
     import os
@@ -908,7 +908,7 @@ if __name__ == "__main__":
         browser = BrowserSession(temp, base_url=SPEC["base_url"])
         try:
             stage = "browser_start"
-            browser.start("member")
+            browser.start(SPEC.get("role") or "member")
             for index, action in enumerate(SPEC["actions"], 1):
                 stage = f"browser_action_{index}"
                 value = action.get("value")

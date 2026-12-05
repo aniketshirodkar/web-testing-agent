@@ -40,6 +40,17 @@ JOURNEYS = [
 
 BRIEF = "Plane is a work tracker at http://localhost:8080. Roles: admin, member, guest."
 
+# Required before adversarial type none: refresh, new_tab or switch_tab,
+# consecutive clicks on the same Save target, back, and type of a negative number.
+ADVERSARIAL_GATES = [
+    {"type": "back", "target": "", "value": "", "intent": "adversarial back"},
+    {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
+    {"type": "new_tab", "target": "", "value": "", "intent": "adversarial new tab"},
+    {"type": "click", "target": "Save", "value": "", "intent": "first save"},
+    {"type": "click", "target": "Save", "value": "", "intent": "double save"},
+    {"type": "type", "target": "Months", "value": "-1", "intent": "invalid numeric"},
+]
+
 
 class FakeModel:
     def __init__(self, script, cost_usd: float = 0.0):
@@ -137,11 +148,7 @@ def _script(fail_replay=None, pass_replay=None):
         {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
         {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
         {"type": "none", "target": "", "value": "", "intent": "journey finished"},
-        {"type": "back", "target": "", "value": "", "intent": "adversarial back"},
-        {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
-        {"type": "new_tab", "target": "", "value": "", "intent": "adversarial new tab"},
-        {"type": "click", "target": "Save", "value": "", "intent": "first save"},
-        {"type": "click", "target": "Save", "value": "", "intent": "double save"},
+        *ADVERSARIAL_GATES,
         {"type": "destroy", "target": "body", "value": "", "intent": "bad type action"},
         {"type": "none", "target": "", "value": "", "intent": "adversarial finished"},
         {
@@ -198,7 +205,7 @@ class LoopTests(unittest.TestCase):
             ("plan", "explore", "journey", "adversarial", "review", "report")
         ))
         lines = [line for line in self._text(self.trace_path).splitlines() if line]
-        self.assertEqual(len(lines), 16)
+        self.assertEqual(len(lines), 17)
         rows = [json.loads(line) for line in lines]
         phases = []
         for index, row in enumerate(rows, start=1):
@@ -218,17 +225,19 @@ class LoopTests(unittest.TestCase):
             ["plan", "explore", "journey", "adversarial", "review", "report"],
         )
         adversarial = [row["action"]["type"] for row in rows if row["phase"] == "adversarial"]
-        for kind in ("back", "refresh", "new_tab", "destroy"):
+        for kind in ("back", "refresh", "new_tab", "type", "destroy"):
             self.assertIn(kind, adversarial)
+        typed = [row["action"]["value"] for row in rows if row["phase"] == "adversarial" and row["action"]["type"] == "type"]
+        self.assertIn("-1", typed)
         self.assertNotIn("destroy", ACTION_TYPES)
         requested = [call["type"] for call in browser.calls]
-        for kind in ("back", "refresh", "new_tab", "destroy"):
+        for kind in ("back", "refresh", "new_tab", "type", "destroy"):
             self.assertIn(kind, requested)
         self.assertNotIn("none", requested)
         purposes = [call["purpose"] for call in model.calls]
         self.assertTrue(all(purpose == "action" for purpose in purposes[:-2]))
         self.assertEqual(purposes[-2:], ["review", "report"])
-        self.assertEqual(rows[14]["finding_ids"], ["f-guest", "f-clean"])
+        self.assertEqual(rows[15]["finding_ids"], ["f-guest", "f-clean"])
         self.assertEqual([item.id for item in result.findings], ["f-guest"])
         stored = json.loads(self._text(os.path.join(self.tmpdir.name, "findings.json")))
         self.assertEqual(stored, [result.findings[0].to_dict()])
@@ -390,6 +399,34 @@ class LoopTests(unittest.TestCase):
         payload = json.loads(endpoint.call_args.args[0].data)
         self.assertEqual(payload["max_tokens"], DEFAULT_WORST_OUTPUT_TOKENS)
         self.assertEqual(payload["model"], "grok-4.6")
+
+    def test_capacity_http_429_retries_then_succeeds(self):
+        import urllib.error
+        from io import BytesIO
+        from unittest.mock import MagicMock
+
+        busy = urllib.error.HTTPError(
+            "https://api.x.ai/v1/chat/completions",
+            429,
+            "Too Many Requests",
+            None,
+            BytesIO(b'{"code":"resource-exhausted"}'),
+        )
+        ok_body = MagicMock()
+        ok_body.read.return_value = (
+            b'{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":5,"completion_tokens":1}}'
+        )
+        ok = MagicMock()
+        ok.__enter__.return_value = ok_body
+        sleeps = []
+        with patch("urllib.request.urlopen", side_effect=[busy, ok]):
+            response = ModelClient(api_key="fixture").complete(
+                [{"role": "user", "content": "test"}],
+                purpose="action",
+                _sleep=sleeps.append,
+            )
+        self.assertEqual(response.content, "{}")
+        self.assertEqual(sleeps, [20])
 
     def test_missing_api_key_raises_before_any_network_call(self):
         previous = os.environ.pop("XAI_API_KEY", None)
@@ -712,14 +749,11 @@ class LoopTests(unittest.TestCase):
                 {"type": "none", "target": "", "value": "", "intent": "plan"},
                 {"type": "none", "target": "", "value": "", "intent": "explore"},
                 {"type": "none", "target": "", "value": "", "intent": "journey too soon"},
+                {"type": "navigate", "target": "http://localhost:8080/qa/", "value": "", "intent": "member in app"},
                 {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
                 {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
                 {"type": "none", "target": "", "value": "", "intent": "journey done"},
-                {"type": "back", "target": "", "value": "", "intent": "adversarial"},
-                {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
-                {"type": "new_tab", "target": "", "value": "", "intent": "adversarial tab"},
-                {"type": "click", "target": "Save", "value": "", "intent": "save once"},
-                {"type": "click", "target": "Save", "value": "", "intent": "save twice"},
+                *ADVERSARIAL_GATES,
                 {"type": "none", "target": "", "value": "", "intent": "adversarial done"},
                 {"type": "none", "target": "", "value": "", "intent": "review"},
                 {"type": "none", "target": "", "value": "", "intent": "report"},
@@ -736,9 +770,42 @@ class LoopTests(unittest.TestCase):
         rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
         self.assertEqual(result.stop_reason, "completed")
         self.assertEqual(rows[2]["outcome"], "phase_blocked")
-        self.assertEqual(rows[5]["outcome"], "phase_done")
+        self.assertEqual(rows[6]["outcome"], "phase_done")
         proposed = json.loads(self._text(os.path.join(self.tmpdir.name, "proposed-findings.json")))
         self.assertEqual(proposed, [])
+
+    def test_review_keeps_early_404_and_500_outside_the_recent_window(self):
+        from agent.loop.runner import _messages
+
+        history = []
+        for i in range(1, 101):
+            a11y = "Oops! Something went wrong." if i == 7 else "ok"
+            console = ["Failed to load resource: 500 (Internal Server Error)"] if i == 10 else []
+            failed = [{"url": "http://localhost:8080/api/workspaces/qa/projects/abc/pages/", "status": 500}] if i == 10 else []
+            history.append({
+                "step": i,
+                "phase": "explore",
+                "role": "member",
+                "intent": "look around",
+                "action": {"type": "click", "target": "Pages" if i == 10 else "Home", "value": ""},
+                "observation": {
+                    "url": "http://localhost:8080/qa/profiles/x/" if i == 7 else "http://localhost:8080/qa/",
+                    "status": 200,
+                    "screenshot": "",
+                    "accessibility_summary": a11y,
+                    "console_errors": console,
+                    "failed_requests": failed,
+                },
+                "outcome": "ok",
+                "finding_ids": [],
+            })
+        body = json.loads(_messages("review", "review", BRIEF, [], history, "")[1]["content"])
+        steps = {row["step"] for row in body["history"]}
+        self.assertIn(7, steps)
+        self.assertIn(10, steps)
+        self.assertIn(100, steps)
+        alert_steps = {item["step"] for item in body["alerts"]}
+        self.assertEqual(alert_steps, {7, 10})
 
     def test_fill_replay_plan_ends_on_evidence_step(self):
         history = [
@@ -783,6 +850,83 @@ class LoopTests(unittest.TestCase):
         plan = json.loads(finding.replay_script)
         self.assertEqual(plan["steps"][-1], 7)
 
+    def test_adversarial_none_blocked_until_back_tab_refresh_double_save_and_invalid_numeric(self):
+        from agent.loop.runner import _phase_none_blocked
+
+        def row(kind, target="", value="", outcome="ok"):
+            return {
+                "phase": "adversarial",
+                "outcome": outcome,
+                "action": {"type": kind, "target": target, "value": value},
+                "observation": {"url": "http://localhost:8080/qa/"},
+            }
+
+        self.assertIn("refresh", _phase_none_blocked("adversarial", [], "member", []))
+        almost = [
+            row("refresh"),
+            row("new_tab"),
+            row("click", "Save"),
+            row("click", "Save"),
+            row("type", "Months", "-1"),
+        ]
+        blocked = _phase_none_blocked("adversarial", almost, "member", [])
+        self.assertIn("back", blocked)
+        self.assertNotIn("refresh", blocked)
+        with_back = almost + [row("back")]
+        self.assertEqual(_phase_none_blocked("adversarial", with_back, "member", []), "")
+
+        no_numeric = [
+            row("back"),
+            row("refresh"),
+            row("switch_tab"),
+            row("click", "Save"),
+            row("click", "Save"),
+        ]
+        blocked = _phase_none_blocked("adversarial", no_numeric, "member", [])
+        self.assertIn("invalid numeric", blocked)
+
+        not_save = [
+            row("back"),
+            row("refresh"),
+            row("new_tab"),
+            row("click", "Create"),
+            row("click", "Create"),
+            row("type", "Months", "-1"),
+        ]
+        blocked = _phase_none_blocked("adversarial", not_save, "member", [])
+        self.assertIn("double-click Save", blocked)
+
+        model = FakeModel(
+            [
+                {"type": "none", "target": "", "value": "", "intent": "plan"},
+                {"type": "none", "target": "", "value": "", "intent": "explore"},
+                {"type": "navigate", "target": "http://localhost:8080/qa/", "value": "", "intent": "member in app"},
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+                {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
+                {"type": "none", "target": "", "value": "", "intent": "journey done"},
+                {"type": "refresh", "target": "", "value": "", "intent": "refresh only"},
+                {"type": "none", "target": "", "value": "", "intent": "adversarial too soon"},
+                *ADVERSARIAL_GATES,
+                {"type": "none", "target": "", "value": "", "intent": "adversarial done"},
+                {"type": "none", "target": "", "value": "", "intent": "review"},
+                {"type": "none", "target": "", "value": "", "intent": "report"},
+            ]
+        )
+        result = run(
+            BRIEF,
+            ["Sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.stop_reason, "completed")
+        adversarial = [row for row in rows if row["phase"] == "adversarial"]
+        self.assertEqual(adversarial[1]["outcome"], "phase_blocked")
+        self.assertIn("back", adversarial[1]["observation"]["driver_error"])
+        self.assertEqual(adversarial[-1]["outcome"], "phase_done")
+
 
 class PageBrowser:
     def __init__(self):
@@ -822,11 +966,7 @@ def _review_script(findings):
     steps = []
     for intent in ("plan", "explore", "journey"):
         steps.append({"type": "none", "target": "", "value": "", "intent": intent})
-    steps.append({"type": "back", "target": "", "value": "", "intent": "adversarial"})
-    steps.append({"type": "refresh", "target": "", "value": "", "intent": "adversarial"})
-    steps.append({"type": "new_tab", "target": "", "value": "", "intent": "adversarial"})
-    steps.append({"type": "click", "target": "Save", "value": "", "intent": "save once"})
-    steps.append({"type": "click", "target": "Save", "value": "", "intent": "save twice"})
+    steps.extend(ADVERSARIAL_GATES)
     steps.append({"type": "none", "target": "", "value": "", "intent": "adversarial"})
     steps.append(
         {"type": "none", "target": "", "value": "", "intent": "review", "findings": findings}

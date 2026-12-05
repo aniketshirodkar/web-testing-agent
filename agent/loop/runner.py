@@ -51,7 +51,8 @@ _PHASE_NOTE = {
     ),
     "journey": (
         "Walk the brief's journeys through the visible UI. Sign in as admin, member, and guest before "
-        "other journeys. Finish sign-in until the workspace loads; do not switch_role on /welcome or a sign-in URL. "
+        "other journeys. After switch_role the new session is blank: sign in until the workspace loads. "
+        "Do not switch_role on /welcome or a sign-in URL. "
         "Use the Apollo project from the brief for cycles and guest checks; a newly "
         "created project may have cycles off. After editing a title, press Enter or click Save so the "
         "change is stored. Reopen the list or item to confirm saved changes. "
@@ -61,8 +62,10 @@ _PHASE_NOTE = {
         "Use none only after every listed journey has been attempted, including guest."
     ),
     "adversarial": (
-        "Do all of these before none: refresh, new_tab (second tab), and two clicks on Save on a create form "
-        "(double submit). Also try a clearly invalid value in a numeric settings field (for example months)."
+        "If this role's page is blank or a sign-in screen, sign in first. Then do all of these before none: "
+        "back, refresh, new_tab or switch_tab (second tab), open Create new project, fill a name, and "
+        "click the same Save control twice (double submit). Open project Settings or Automations and "
+        "type a clearly invalid numeric value (for example months = -1)."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -92,6 +95,7 @@ _REVIEW_SYSTEM = (
     "an unlabeled required field, a guest write that persisted, a URL id that opened another "
     "record, a duplicated comment after refresh, two rows created from one Save, or a cycle "
     "completed count higher than the number of done items, file a finding. "
+    "alerts lists earlier console, 5xx, and 404 steps that may have left the recent history window; file those too. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
     "category, role, account_email, steps, expected, actual, evidence, "
     "replay_script, and confidence from 0 to 1. "
@@ -239,7 +243,7 @@ def run(
                                    "On a missing control, inspect the current snapshot and try another visible control "
                                    "or move to the next journey and report the obstacle. "
                                    "Use Apollo for cycles and guest checks. After a title edit, press Enter or Save. "
-                                   "Do not type none until admin, member, and guest have each been used.",
+                                   "Do not type none until admin, member, and guest have each signed in and opened the app.",
                 })})
             if naive:
                 messages = [
@@ -389,6 +393,44 @@ def _project(worst_case_cost: float | Callable[[], float] | None, prompt_charact
     return float(worst_case_cost)
 
 
+def _is_symptom_row(row) -> bool:
+    obs = row.get("observation") or {}
+    if obs.get("console_errors") or obs.get("failed_requests"):
+        return True
+    text = str(obs.get("accessibility_summary") or "")
+    return any(token in text for token in ("Oops!", "cannot be found", "Saving..."))
+
+
+def _review_window(history: list[dict]) -> list[dict]:
+    """Keep recent steps plus earlier 404/console/5xx evidence that scrolled out."""
+    tail = history[-80:]
+    seen = {id(row) for row in tail}
+    pinned = [row for row in history if id(row) not in seen and _is_symptom_row(row)]
+    merged = pinned[-40:] + tail
+    by_step = {}
+    for row in merged:
+        number = row.get("step")
+        if number is not None:
+            by_step[number] = row
+    return [by_step[key] for key in sorted(by_step)]
+
+
+def _symptom_alerts(history: list[dict]) -> list[dict]:
+    alerts = []
+    for row in history:
+        if not _is_symptom_row(row):
+            continue
+        obs = row.get("observation") or {}
+        alerts.append({
+            "step": row.get("step"),
+            "role": row.get("role") or "",
+            "url": obs.get("url"),
+            "console_errors": list(obs.get("console_errors") or [])[:2],
+            "failed_requests": list(obs.get("failed_requests") or [])[:2],
+        })
+    return alerts[:40]
+
+
 def _messages(
     purpose: str,
     phase: str,
@@ -399,7 +441,7 @@ def _messages(
 ) -> list[dict]:
     if purpose == "review":
         system = _REVIEW_SYSTEM
-        window = history[-80:]
+        window = _review_window(history)
     elif purpose == "report":
         system = _REPORT_SYSTEM
         window = history[-80:]
@@ -414,6 +456,8 @@ def _messages(
         "memory": memory_text,
         "history": [_compact(item) for item in window],
     }
+    if purpose == "review":
+        payload["alerts"] = _symptom_alerts(history)
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False, default=str)},
@@ -464,33 +508,62 @@ def _url_still_on_sign_in(history) -> bool:
     return any(part in url for part in ("sign-in", "signin", "/welcome", "/accounts"))
 
 
+def _role_reached_app(row) -> bool:
+    if row.get("outcome") != "ok":
+        return False
+    url = str((row.get("observation") or {}).get("url") or "").casefold()
+    if not url.startswith(("http://", "https://")):
+        return False
+    return not any(part in url for part in ("sign-in", "signin", "/welcome", "/accounts"))
+
+
+def _is_invalid_numeric(value) -> bool:
+    text = str(value or "").strip()
+    try:
+        number = float(text)
+    except (TypeError, ValueError):
+        return False
+    return number < 0
+
+
 def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
     if phase == "journey" and journeys:
-        roles = {row.get("role") for row in history} | {role}
-        missing = [name for name in _KNOWN_ROLES if name not in roles]
+        reached = {row.get("role") for row in history if _role_reached_app(row)}
+        missing = [name for name in _KNOWN_ROLES if name not in reached]
         if missing:
-            return "Stay in journey until admin, member, and guest have each been used. Missing: " + ", ".join(missing)
+            return "Stay in journey until admin, member, and guest have each signed in and opened the app. Missing: " + ", ".join(missing)
     if phase == "adversarial":
-        types = {
-            row["action"]["type"]
-            for row in history
+        rows = [
+            row for row in history
             if row.get("phase") == "adversarial" and row.get("outcome") == "ok"
-        }
+        ]
+        types = {row["action"]["type"] for row in rows}
         clicks = [
             row["action"].get("target")
-            for row in history
-            if row.get("phase") == "adversarial"
-            and row.get("outcome") == "ok"
-            and row["action"]["type"] == "click"
+            for row in rows
+            if row["action"]["type"] == "click"
         ]
-        doubled = any(left and left == right for left, right in zip(clicks, clicks[1:]))
+        doubled_save = any(
+            left
+            and left == right
+            and "save" in str(left).casefold()
+            for left, right in zip(clicks, clicks[1:])
+        )
+        typed_invalid = any(
+            row["action"]["type"] == "type" and _is_invalid_numeric(row["action"].get("value"))
+            for row in rows
+        )
         missing = []
         if "refresh" not in types:
             missing.append("refresh")
         if "new_tab" not in types and "switch_tab" not in types:
             missing.append("new_tab")
-        if not doubled:
+        if not doubled_save:
             missing.append("double-click Save")
+        if "back" not in types:
+            missing.append("back")
+        if not typed_invalid:
+            missing.append("type an invalid numeric value")
         if missing:
             return "Stay in adversarial until you do: " + ", ".join(missing) + "."
     return ""

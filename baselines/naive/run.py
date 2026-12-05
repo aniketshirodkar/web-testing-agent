@@ -87,6 +87,9 @@ def _run_live(*, target: str, runs_dir: str | Path):
             "time_cap_s": TIME_CAP_MINUTES * 60,
         }
         kwargs.update(_runner_extras(loop_run, target=target))
+        if _accepts(loop_run, "account_brief"):
+            from agent.run import BRIEF_PATH
+            kwargs["account_brief"] = BRIEF_PATH.read_text()
         return loop_run(load_prompt(), list(JOURNEYS), **kwargs)
     finally:
         session.stop()

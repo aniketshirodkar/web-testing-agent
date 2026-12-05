@@ -140,43 +140,215 @@ def _ok_role_actions(history, role, start, end):
     return actions
 
 
-def _contiguous_ok_actions(history, steps, role):
-    """Ok actions for role from last sign-in through the last selected step."""
-    listed = [step for step in steps if step.get("outcome") == "ok"]
-    selected = [dict(step.get("action") or {}) for step in listed]
-    if not listed:
-        return selected
-    end = _step_index(history, listed[-1])
-    if end is None:
-        return selected
-    window = history[: end + 1]
-    start = _last_signin_start(window, role)
-    if start is None:
-        return selected
-    return _ok_role_actions(history, role, start, end)
+def _ui_url(url, base_url):
+    """Map an API URL to the app path, or keep a page URL."""
+    text = str(url or "").strip()
+    if "/api/workspaces/" in text:
+        text = text.replace("/api/workspaces/", "/")
+    if text.startswith("/") and base_url:
+        text = str(base_url).rstrip("/") + text
+    return text
 
 
-def _bootstrap_actions(history, steps, base_url, role="member", field=None):
-    """Open the app, sign in as role, then contiguous ok setup through the last selected step."""
+def _failed_ui_url(step, base_url):
+    obs = step.get("observation") or {}
+    for req in obs.get("failed_requests") or []:
+        if not isinstance(req, dict):
+            continue
+        try:
+            status = int(req.get("status") or 0)
+        except (TypeError, ValueError):
+            status = 0
+        if status < 400:
+            continue
+        mapped = _ui_url(req.get("url") or "", base_url)
+        if mapped and _same_origin(mapped, base_url):
+            return mapped
+    return ""
+
+
+def _symptom_url(step, field, match, base_url):
+    """Page that actually showed the symptom.
+
+    Console leftovers can sit on a later route. A 4xx/5xx request URL maps
+    to the UI that triggered it (pages API → /pages/).
+    """
+    if field in ("failed_requests", "console_errors"):
+        mapped = _failed_ui_url(step, base_url)
+        if mapped:
+            return mapped
+    page = str((step.get("observation") or {}).get("url") or "").strip()
+    if page.startswith("/") and base_url:
+        page = str(base_url).rstrip("/") + page
+    return page
+
+
+def _password_ref(history, role):
+    wanted = str(role or "").casefold()
+    fallback = ""
+    for row in history:
+        action = row.get("action") or {}
+        if action.get("type") != "type":
+            continue
+        if "password" not in str(action.get("target") or "").casefold():
+            continue
+        value = str(action.get("value") or "")
+        if value.startswith("${WTA_PASSWORD_") and value.endswith("}"):
+            if str(row.get("role") or "").casefold() == wanted:
+                return value
+            fallback = fallback or value
+    token = re.sub(r"[^A-Z0-9]+", "_", str(role or "member").upper()).strip("_")
+    return f"${{WTA_PASSWORD_WORKSPACE_{token}}}" if token else fallback
+
+
+def _email_for_role(history, role, email):
+    if str(email or "").strip():
+        return str(email).strip()
+    wanted = str(role or "").casefold()
+    for row in history:
+        action = row.get("action") or {}
+        if action.get("type") != "type":
+            continue
+        if "email" not in str(action.get("target") or "").casefold():
+            continue
+        if str(row.get("role") or "").casefold() == wanted:
+            return str(action.get("value") or "")
+    return ""
+
+
+def _complete_signins(history):
+    """Every completed Email / Continue / Password / workspace sequence."""
+    collected = []
+    role = None
+    results = []
+    for row in history:
+        if row.get("outcome") != "ok":
+            continue
+        action = dict(row.get("action") or {})
+        kind = action.get("type")
+        target = str(action.get("target") or "").casefold()
+        if kind == "type" and "email" in target:
+            collected = [action]
+            role = row.get("role")
+        elif collected and kind == "click" and "continue" in target:
+            collected.append(action)
+        elif len(collected) >= 2 and kind == "type" and "password" in target:
+            collected.append(action)
+        elif len(collected) >= 3 and kind == "click" and "workspace" in target:
+            collected.append(action)
+            results.append((str(role or ""), [dict(item) for item in collected]))
+            collected = []
+            role = None
+    return results
+
+
+def _rewrite_signin(template, email, password):
+    actions = []
+    for action in template:
+        copied = dict(action)
+        target = str(copied.get("target") or "").casefold()
+        if copied.get("type") == "type" and "email" in target and email:
+            copied["value"] = email
+        if copied.get("type") == "type" and "password" in target and password:
+            copied["value"] = password
+        actions.append(copied)
+    return actions
+
+
+def _signin_email(actions):
+    for action in actions:
+        if action.get("type") == "type" and "email" in str(action.get("target") or "").casefold():
+            return str(action.get("value") or "")
+    return ""
+
+
+def _signin_actions(history, role, email=None):
+    """Sign-in whose email matches the finding, else this role, else a rewritten template."""
+    wanted_email = str(email or "").strip().casefold()
+    wanted_role = str(role or "").casefold()
+    sequences = _complete_signins(history)
+    email_match = []
+    role_match = []
+    for seq_role, actions in sequences:
+        if wanted_email and _signin_email(actions).casefold() == wanted_email:
+            email_match = actions
+        if seq_role.casefold() == wanted_role:
+            role_match = actions
+    if email_match:
+        return email_match
+    template = role_match or (sequences[-1][1] if sequences else [
+        {"type": "type", "target": "Email", "value": ""},
+        {"type": "click", "target": "Continue", "value": ""},
+        {"type": "type", "target": "Password", "value": ""},
+        {"type": "click", "target": "Go to workspace", "value": ""},
+    ])
+    return _rewrite_signin(
+        template,
+        _email_for_role(history, role, email),
+        _password_ref(history, role),
+    )
+
+
+def _comment_actions_before(history, last_step, role):
+    """Type/click comment controls on the same page, immediately before a refresh."""
+    end = _step_index(history, last_step)
+    if end is None or end == 0:
+        return []
+    page = str((last_step.get("observation") or {}).get("url") or "").split("?")[0]
+    extras = []
+    for row in reversed(history[:end]):
+        if row.get("outcome") != "ok":
+            if extras:
+                break
+            continue
+        url = str((row.get("observation") or {}).get("url") or "").split("?")[0]
+        if page and url and url != page:
+            break
+        action = dict(row.get("action") or {})
+        target = str(action.get("target") or "").casefold()
+        if action.get("type") in ("type", "click") and "comment" in target:
+            extras.append(action)
+        elif extras:
+            break
+    extras.reverse()
+    return extras
+
+
+def _write_actions_for_match(last, match):
+    """Guest detail autosave only shows Saving... after a title edit."""
+    if "saving" not in str(match or "").casefold():
+        return []
+    text = str(((last.get("observation") or {}).get("accessibility_summary")) or "")
+    if "work item title" not in text.casefold():
+        return []
+    return [
+        {"type": "type", "target": "Work item title", "value": "Guest write check"},
+    ]
+
+
+def _bootstrap_actions(history, steps, base_url, role="member", field=None, match=None, email=None):
+    """Sign in, open the page that showed the symptom, replay comment+refresh if needed."""
+    prefix = [{"type": "navigate", "target": base_url, "value": ""}]
+    prefix.extend(_signin_actions(history, role, email))
     ok_steps = [step for step in steps if step.get("outcome") == "ok"]
-    selected = _contiguous_ok_actions(history, steps, role)
-    if selected and _is_navigate_to(selected[0], base_url):
-        prefix = [selected[0]]
-        rest = selected[1:]
-    else:
-        prefix = [{"type": "navigate", "target": base_url, "value": ""}]
-        rest = list(selected)
-    end = _step_index(history, ok_steps[-1]) if ok_steps else None
-    window = history[: end + 1] if end is not None else history
-    signin = _last_signin(window, role)
-    prefix.extend(signin)
-    if signin:
-        rest = _strip_signin_sequences(rest)
-    if field == "accessibility_summary" and ok_steps:
-        evidence_url = str((ok_steps[-1].get("observation") or {}).get("url") or "").strip()
-        if _same_origin(evidence_url, base_url) and not (rest and _is_navigate_to(rest[0], evidence_url)):
-            prefix.append({"type": "navigate", "target": evidence_url, "value": ""})
-    return prefix + rest
+    last = None
+    if match and field:
+        for step in reversed(ok_steps):
+            if match in str((step.get("observation") or {}).get(field, "")):
+                last = step
+                break
+    if last is None and ok_steps:
+        last = ok_steps[-1]
+    if last is None:
+        return prefix
+    url = _symptom_url(last, field, match, base_url)
+    if url and _same_origin(url, base_url) and not _is_navigate_to(prefix[-1] if prefix else None, url):
+        prefix.append({"type": "navigate", "target": url, "value": ""})
+    if (last.get("action") or {}).get("type") == "refresh":
+        prefix.extend(_comment_actions_before(history, last, role))
+        prefix.append({"type": "refresh", "target": "", "value": ""})
+    prefix.extend(_write_actions_for_match(last, match))
+    return prefix
 
 
 def make_replay(finding, history, base_url, directory):
@@ -201,13 +373,27 @@ def make_replay(finding, history, base_url, directory):
         raise InvalidReplay("final_step_missing_from_evidence")
     if match not in str(steps[-1]["observation"].get(field, "")):
         raise InvalidReplay("symptom_missing_from_final_observation")
-    spec = dict(
-        base_url=base_url,
-        actions=_bootstrap_actions(
-            history, steps, base_url, role=finding.role or "member", field=field
-        ),
+    actions = _bootstrap_actions(
+        history,
+        steps,
+        base_url,
+        role=finding.role or "member",
         field=field,
         match=match,
+        email=finding.account_email,
+    )
+    typed_title = next(
+        (action.get("value") for action in actions
+         if action.get("type") == "type" and action.get("target") == "Work item title"
+         and action.get("value")),
+        None,
+    )
+    spec = dict(
+        base_url=base_url,
+        role=finding.role or "member",
+        actions=actions,
+        field=field,
+        match=typed_title or match,
     )
     # Embed the browser adapter so an exported script needs only Playwright.
     directory = Path(directory)
@@ -236,7 +422,7 @@ if __name__ == "__main__":
         browser = BrowserSession(temp, base_url=SPEC["base_url"])
         try:
             stage = "browser_start"
-            browser.start("member")
+            browser.start(SPEC.get("role") or "member")
             for index, action in enumerate(SPEC["actions"], 1):
                 stage = f"browser_action_{index}"
                 value = action.get("value")

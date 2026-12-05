@@ -15,6 +15,78 @@
   ],
   "items": [
     {
+      "finding_id": "F1",
+      "run_id": "hunt_v1",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work opens /qa/profiles/ and 404s. URL-first replay re-keep exit 42 (navigate to the profiles URL after member sign-in)."
+    },
+    {
+      "finding_id": "F2",
+      "run_id": "hunt_v1",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay navigates to the pages UI URL mapped from the failed request, not the later Cycles click. Exit 42."
+    },
+    {
+      "finding_id": "F3",
+      "run_id": "hunt_v1",
+      "verdict": "seeded",
+      "seed_id": "seed-07",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Comment duplicated after refresh. Replay signs in as admin, types the comment, clicks Comment, then refreshes. Exit 42."
+    },
+    {
+      "finding_id": "F4",
+      "run_id": "hunt_v1",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest can edit APOLLO-1. Replay types Work item title (Saving... is transient) and matches the typed value. Exit 42."
+    },
+    {
+      "finding_id": "F5",
+      "run_id": "hunt_v1",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work item list JSON.parse console error. Replay signs in as admin and opens the issues URL. Exit 42."
+    },
+    {
+      "finding_id": "guest-display-properties-json-parse",
+      "run_id": "hunt_surfaces_2",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest work-item list JSON.parse. Replay exit 42. Same seed-02 root cause; not a second planted seed."
+    },
+    {
+      "finding_id": "project-identifier-autocollision-400",
+      "run_id": "hunt_surfaces_2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay absent (exit_0); identifier truncation is documented product behavior, not seed-04"
+    },
+    {
+      "finding_id": "work-item-row-nested-state-combobox",
+      "run_id": "hunt_surfaces_2",
+      "verdict": "unseeded_real",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "replay absent (exit_0); not in findings.json"
+    },
+    {
       "finding_id": "guest-detail-writes-persist",
       "run_id": "live_warm_7",
       "verdict": "seeded",

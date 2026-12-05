@@ -7,6 +7,8 @@ not valid. See METRICS.md.
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 
 def _is_count(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -113,6 +115,8 @@ def replay_rate(reproduced, reported_findings):
     ``reproduced`` is those finding ids, or a count of them. The rate is
     capped at 1. None if nothing was reported.
     """
+    if reproduced is None:
+        return None
     hit = _sequence_count(reproduced, "reproduced")
     reported = _sequence_count(reported_findings, "reported_findings")
     if reported == 0:
@@ -129,6 +133,38 @@ def journey_coverage(completed, defined):
         return None
     completed_ids = set(_as_id_list(completed, "completed"))
     return len(completed_ids & defined_ids) / len(defined_ids)
+
+
+def same_origin_paths(urls, origin=None):
+    """Unique same-origin path strings from http(s) URLs or already-path ids.
+
+    Query strings are dropped. When origin is set, http(s) URLs from other
+    hosts are ignored. Bare paths such as ``/qa/`` are kept. Does not invent
+    pages that were never listed.
+    """
+    wanted = None
+    if origin:
+        parsed = urlsplit(str(origin))
+        wanted = (parsed.scheme.casefold(), parsed.netloc.casefold())
+    seen = set()
+    paths = []
+    for raw in urls:
+        text = str(raw or "").strip()
+        if not text:
+            continue
+        parsed = urlsplit(text)
+        if parsed.scheme in ("http", "https") and parsed.netloc:
+            if wanted and (parsed.scheme.casefold(), parsed.netloc.casefold()) != wanted:
+                continue
+            path = parsed.path or "/"
+        elif text.startswith("/"):
+            path = text.split("?", 1)[0] or "/"
+        else:
+            continue
+        if path not in seen:
+            seen.add(path)
+            paths.append(path)
+    return paths
 
 
 def page_coverage(visited, discovered):

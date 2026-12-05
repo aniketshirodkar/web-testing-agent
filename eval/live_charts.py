@@ -1,7 +1,8 @@
-"""Live Plane charts: journey coverage vs cost, and kept findings over repeats.
+"""Live Plane charts: journey coverage, kept findings, and seeded recall.
 
-Does not plot seeded recall or matched/10. Writes eval/live_*.png only.
-Fixture files eval/recall_vs_cost.png and eval/learning_curve.png are left alone.
+Writes eval/live_*.png only. Fixture files eval/recall_vs_cost.png and
+eval/learning_curve.png are left alone. Seeded recall is matched/10 where
+unattempted seeds stay 0 — not confirmed absences.
 """
 
 from __future__ import annotations
@@ -18,14 +19,21 @@ from eval.harness import (
     _span,
     _write_png,
 )
-from eval.metrics import journey_coverage
+from eval.metrics import journey_coverage, page_coverage, same_origin_paths
 
 EVAL_DIR = Path(__file__).resolve().parent
 PACK_DIR = EVAL_DIR / "pack"
 WARM_COMPLETE_1 = Path("/Users/aniketshirodkar/web-testing-agent/runs/warm_complete_1")
+TRIAGE_PATH = EVAL_DIR / "live_triage.json"
 
 COVERAGE_PNG = "live_coverage_vs_cost.png"
 LEARNING_PNG = "live_learning_curve.png"
+RECALL_PNG = "live_recall_vs_cost.png"
+RECALL_LEARNING_PNG = "live_recall_learning_curve.png"
+FIXTURE_PNGS = ("recall_vs_cost.png", "learning_curve.png")
+
+N_DEPLOYED_V1_SEEDS = 10
+DEPLOYED_V1_SEEDS = tuple(f"seed-{index:02d}" for index in range(1, 11))
 
 DEFINED_JOURNEYS = (
     "Sign in",
@@ -39,6 +47,7 @@ DEFINED_JOURNEYS = (
 SERIES_LABELS = {
     "warm_memory": "warm-with-memory",
     "cold_rediscovery": "cold rediscovery",
+    "cold_hunt": "cold hunt",
 }
 
 # Scored runs from eval/live_results.md and matching pack/*/run.json.
@@ -53,6 +62,8 @@ SCORED_RUNS = (
     {"run_id": "cold_r1", "config": "cold", "cost": 1.5762185, "journeys_completed": 3, "kept": 1, "series": "cold_rediscovery", "order": 1},
     {"run_id": "cold_r2", "config": "cold", "cost": 1.6498806, "journeys_completed": 1, "kept": 1, "series": "cold_rediscovery", "order": 2},
     {"run_id": "cold_r3", "config": "cold", "cost": 1.5703523, "journeys_completed": 3, "kept": 2, "series": "cold_rediscovery", "order": 3},
+    {"run_id": "hunt_v1", "config": "cold", "cost": 1.05074185, "journeys_completed": 5, "kept": 5, "series": "cold_hunt", "order": 1},
+    {"run_id": "hunt_surfaces_2", "config": "cold", "cost": 1.8470175, "journeys_completed": 3, "kept": 1, "series": "cold_hunt", "order": 2},
     {"run_id": "naive_r1", "config": "naive", "cost": 0.0303126, "journeys_completed": 0, "kept": 0},
     {"run_id": "naive_r2", "config": "naive", "cost": 0.00784265, "journeys_completed": 0, "kept": 0},
     {"run_id": "naive_r3", "config": "naive", "cost": 0.03281635, "journeys_completed": 0, "kept": 0},
@@ -100,11 +111,72 @@ def coverage_of(run):
     return journey_coverage(completed or [], defined)
 
 
+def load_triage(path=None):
+    path = Path(path) if path else TRIAGE_PATH
+    if not path.is_file():
+        return {"items": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def matched_seed_ids_for(run_id, triage=None):
+    """Seed ids a human marked kept + reproduced + seeded for this run."""
+    triage = triage if triage is not None else load_triage()
+    seeds = []
+    seen = set()
+    for item in triage.get("items") or []:
+        if item.get("run_id") != run_id:
+            continue
+        if not item.get("kept") or not item.get("reproduced"):
+            continue
+        if item.get("verdict") != "seeded":
+            continue
+        seed = item.get("seed_id")
+        if seed and seed not in seen:
+            seen.add(seed)
+            seeds.append(seed)
+    return seeds
+
+
+def seeded_recall_of(run, triage=None, n_seeds=N_DEPLOYED_V1_SEEDS):
+    """matched / n_seeds. Unattempted seeds stay 0; they are not confirmed misses."""
+    if n_seeds <= 0:
+        return None
+    if "recall" in run and run["recall"] is not None and "matched_seed_ids" not in run:
+        return float(run["recall"])
+    matched = run.get("matched_seed_ids")
+    if matched is None and triage is not None:
+        matched = matched_seed_ids_for(run.get("run_id", run.get("id", "")), triage)
+    return len(set(matched or ())) / n_seeds
+
+
+def _page_fields(run):
+    nested = run.get("pages") if isinstance(run.get("pages"), dict) else {}
+    raw_visited = nested.get("visited", run.get("pages_visited", []))
+    raw_discovered = nested.get("discovered", run.get("pages_discovered", []))
+    origin = run.get("origin")
+    visited = same_origin_paths(raw_visited or [], origin)
+    if raw_discovered:
+        discovered = same_origin_paths(raw_discovered, origin)
+        seen_only = False
+    else:
+        discovered = list(visited)
+        seen_only = True
+    return visited, discovered, seen_only
+
+
 def _normalize(run):
     coverage = run["coverage"] if "coverage" in run else coverage_of(run)
     order = run.get("order")
     if order is not None:
         order = int(order)
+    matched = list(run.get("matched_seed_ids") or [])
+    visited, discovered, seen_only = _page_fields(run)
+    page_cov = run.get("page_coverage")
+    if page_cov is None:
+        page_cov = page_coverage(visited, discovered)
+    recall = run.get("recall")
+    if recall is None:
+        recall = len(set(matched)) / N_DEPLOYED_V1_SEEDS
     return {
         "run_id": run.get("run_id", run.get("id", "")),
         "config": run["config"],
@@ -113,22 +185,30 @@ def _normalize(run):
         "kept": _count(run.get("kept", run.get("kept_findings", 0))),
         "series": run.get("series"),
         "order": order,
+        "matched_seed_ids": sorted(set(matched)),
+        "recall": recall,
+        "pages_visited": visited,
+        "pages_discovered": discovered,
+        "page_coverage": page_cov,
+        "seen_only_pages": seen_only,
+        "page_count": len(visited),
     }
 
 
-def _overlay_pack(spec):
-    run = dict(spec)
-    folder = PACK_DIR / spec["run_id"]
-    meta_path = folder / "run.json"
-    if meta_path.is_file():
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        if "cost" in meta:
-            run["cost"] = meta["cost"]
-        if "journeys_completed" in meta:
-            run["journeys_completed"] = meta["journeys_completed"]
-        run["journeys_defined"] = list(DEFINED_JOURNEYS)
-    findings = folder / "findings.json"
-    issues = folder / "issues.json"
+def _apply_run_json(run, folder):
+    meta_path = Path(folder) / "run.json"
+    if not meta_path.is_file():
+        return run
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if "cost" in meta:
+        run["cost"] = meta["cost"]
+    if "journeys_completed" in meta:
+        run["journeys_completed"] = meta["journeys_completed"]
+    run["journeys_defined"] = list(DEFINED_JOURNEYS)
+    if "pages_visited" in meta:
+        run["pages_visited"] = meta["pages_visited"]
+    findings = Path(folder) / "findings.json"
+    issues = Path(folder) / "issues.json"
     if findings.is_file():
         run["kept"] = len(json.loads(findings.read_text(encoding="utf-8")))
     elif issues.is_file():
@@ -136,24 +216,31 @@ def _overlay_pack(spec):
     return run
 
 
+def _overlay_pack(spec):
+    return _apply_run_json(dict(spec), PACK_DIR / spec["run_id"])
+
+
 def _warm_complete_1():
     run = dict(WARM_COMPLETE_1_FALLBACK)
-    meta_path = WARM_COMPLETE_1 / "run.json"
-    if meta_path.is_file():
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        run["cost"] = meta["cost"]
-        run["journeys_completed"] = meta.get("journeys_completed", run["journeys_completed"])
-        run["journeys_defined"] = list(DEFINED_JOURNEYS)
-    findings = WARM_COMPLETE_1 / "findings.json"
-    if findings.is_file():
-        run["kept"] = len(json.loads(findings.read_text(encoding="utf-8")))
+    for folder in (WARM_COMPLETE_1, PACK_DIR / "warm_complete_1"):
+        if (Path(folder) / "run.json").is_file():
+            return _apply_run_json(run, folder)
     return run
 
 
 def default_runs():
     """Scored live Plane runs, plus warm_complete_1 when its numbers are known."""
-    rows = [_normalize(_overlay_pack(spec)) for spec in SCORED_RUNS]
-    rows.append(_normalize(_warm_complete_1()))
+    triage = load_triage()
+    rows = []
+    for spec in SCORED_RUNS:
+        run = _overlay_pack(spec)
+        if "matched_seed_ids" not in run:
+            run["matched_seed_ids"] = matched_seed_ids_for(spec["run_id"], triage)
+        rows.append(_normalize(run))
+    complete = _warm_complete_1()
+    if "matched_seed_ids" not in complete:
+        complete["matched_seed_ids"] = matched_seed_ids_for("warm_complete_1", triage)
+    rows.append(_normalize(complete))
     return rows
 
 
@@ -189,6 +276,23 @@ def learning_series(rows):
         for position, row in enumerate(bucket["rows"], start=1):
             if row["order"] is None:
                 row["order"] = position
+    return groups
+
+
+def unique_matched_series(rows):
+    """Copy learning series with a cumulative unique-matched-seed count."""
+    groups = []
+    for bucket in learning_series(rows):
+        seen = []
+        copied = []
+        for row in bucket["rows"]:
+            item = dict(row)
+            for seed in item.get("matched_seed_ids") or []:
+                if seed not in seen:
+                    seen.append(seed)
+            item["unique_matched"] = len(seen)
+            copied.append(item)
+        groups.append({"series": bucket["series"], "rows": copied})
     return groups
 
 
@@ -251,7 +355,7 @@ def _write_matplotlib_charts(out_dir, rows):
         ys = [row["kept"] for row in bucket["rows"]]
         ymax = max([ymax, *ys], default=0)
         name = bucket["series"]
-        color_key = "warm" if name == "warm_memory" else "cold" if name == "cold_rediscovery" else name
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
         marker = "o" if name == "warm_memory" else "s"
         axis.plot(
             xs,
@@ -285,6 +389,82 @@ def _write_matplotlib_charts(out_dir, rows):
     figure.savefig(out_dir / LEARNING_PNG, dpi=120)
     plt.close(figure)
 
+    figure, axis = plt.subplots(figsize=(7.2, 4.6))
+    for position, config in enumerate(configs):
+        subset = [row for row in rows if row["config"] == config]
+        xs = [row["cost"] for row in subset if row.get("recall") is not None]
+        ys = [row["recall"] for row in subset if row.get("recall") is not None]
+        if not xs:
+            continue
+        axis.scatter(
+            xs,
+            ys,
+            label=config,
+            s=58,
+            color=_rgb(config, position),
+            alpha=0.82,
+            edgecolors="white",
+            linewidths=0.6,
+            zorder=3,
+        )
+    axis.set_xlabel("cost per run (USD)")
+    axis.set_ylabel("seeded recall (matched / 10 deployed v1 seeds)")
+    axis.set_title("Seeded recall vs cost — live Plane (unattempted seeds stay 0)")
+    axis.set_ylim(-0.05, 1.05)
+    axis.grid(True, alpha=0.3, zorder=0)
+    if configs:
+        axis.legend()
+    figure.tight_layout()
+    figure.savefig(out_dir / RECALL_PNG, dpi=120)
+    plt.close(figure)
+
+    figure, axis = plt.subplots(figsize=(7.2, 4.6))
+    groups = unique_matched_series(rows)
+    ymax = 0
+    annotate = {
+        "warm_memory": {"xytext": (-8, 9), "ha": "right", "va": "bottom"},
+        "cold_rediscovery": {"xytext": (8, -11), "ha": "left", "va": "top"},
+        "cold_hunt": {"xytext": (8, 9), "ha": "left", "va": "bottom"},
+    }
+    for position, bucket in enumerate(groups):
+        xs = [row["order"] for row in bucket["rows"]]
+        ys = [row["unique_matched"] for row in bucket["rows"]]
+        ymax = max([ymax, *ys], default=0)
+        name = bucket["series"]
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
+        marker = "o" if name == "warm_memory" else "s"
+        axis.plot(
+            xs,
+            ys,
+            marker=marker,
+            markersize=9,
+            label=SERIES_LABELS.get(name, name),
+            color=_rgb(color_key, position),
+        )
+        style = annotate.get(name, {"xytext": (6, 6), "ha": "left", "va": "bottom"})
+        for row in bucket["rows"]:
+            axis.annotate(
+                row["run_id"],
+                (row["order"], row["unique_matched"]),
+                textcoords="offset points",
+                fontsize=8,
+                **style,
+            )
+    axis.set_xlabel("run order in series")
+    axis.set_ylabel("unique matched seed ids (cumulative)")
+    axis.set_title("Warm learning of unique matched seeds — live Plane (not 10/10)")
+    axis.set_ylim(-0.35, max(N_DEPLOYED_V1_SEEDS + 0.4, ymax + 0.85))
+    orders = sorted({row["order"] for bucket in groups for row in bucket["rows"]} or [1, 2, 3])
+    axis.set_xticks(orders)
+    axis.set_xlim(min(orders) - 0.35, max(orders) + 0.45)
+    axis.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
+    axis.grid(True, alpha=0.3)
+    if groups:
+        axis.legend(loc="upper right")
+    figure.tight_layout()
+    figure.savefig(out_dir / RECALL_LEARNING_PNG, dpi=120)
+    plt.close(figure)
+
 
 # 5x7 glyphs, bit 0x10 is the left pixel. Enough ASCII for titles, ticks, legend.
 _FONT = {
@@ -308,14 +488,27 @@ _FONT = {
     "8": (0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E),
     "9": (0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C),
     "A": (0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
+    "B": (0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E),
     "C": (0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E),
     "D": (0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E),
+    "E": (0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F),
+    "F": (0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10),
+    "G": (0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0E),
+    "H": (0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
+    "I": (0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E),
     "J": (0x01, 0x01, 0x01, 0x01, 0x11, 0x11, 0x0E),
     "K": (0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11),
+    "L": (0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F),
+    "M": (0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11),
     "N": (0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11),
+    "O": (0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
     "P": (0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10),
+    "R": (0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11),
     "S": (0x0E, 0x11, 0x10, 0x0E, 0x01, 0x11, 0x0E),
+    "T": (0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04),
     "U": (0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
+    "W": (0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11),
+    "Y": (0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04),
     "a": (0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F),
     "c": (0x00, 0x00, 0x0E, 0x11, 0x10, 0x11, 0x0E),
     "d": (0x01, 0x01, 0x0F, 0x11, 0x11, 0x11, 0x0F),
@@ -331,7 +524,9 @@ _FONT = {
     "n": (0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11),
     "o": (0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E),
     "p": (0x00, 0x00, 0x1E, 0x11, 0x1E, 0x10, 0x10),
+    "q": (0x00, 0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01),
     "r": (0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10),
+    "b": (0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E),
     "s": (0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E),
     "t": (0x08, 0x08, 0x1C, 0x08, 0x08, 0x08, 0x06),
     "u": (0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D),
@@ -483,7 +678,7 @@ def _write_stdlib_charts(out_dir, rows):
     legend_y = 60
     for position, bucket in enumerate(groups):
         name = bucket["series"]
-        color_key = "warm" if name == "warm_memory" else "cold" if name == "cold_rediscovery" else name
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
         color = _color_for(color_key, position)
         pts = [(_map(row["order"], x_lo, x_hi, left, right), _map(row["kept"], y_lo, y_hi, bottom, top), row) for row in bucket["rows"]]
         for (x0, y0, _row0), (x1, y1, _row1) in zip(pts, pts[1:]):
@@ -496,9 +691,97 @@ def _write_stdlib_charts(out_dir, rows):
         legend_y += 18
     _write_png(out_dir / LEARNING_PNG, width, height, canvas.buf)
 
+    canvas = _Canvas(width, height)
+    _plot_frame(
+        canvas,
+        left,
+        right,
+        top,
+        bottom,
+        "Seeded recall vs cost - live Plane (unattempted stay 0)",
+        "cost per run (USD)",
+        "seeded recall (matched / 10 deployed v1 seeds)",
+    )
+    plotted = []
+    configs = []
+    for row in rows:
+        if row["config"] not in configs:
+            configs.append(row["config"])
+        if row.get("recall") is None:
+            continue
+        plotted.append((float(row["cost"]), float(row["recall"]), _color_for(row["config"], 0), row["config"]))
+    xs = [item[0] for item in plotted]
+    ys = [item[1] for item in plotted]
+    x_lo, x_hi = _span(xs)
+    y_lo, y_hi = -0.05, 1.05
+    for tick in (0.0, 0.5, 1.0):
+        y = _map(tick, y_lo, y_hi, bottom, top)
+        canvas.line(left, y, right, y, grid)
+        _draw_text(canvas, 40, y - 3, _fmt(tick), ink)
+    for tick in _ticks(x_lo, x_hi):
+        x = _map(tick, x_lo, x_hi, left, right)
+        canvas.line(x, bottom, x, bottom + 4, ink)
+        label = _fmt(tick)
+        _draw_text(canvas, x - _text_width(label) // 2, bottom + 6, label, ink)
+    for x_value, y_value, color, _config in plotted:
+        x = _map(x_value, x_lo, x_hi, left, right)
+        y = _map(y_value, y_lo, y_hi, bottom, top)
+        canvas.rect(x - 4, y - 4, 8, 8, color)
+    legend_y = 60
+    for config in configs:
+        color = _color_for(config, 0)
+        canvas.rect(712, legend_y, 10, 10, color)
+        _draw_text(canvas, 726, legend_y, config, ink)
+        legend_y += 18
+    _write_png(out_dir / RECALL_PNG, width, height, canvas.buf)
+
+    canvas = _Canvas(width, height)
+    _plot_frame(
+        canvas,
+        left,
+        right,
+        top,
+        bottom,
+        "Unique matched seeds across repeats - live Plane (not 10/10)",
+        "run order in series",
+        "unique matched seed ids (cumulative)",
+    )
+    groups = unique_matched_series(rows)
+    points = [(row["order"], row["unique_matched"], bucket["series"]) for bucket in groups for row in bucket["rows"]]
+    xs = [item[0] for item in points]
+    ys = [item[1] for item in points]
+    x_lo, x_hi = _span(xs or [1, 2, 3], 0.5, max(3.5, max(xs) + 0.5 if xs else 3.5))
+    y_hi = max(float(N_DEPLOYED_V1_SEEDS), (max(ys) + 0.75) if ys else float(N_DEPLOYED_V1_SEEDS))
+    y_lo, y_hi = _span(ys or [0, N_DEPLOYED_V1_SEEDS], -0.25, y_hi)
+    for tick in range(0, int(y_hi) + 1):
+        if y_lo <= tick <= y_hi:
+            y = _map(tick, y_lo, y_hi, bottom, top)
+            canvas.line(left, y, right, y, grid)
+            _draw_text(canvas, 48, y - 3, str(tick), ink)
+    orders = sorted({item[0] for item in points} or [1, 2, 3])
+    for tick in orders:
+        x = _map(tick, x_lo, x_hi, left, right)
+        canvas.line(x, bottom, x, bottom + 4, ink)
+        _draw_text(canvas, x - 3, bottom + 6, str(tick), ink)
+    legend_y = 60
+    for position, bucket in enumerate(groups):
+        name = bucket["series"]
+        color_key = "warm" if name == "warm_memory" else "cold" if str(name).startswith("cold") else name
+        color = _color_for(color_key, position)
+        pts = [(_map(row["order"], x_lo, x_hi, left, right), _map(row["unique_matched"], y_lo, y_hi, bottom, top), row) for row in bucket["rows"]]
+        for (x0, y0, _row0), (x1, y1, _row1) in zip(pts, pts[1:]):
+            canvas.line(x0, y0, x1, y1, color)
+        for x, y, row in pts:
+            canvas.rect(x - 4, y - 4, 8, 8, color)
+            _draw_text(canvas, x + 8, y - 10, row["run_id"], ink)
+        canvas.rect(712, legend_y, 10, 10, color)
+        _draw_text(canvas, 726, legend_y, SERIES_LABELS.get(name, name), ink)
+        legend_y += 18
+    _write_png(out_dir / RECALL_LEARNING_PNG, width, height, canvas.buf)
+
 
 def write_charts(out_dir, runs):
-    """Write live_coverage_vs_cost.png and live_learning_curve.png. Never fixture names."""
+    """Write four live_*.png files. Never fixture recall_vs_cost.png or learning_curve.png."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = [_normalize(run) for run in runs]
@@ -508,22 +791,29 @@ def write_charts(out_dir, runs):
     else:
         _write_stdlib_charts(out_dir, rows)
         backend = "stdlib"
+    files = (
+        out_dir / COVERAGE_PNG,
+        out_dir / LEARNING_PNG,
+        out_dir / RECALL_PNG,
+        out_dir / RECALL_LEARNING_PNG,
+    )
     return {
         "backend": backend,
         "rows": rows,
-        "files": (out_dir / COVERAGE_PNG, out_dir / LEARNING_PNG),
+        "files": files,
     }
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Write live Plane coverage and kept-findings charts")
+    parser = argparse.ArgumentParser(description="Write live Plane coverage, kept-findings, and recall charts")
     parser.add_argument("runs", nargs="?", help="optional stub JSON of runs")
     parser.add_argument("--out", default=str(EVAL_DIR), help="directory for live_*.png")
     args = parser.parse_args(argv)
+    out_dir = Path(args.out)
     rows = load_runs(args.runs) if args.runs else default_runs()
-    result = write_charts(args.out, rows)
-    coverage_path, learning_path = result["files"]
-    print(f"wrote {coverage_path} and {learning_path} ({result['backend']}, {len(result['rows'])} runs)")
+    result = write_charts(out_dir, rows)
+    names = " ".join(path.name for path in result["files"])
+    print(f"wrote {names} ({result['backend']}, {len(result['rows'])} runs)")
     return 0
 
 

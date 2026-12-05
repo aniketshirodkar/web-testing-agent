@@ -141,7 +141,7 @@ class ModelClient:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
-    def complete(self, messages: list[dict], *, purpose: str, timeout: float = 120) -> ModelResponse:
+    def complete(self, messages: list[dict], *, purpose: str, timeout: float = 120, _sleep=time.sleep) -> ModelResponse:
         if not self.api_key:
             raise MissingApiKeyError(
                 "XAI_API_KEY is not set. Refusing to call the model at https://api.x.ai/v1."
@@ -163,16 +163,7 @@ class ModelClient:
             method="POST",
         )
         started = time.perf_counter()
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                raw = response.read()
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:500]
-            raise RuntimeError(
-                f"xAI chat completions failed with HTTP {exc.code}: {detail}"
-            ) from None
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f"xAI chat completions request failed: {exc.reason}") from None
+        raw = _post_chat(request, timeout, _sleep)
         latency_ms = int((time.perf_counter() - started) * 1000)
         try:
             body = json.loads(raw.decode("utf-8"))
@@ -189,6 +180,32 @@ class ModelClient:
             cost_usd=cost_usd(model, input_tokens, cached_tokens, output_tokens),
             latency_ms=latency_ms,
         )
+
+
+_CAPACITY_CODES = {429, 503}
+_CAPACITY_BACKOFF_S = (20, 40, 80, 120, 180)
+
+
+def _post_chat(request, timeout, sleep):
+    last_detail = ""
+    last_code = None
+    for attempt, wait in enumerate((*_CAPACITY_BACKOFF_S, None)):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            last_code = exc.code
+            last_detail = exc.read().decode("utf-8", "replace")[:500]
+            if exc.code not in _CAPACITY_CODES or wait is None:
+                raise RuntimeError(
+                    f"xAI chat completions failed with HTTP {exc.code}: {last_detail}"
+                ) from None
+            sleep(wait)
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"xAI chat completions request failed: {exc.reason}") from None
+    raise RuntimeError(
+        f"xAI chat completions failed with HTTP {last_code}: {last_detail}"
+    )
 
 
 def _message_content(body: dict) -> str:

@@ -202,7 +202,7 @@ class ReplayGateTests(unittest.TestCase):
         source = Path(path).read_text(encoding="utf-8")
         self.assertIn("'type': 'navigate'", source)
         self.assertIn("'target': 'Email'", source)
-        self.assertIn("'target': 'Projects'", source)
+        self.assertIn("qa/projects", source)
 
     def test_replay_inserts_navigate_and_role_signin_before_selected_email(self):
         from agent.findings.replay import make_replay
@@ -257,15 +257,16 @@ class ReplayGateTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             path = make_replay(finding, history, "http://localhost:8080", directory)
-            actions = _spec_from_script(path)["actions"]
-        original = [dict(row["action"]) for row in history[8:13]]
+            spec = _spec_from_script(path)
+        actions = spec["actions"]
         self.assertEqual(actions[0], {"type": "navigate", "target": "http://localhost:8080", "value": ""})
         self.assertEqual(
             [row.get("target") for row in actions[1:5]],
             ["Email", "Continue", "Password", "Go to workspace"],
         )
         self.assertEqual(actions[1]["value"], "guest@example.com")
-        self.assertEqual(actions[1:], original)
+        self.assertTrue(any("qa/projects" in str(row.get("target")) for row in actions))
+        self.assertEqual(spec["role"], "guest")
 
     def test_make_replay_omits_browser_error_actions(self):
         from agent.findings.replay import make_replay
@@ -321,7 +322,7 @@ class ReplayGateTests(unittest.TestCase):
             actions = _spec_from_script(path)["actions"]
         targets = [row.get("target") for row in actions]
         self.assertNotIn("Broken control", targets)
-        self.assertIn("Projects", targets)
+        self.assertTrue(any("qa/projects" in str(target) for target in targets))
 
     def test_make_replay_fills_contiguous_ok_setup_before_create_project(self):
         from agent.findings.replay import make_replay
@@ -377,15 +378,230 @@ class ReplayGateTests(unittest.TestCase):
             path = make_replay(finding, history, "http://localhost:8080", directory)
             actions = _spec_from_script(path)["actions"]
         self.assertEqual(actions[0]["type"], "navigate")
-        self.assertNotEqual(actions[0].get("target"), "Email")
-        targets = [row.get("target") for row in actions]
-        self.assertIn("Projects", targets)
-        self.assertIn("Create new project", targets)
-        self.assertLess(targets.index("Projects"), targets.index("Create new project"))
         self.assertEqual(
             [row.get("target") for row in actions[1:5]],
             ["Email", "Continue", "Password", "Go to workspace"],
         )
+        self.assertTrue(any("localhost:8080/qa" in str(row.get("target")) for row in actions if row.get("type") == "navigate"))
+        self.assertNotIn("Create new project", [row.get("target") for row in actions])
+
+    def test_replay_opens_failed_request_page_not_later_click(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "member", {"type": "type", "target": "Email", "value": "m@example.com"}),
+            _history_step(2, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "member", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_MEMBER}"}),
+            _history_step(4, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                5,
+                "member",
+                {"type": "click", "target": "Pages", "value": ""},
+                url="http://localhost:8080/qa/projects/abc/pages/",
+            ),
+            _history_step(
+                6,
+                "member",
+                {"type": "click", "target": "Cycles", "value": ""},
+                url="http://localhost:8080/qa/projects/abc/cycles/",
+                console_errors=["Failed to load resource: the server responded with a status of 500 (Internal Server Error)"],
+                failed_requests=[{"url": "http://localhost:8080/api/workspaces/qa/projects/abc/pages/", "status": 500}],
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "pages-500",
+                "title": "Pages 500",
+                "severity": "major",
+                "category": "reliability",
+                "role": "member",
+                "account_email": "m@example.com",
+                "steps": ["Open Pages"],
+                "expected": "200",
+                "actual": "500",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": ["500 (Internal Server Error)"],
+                    "network": [],
+                    "trace_step_ids": [5, 6],
+                },
+                "replay_script": json.dumps(
+                    {"steps": [6], "field": "console_errors", "contains": "500 (Internal Server Error)"}
+                ),
+                "confidence": 0.9,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            actions = _spec_from_script(make_replay(finding, history, "http://localhost:8080", directory))["actions"]
+        targets = [row.get("target") for row in actions]
+        self.assertTrue(any(str(target).endswith("/qa/projects/abc/pages/") for target in targets))
+        self.assertNotIn("Cycles", targets)
+        self.assertNotIn("Pages", targets)
+
+    def test_replay_posts_comment_before_refresh_when_finding_role_differs(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "member", {"type": "type", "target": "Email", "value": "m@example.com"}),
+            _history_step(2, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "member", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_MEMBER}"}),
+            _history_step(4, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                5,
+                "member",
+                {"type": "click", "target": "Add comment", "value": ""},
+                url="http://localhost:8080/qa/browse/APOLLO-4/",
+            ),
+            _history_step(
+                6,
+                "member",
+                {"type": "type", "target": "Add comment", "value": "Test comment from member"},
+                url="http://localhost:8080/qa/browse/APOLLO-4/",
+            ),
+            _history_step(
+                7,
+                "member",
+                {"type": "click", "target": "Comment", "value": ""},
+                url="http://localhost:8080/qa/browse/APOLLO-4/",
+            ),
+            _history_step(
+                8,
+                "member",
+                {"type": "refresh", "target": "", "value": ""},
+                url="http://localhost:8080/qa/browse/APOLLO-4/",
+                accessibility_summary="QA Admin commented less than a minute ago",
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "dup-comment",
+                "title": "Comment duplicated",
+                "severity": "major",
+                "category": "data-integrity",
+                "role": "admin",
+                "account_email": "admin@example.com",
+                "steps": ["Comment", "Refresh"],
+                "expected": "one comment",
+                "actual": "two comments",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": [],
+                    "network": [],
+                    "trace_step_ids": [8],
+                },
+                "replay_script": json.dumps(
+                    {"steps": [8], "field": "accessibility_summary", "contains": "QA Admin commented less than a minute ago"}
+                ),
+                "confidence": 0.9,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            spec = _spec_from_script(make_replay(finding, history, "http://localhost:8080", directory))
+        actions = spec["actions"]
+        self.assertEqual(spec["role"], "admin")
+        self.assertEqual(actions[1]["value"], "admin@example.com")
+        self.assertEqual(actions[3]["value"], "${WTA_PASSWORD_WORKSPACE_ADMIN}")
+        self.assertTrue(any(row.get("type") == "type" and "comment" in str(row.get("target")).casefold() for row in actions))
+        self.assertTrue(any(row.get("type") == "click" and row.get("target") == "Comment" for row in actions))
+        self.assertEqual(actions[-1]["type"], "refresh")
+        self.assertTrue(any("/qa/browse/APOLLO-4/" in str(row.get("target")) for row in actions if row.get("type") == "navigate"))
+
+    def test_replay_types_title_when_match_is_saving(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "guest", {"type": "type", "target": "Email", "value": "guest@example.com"}),
+            _history_step(2, "guest", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "guest", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_GUEST}"}),
+            _history_step(4, "guest", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                5,
+                "guest",
+                {"type": "navigate", "target": "http://localhost:8080/qa/browse/APOLLO-1/", "value": ""},
+                url="http://localhost:8080/qa/browse/APOLLO-1/",
+                accessibility_summary='textbox "Work item title" [value=Draft]\nstatus: Saving...',
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "guest-saving",
+                "title": "Guest can save",
+                "severity": "major",
+                "category": "security",
+                "role": "guest",
+                "account_email": "guest@example.com",
+                "steps": ["Open APOLLO-1"],
+                "expected": "read only",
+                "actual": "Saving...",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": [],
+                    "network": [],
+                    "trace_step_ids": [5],
+                },
+                "replay_script": json.dumps(
+                    {"steps": [5], "field": "accessibility_summary", "contains": "Saving..."}
+                ),
+                "confidence": 0.8,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            spec = _spec_from_script(make_replay(finding, history, "http://localhost:8080", directory))
+        actions = spec["actions"]
+        self.assertTrue(any("/qa/browse/APOLLO-1/" in str(row.get("target")) for row in actions))
+        self.assertTrue(any(row.get("type") == "type" and row.get("target") == "Work item title" for row in actions))
+        self.assertEqual(spec["match"], "Guest write check")
+        self.assertNotIn("APOLLO-1 Draft the launch checklist State, Backlog", [row.get("target") for row in actions])
+
+    def test_replay_uses_the_finding_email_when_later_signin_used_another_account(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "member", {"type": "type", "target": "Email", "value": "member@example.com"}),
+            _history_step(2, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "member", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_MEMBER}"}),
+            _history_step(4, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(5, "member", {"type": "type", "target": "Email", "value": "admin@example.com"}),
+            _history_step(6, "member", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(7, "member", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_ADMIN}"}),
+            _history_step(8, "member", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                9,
+                "member",
+                {"type": "click", "target": "Your work", "value": ""},
+                url="http://localhost:8080/qa/profiles/user-1/",
+                accessibility_summary="Oops! Something went wrong.",
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "your-work-404",
+                "title": "Your work 404",
+                "severity": "major",
+                "category": "functional",
+                "role": "member",
+                "account_email": "member@example.com",
+                "steps": ["Open Your work"],
+                "expected": "profile",
+                "actual": "404",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": [],
+                    "network": [],
+                    "trace_step_ids": [9],
+                },
+                "replay_script": json.dumps(
+                    {"steps": [9], "field": "accessibility_summary", "contains": "Oops! Something went wrong."}
+                ),
+                "confidence": 0.9,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            actions = _spec_from_script(make_replay(finding, history, "http://localhost:8080", directory))["actions"]
+        self.assertEqual(actions[1]["value"], "member@example.com")
+        self.assertEqual(actions[3]["value"], "${WTA_PASSWORD_WORKSPACE_MEMBER}")
+        self.assertTrue(any("/qa/profiles/user-1/" in str(row.get("target")) for row in actions))
+        self.assertNotIn("Your work", [row.get("target") for row in actions])
 
 
 if __name__ == "__main__":

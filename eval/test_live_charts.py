@@ -11,9 +11,14 @@ from unittest import mock
 from eval.live_charts import (
     COVERAGE_PNG,
     LEARNING_PNG,
+    RECALL_LEARNING_PNG,
+    RECALL_PNG,
     coverage_of,
+    default_runs,
     load_runs,
     main,
+    matched_seed_ids_for,
+    unique_matched_series,
     write_charts,
 )
 
@@ -26,6 +31,7 @@ STUB = {
             "journeys_completed": 4,
             "journeys_defined": 6,
             "kept": 2,
+            "matched_seed_ids": ["seed-02", "seed-09"],
             "series": "warm_memory",
             "order": 1,
         },
@@ -36,6 +42,7 @@ STUB = {
             "journeys_completed": ["Sign in", "Create a project", "Create and update a work item"],
             "journeys_defined": 6,
             "kept": 1,
+            "matched_seed_ids": ["seed-09"],
             "series": "warm_memory",
             "order": 2,
         },
@@ -70,17 +77,15 @@ STUB = {
 
 
 class LiveChartsTest(unittest.TestCase):
-    def test_writes_two_live_pngs_from_stub_json(self):
+    def test_writes_live_pngs_from_stub_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             stub = root / "runs.json"
             stub.write_text(json.dumps(STUB), encoding="utf-8")
             out = root / "out"
             self.assertEqual(main([str(stub), "--out", str(out)]), 0)
-            coverage = out / COVERAGE_PNG
-            learning = out / LEARNING_PNG
-            for path in (coverage, learning):
-                blob = path.read_bytes()
+            for name in (COVERAGE_PNG, LEARNING_PNG, RECALL_PNG, RECALL_LEARNING_PNG):
+                blob = (out / name).read_bytes()
                 self.assertTrue(blob.startswith(b"\x89PNG\r\n\x1a\n"))
                 self.assertGreater(len(blob), 500)
             self.assertFalse((out / "recall_vs_cost.png").exists())
@@ -88,10 +93,14 @@ class LiveChartsTest(unittest.TestCase):
             rows = load_runs(stub)
             warm = next(row for row in rows if row["run_id"] == "live_warm_7")
             self.assertAlmostEqual(warm["coverage"], 4 / 6)
+            self.assertAlmostEqual(warm["recall"], 2 / 10)
             complete = next(row for row in rows if row["run_id"] == "warm_complete_1")
             self.assertAlmostEqual(complete["coverage"], 3 / 6)
             self.assertEqual(complete["kept"], 1)
-            self.assertNotIn("recall", warm)
+            self.assertAlmostEqual(complete["recall"], 1 / 10)
+            groups = unique_matched_series(rows)
+            warm_series = next(bucket for bucket in groups if bucket["series"] == "warm_memory")
+            self.assertEqual([row["unique_matched"] for row in warm_series["rows"]], [2, 2])
 
     def test_stdlib_pngs_when_matplotlib_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -99,16 +108,46 @@ class LiveChartsTest(unittest.TestCase):
             with mock.patch("eval.live_charts._have_matplotlib", return_value=False):
                 result = write_charts(out, STUB["runs"])
             self.assertEqual(result["backend"], "stdlib")
-            for name in (COVERAGE_PNG, LEARNING_PNG):
+            for name in (COVERAGE_PNG, LEARNING_PNG, RECALL_PNG, RECALL_LEARNING_PNG):
                 blob = (out / name).read_bytes()
                 self.assertTrue(blob.startswith(b"\x89PNG\r\n\x1a\n"))
                 self.assertGreater(len(blob), 500)
+            self.assertEqual(len(result["files"]), 4)
 
     def test_naive_empty_defined_still_scores_against_six_journeys(self):
         coverage = coverage_of({"journeys_completed": [], "journeys_defined": []})
         self.assertEqual(coverage, 0.0)
         coverage = coverage_of({"journeys_completed": 0, "journeys_defined": 0})
         self.assertEqual(coverage, 0.0)
+
+    def test_default_runs_hunt_v1_recall_is_matched_over_ten(self):
+        rows = {row["run_id"]: row for row in default_runs()}
+        hunt = rows["hunt_v1"]
+        self.assertEqual(set(hunt["matched_seed_ids"]), {"seed-01", "seed-02", "seed-03", "seed-07", "seed-09"})
+        self.assertAlmostEqual(hunt["recall"], 0.5)
+        self.assertEqual(hunt["page_coverage"], 1.0)
+        self.assertTrue(hunt["seen_only_pages"])
+        self.assertGreater(hunt["page_count"], 0)
+        surfaces = rows["hunt_surfaces_2"]
+        self.assertEqual(surfaces["matched_seed_ids"], ["seed-02"])
+        self.assertAlmostEqual(surfaces["recall"], 0.1)
+        self.assertEqual(rows["live_warm_7"]["recall"], 0.2)
+        self.assertEqual(rows["cold_r2"]["recall"], 0.0)
+        self.assertEqual(rows["scripted_r1"]["recall"], 0.0)
+        groups = unique_matched_series(default_runs())
+        hunt_series = next(bucket for bucket in groups if bucket["series"] == "cold_hunt")
+        self.assertEqual([row["unique_matched"] for row in hunt_series["rows"]], [5, 5])
+
+    def test_matched_seeds_require_kept_reproduced_seeded(self):
+        triage = {
+            "items": [
+                {"run_id": "x", "seed_id": "seed-01", "kept": True, "reproduced": True, "verdict": "seeded"},
+                {"run_id": "x", "seed_id": "seed-02", "kept": False, "reproduced": True, "verdict": "seeded"},
+                {"run_id": "x", "seed_id": "seed-03", "kept": True, "reproduced": False, "verdict": "seeded"},
+                {"run_id": "x", "seed_id": "seed-02", "kept": True, "reproduced": True, "verdict": "duplicate"},
+            ]
+        }
+        self.assertEqual(matched_seed_ids_for("x", triage), ["seed-01"])
 
 
 if __name__ == "__main__":

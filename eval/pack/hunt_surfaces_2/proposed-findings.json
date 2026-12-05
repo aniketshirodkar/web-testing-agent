@@ -1,0 +1,107 @@
+[
+  {
+    "id": "guest-display-properties-json-parse",
+    "title": "Guest work item views throw a JSON parse error for display properties",
+    "severity": "major",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session",
+      "2. Type guest@example.com into Email and click Continue",
+      "3. Type the guest password into Password and click Go to workspace",
+      "4. Click Apollo in the sidebar",
+      "5. Click Work items",
+      "6. Click APOLLO-1"
+    ],
+    "expected": "The work item list and peek view load without JavaScript exceptions.",
+    "actual": "The guest session logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input while opening Apollo work items. The error persists after refresh.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/106.png",
+        "shots/107.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://localhost:8080/assets/page-BdHmqp44.js:1:3422"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        110,
+        112
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,5,6],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "project-identifier-autocollision-400",
+    "title": "Auto-generated project identifier collides and create fails with 400",
+    "severity": "major",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session",
+      "2. Type admin@example.com into Email and click Continue",
+      "3. Type the admin password into Password and click Go to workspace",
+      "4. Open http://localhost:8080/qa/projects/",
+      "5. Click Add Project",
+      "6. Type Adversarial Project into Project name (Project ID auto-fills Adversaria) and click Create project",
+      "7. After the project exists, click Add Project again",
+      "8. Type Adversarial Project 2 into Project name (Project ID auto-fills the same Adversaria value) and click Create project"
+    ],
+    "expected": "The auto-generated project ID should be unique, or the form should block submit with an inline field error before a failed request.",
+    "actual": "Project ID is auto-truncated to 10 characters, so similar names reuse the same identifier. Creating the second project calls POST /api/workspaces/qa/projects/ and returns 400, with alert Error! The project identifier is already taken. The same 400 occurs for member-created Trial Project QA after Trial Project 2 already used TrialProje. Help text still says Max 50 characters.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/122.png",
+        "shots/123.png",
+        "shots/092.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/', 'status': 400}"
+      ],
+      "trace_step_ids": [
+        128,
+        96
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4,5,6,7,8],\"field\":\"failed_requests\",\"contains\":\"http://localhost:8080/api/workspaces/qa/projects/\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "work-item-row-nested-state-combobox",
+    "title": "Work item row is a link wrapping the state combobox, so clicks open Search states instead of the item",
+    "severity": "major",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Sign in as member@example.com and open workspace qa",
+      "2. Open Apollo Work items list layout",
+      "3. Click the work item row APOLLO-5 New Trial Work Item (or APOLLO-4 Test work item) to open it",
+      "4. Observe the State control and any leftover Search states dialog after the click"
+    ],
+    "expected": "Clicking a work item opens its detail/peek view. State should be a separate control, and a closed state picker should not leave a Search states dialog in the accessibility tree.",
+    "actual": "The row is exposed as a single link that includes State, Priority, and other actions. Clicks expand combobox State instead of opening the work item. After the picker closes, dialog Search states... remains with status No results found even though Backlog, Todo, In Progress, Done, and Cancelled exist.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/081.png",
+        "shots/049.png",
+        "shots/069.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        85,
+        53,
+        73
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4],\"field\":\"accessibility_summary\",\"contains\":\"dialog \\\"Search states...\\\"\"}",
+    "confidence": 0.84
+  }
+]

@@ -7,7 +7,9 @@ Each run needs config, cost, seconds, finding_ids, valid_finding_ids,
 matched_seed_ids, and replay_failures. Journeys are journeys_completed and
 journeys_defined, or a journeys object with completed and defined. Pages are
 pages_visited and pages_discovered, or a pages object with visited and
-discovered. A run number may be given as "run"; otherwise it is assigned
+discovered. If a live trace has URLs but no discovered set, discovered is
+the unique same-origin paths that run actually recorded (a coverage limit,
+not a sitemap). A run number may be given as "run"; otherwise it is assigned
 within the config.
 
 Writes results.md, recall_vs_cost.csv (config, run, recall, cost), and
@@ -34,6 +36,7 @@ from eval.metrics import (
     page_coverage,
     precision,
     replay_rate,
+    same_origin_paths,
     seeded_recall,
 )
 
@@ -122,6 +125,10 @@ def _pages(run, defaults):
         "discovered",
         run.get("pages_discovered", defaults.get("pages_discovered", [])),
     )
+    if not discovered:
+        origin = run.get("origin", defaults.get("origin"))
+        visited = same_origin_paths(visited or [], origin)
+        discovered = list(visited)
     return visited, discovered
 
 
@@ -146,7 +153,9 @@ def _reproduced(run, finding_ids):
     """
     if "replay_reproduced" in run:
         return run["replay_reproduced"]
-    failures = run.get("replay_failures", [])
+    if run.get("replay_failures") is None:
+        return None
+    failures = run["replay_failures"]
     found = _as_list(finding_ids)
     missed = _as_list(failures)
     if found is None or missed is None:

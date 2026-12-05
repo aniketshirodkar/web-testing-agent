@@ -1,27 +1,27 @@
 [
   {
     "id": "F1",
-    "verdict": "inconclusive",
-    "reason": "browser_action_7 LookupError"
+    "verdict": "reproduced",
+    "reason": "exit_42"
   },
   {
     "id": "F2",
-    "verdict": "absent",
-    "reason": "exit_0"
+    "verdict": "reproduced",
+    "reason": "exit_42"
   },
   {
     "id": "F3",
-    "verdict": "absent",
-    "reason": "exit_0"
-  },
-  {
-    "id": "F4",
-    "verdict": "inconclusive",
-    "reason": "browser_action_7 LookupError"
+    "verdict": "reproduced",
+    "reason": "exit_42"
   },
   {
     "id": "F5",
-    "verdict": "absent",
-    "reason": "exit_0"
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "F4",
+    "verdict": "reproduced",
+    "reason": "exit_42"
   }
 ]

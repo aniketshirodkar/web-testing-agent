@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "project-identifier-autocollision-400",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "work-item-row-nested-state-combobox",
+    "verdict": "absent",
+    "reason": "exit_0"
+  }
+]

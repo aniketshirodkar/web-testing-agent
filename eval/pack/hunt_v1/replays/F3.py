@@ -898,7 +898,7 @@ def _graphql_rows(data):
         data = [data]
     return [row for row in data[:250] if isinstance(row, dict)] if isinstance(data, list) else []
 
-SPEC = {'base_url': 'http://localhost:8080', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/browse/APOLLO-4/', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'member@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_MEMBER}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'click', 'target': 'Your work', 'value': ''}, {'type': 'click', 'target': 'Go to Home', 'value': ''}, {'type': 'click', 'target': 'Apollo', 'value': ''}, {'type': 'click', 'target': 'Pages', 'value': ''}, {'type': 'click', 'target': 'Cycles', 'value': ''}, {'type': 'click', 'target': 'More', 'value': ''}, {'type': 'refresh', 'target': '', 'value': ''}], 'field': 'accessibility_summary', 'match': 'QA Admin commented less than a minute ago'}
+SPEC = {'base_url': 'http://localhost:8080', 'role': 'admin', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'admin@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_ADMIN}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/browse/APOLLO-4/', 'value': ''}, {'type': 'click', 'target': 'Add comment', 'value': ''}, {'type': 'type', 'target': 'Add comment', 'value': 'Test comment from member'}, {'type': 'click', 'target': 'Comment', 'value': ''}, {'type': 'refresh', 'target': '', 'value': ''}], 'field': 'accessibility_summary', 'match': 'QA Admin commented less than a minute ago'}
 
 if __name__ == "__main__":
     import os
@@ -908,7 +908,7 @@ if __name__ == "__main__":
         browser = BrowserSession(temp, base_url=SPEC["base_url"])
         try:
             stage = "browser_start"
-            browser.start("member")
+            browser.start(SPEC.get("role") or "member")
             for index, action in enumerate(SPEC["actions"], 1):
                 stage = f"browser_action_{index}"
                 value = action.get("value")

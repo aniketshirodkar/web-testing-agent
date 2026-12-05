@@ -1,0 +1,36 @@
+[
+  {
+    "id": "guest-display-properties-json-parse",
+    "title": "Guest work item views throw a JSON parse error for display properties",
+    "severity": "major",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session",
+      "2. Type guest@example.com into Email and click Continue",
+      "3. Type the guest password into Password and click Go to workspace",
+      "4. Click Apollo in the sidebar",
+      "5. Click Work items",
+      "6. Click APOLLO-1"
+    ],
+    "expected": "The work item list and peek view load without JavaScript exceptions.",
+    "actual": "The guest session logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input while opening Apollo work items. The error persists after refresh.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/106.png",
+        "shots/107.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at http://localhost:8080/assets/page-BdHmqp44.js:1:3422"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        110,
+        112
+      ]
+    },
+    "replay_script": "replays/guest-display-properties-json-parse.py",
+    "confidence": 0.95
+  }
+]

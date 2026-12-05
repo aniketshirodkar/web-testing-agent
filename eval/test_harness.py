@@ -131,6 +131,35 @@ class HarnessTest(unittest.TestCase):
         self.assertIn("n/a", text)
         self.assertIn("| empty | 1 |", text)
 
+    def test_missing_discovered_uses_same_origin_paths_the_run_saw(self):
+        payload = {
+            "seed_ids": ["s1"],
+            "journeys_defined": ["sign_in"],
+            "runs": [{
+                "config": "live",
+                "run": 1,
+                "cost": 1.0,
+                "seconds": 10,
+                "finding_ids": ["f1"],
+                "valid_finding_ids": ["f1"],
+                "matched_seed_ids": ["s1"],
+                "replay_failures": [],
+                "journeys_completed": ["sign_in"],
+                "pages_visited": [
+                    "http://localhost:8080/qa/",
+                    "http://localhost:8080/qa/projects/",
+                    "http://localhost:8080/qa/",
+                ],
+                "origin": "http://localhost:8080",
+            }],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runs_path = root / "runs.json"
+            runs_path.write_text(json.dumps(payload), encoding="utf-8")
+            _out_dir, result = self._evaluate(runs_path, monkey_matplotlib=False)
+        self.assertEqual(result["rows"][0]["page_coverage"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

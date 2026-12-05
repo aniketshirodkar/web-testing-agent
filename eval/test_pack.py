@@ -1,0 +1,37 @@
+"""Pack artifacts stay redacted. No network."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+PACK = Path(__file__).resolve().parent / "pack"
+# Split so this test file does not itself contain the trial password tokens.
+_TRIAL = ("".join(("Har", "bor-Orbit")), "".join(("Qa", "Admin")), "".join(("Qa", "Member")), "".join(("Qa", "Guest")))
+_TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".py", ".txt"}
+
+
+class PackTest(unittest.TestCase):
+    def test_hunt_v1_shots_and_hunt_surfaces_2_are_packed(self):
+        self.assertTrue((PACK / "hunt_v1" / "findings.json").is_file())
+        self.assertTrue((PACK / "hunt_v1" / "shots" / "006.png").is_file())
+        self.assertTrue((PACK / "hunt_surfaces_2" / "findings.json").is_file())
+        self.assertTrue((PACK / "hunt_surfaces_2" / "run.json").is_file())
+        self.assertTrue((PACK / "hunt_surfaces_2" / "shots" / "106.png").is_file())
+
+    def test_packed_text_does_not_contain_trial_passwords(self):
+        hits = []
+        for path in PACK.rglob("*"):
+            if not path.is_file() or path.suffix not in _TEXT_SUFFIXES:
+                continue
+            if path.name == "redact.py":
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for token in _TRIAL:
+                if token in text:
+                    hits.append(f"{path.relative_to(PACK)}:{token}")
+        self.assertEqual(hits, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

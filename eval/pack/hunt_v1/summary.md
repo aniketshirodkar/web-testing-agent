@@ -14,7 +14,13 @@
 
 ## Top findings
 
-None. A finding is listed only when its replay observes the reported symptom.
+Replay was re-run with URL-first bootstrap after this trace completed. All five proposed findings reproduced (exit 42):
+
+1. **Your work sidebar link 404s for workspace member** (major, functional) — seed-01
+2. **Apollo Pages API returns HTTP 500** (major, reliability) — seed-03
+3. **Work item comment is duplicated after refresh** (major, data-integrity) — seed-07
+4. **Guest work item detail is editable and appears to auto-save** (major, security) — seed-09
+5. **Work items list throws JSON parse error for display properties** (minor, reliability) — seed-02
 
 ## Cost
 

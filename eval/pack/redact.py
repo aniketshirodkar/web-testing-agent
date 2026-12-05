@@ -30,6 +30,7 @@ RUN_IDS = (
     "warm_r3",
     "warm_complete_1",
     "hunt_v1",
+    "hunt_surfaces_2",
     "naive_r1",
     "naive_r2",
     "naive_r3",

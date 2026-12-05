@@ -77,7 +77,7 @@ class MatrixTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
-        self.assertIn("not run from this command", proc.stdout)
+        self.assertIn("NOT_RUN", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -1,1 +1,166 @@
-[]
+[
+  {
+    "id": "F1",
+    "title": "Your work sidebar link 404s for workspace member",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Go to http://localhost:8080 and enter member@example.com in Email",
+      "2. Click Continue",
+      "3. Enter the member password in Password",
+      "4. Click Go to workspace",
+      "5. Click Your work in the main sidebar"
+    ],
+    "expected": "Your work opens the signed-in member profile in workspace qa.",
+    "actual": "The app shows Oops! Something went wrong. and Sorry, the page you are looking for cannot be found. for /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "replays/F1.py",
+    "confidence": 0.95
+  },
+  {
+    "id": "F2",
+    "title": "Apollo Pages API returns HTTP 500",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Go to http://localhost:8080 and enter member@example.com in Email",
+      "2. Click Continue",
+      "3. Enter the member password in Password",
+      "4. Click Go to workspace",
+      "5. Click Apollo in the sidebar",
+      "6. Click Pages"
+    ],
+    "expected": "Project Pages loads without server errors.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ fails twice with 500 Internal Server Error.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        11,
+        12
+      ]
+    },
+    "replay_script": "replays/F2.py",
+    "confidence": 0.93
+  },
+  {
+    "id": "F3",
+    "title": "Work item comment is duplicated after refresh",
+    "severity": "major",
+    "category": "data-integrity",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Go to http://localhost:8080 and enter admin@example.com in Email",
+      "2. Click Continue",
+      "3. Enter the admin password in Password",
+      "4. Click Go to workspace",
+      "5. Open /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues",
+      "6. Click Add work item",
+      "7. Enter Test work item in Title",
+      "8. Click Save",
+      "9. Open /qa/browse/APOLLO-4/",
+      "10. Click Add comment",
+      "11. Type Test comment from member",
+      "12. Click Comment",
+      "13. Refresh the work item page"
+    ],
+    "expected": "A single comment is stored and shown after refresh.",
+    "actual": "Refresh shows Success! Comment created successfully and two identical QA Admin comments both reading Test comment from member.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/045.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        46,
+        47
+      ]
+    },
+    "replay_script": "replays/F3.py",
+    "confidence": 0.94
+  },
+  {
+    "id": "F5",
+    "title": "Work items list throws JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Go to http://localhost:8080 and enter admin@example.com in Email",
+      "2. Click Continue",
+      "3. Enter the admin password in Password",
+      "4. Click Go to workspace",
+      "5. Open /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues"
+    ],
+    "expected": "The work items list loads without console exceptions.",
+    "actual": "Console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appears for the guest on the same list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/030.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        32
+      ]
+    },
+    "replay_script": "replays/F5.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "F4",
+    "title": "Guest work item detail is editable and appears to auto-save",
+    "severity": "major",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Go to http://localhost:8080 and enter guest@example.com in Email",
+      "2. Click Continue",
+      "3. Enter the guest password in Password",
+      "4. Click Go to workspace",
+      "5. Open /qa/browse/APOLLO-1/"
+    ],
+    "expected": "Guest can view the work item but cannot save title, description, or state changes.",
+    "actual": "On APOLLO-1 the title is an enabled Work item title textbox, state/assignee controls are enabled, the page shows Saving..., and Properties read Updated less than a minute ago / Updated on Dec 4, 2026 8:41PM even though Last edited by QA Admin 2 days ago. List view had those fields disabled.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/059.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        61
+      ]
+    },
+    "replay_script": "replays/F4.py",
+    "confidence": 0.82
+  }
+]

@@ -898,7 +898,7 @@ def _graphql_rows(data):
         data = [data]
     return [row for row in data[:250] if isinstance(row, dict)] if isinstance(data, list) else []
 
-SPEC = {'base_url': 'http://localhost:8080', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'member@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_MEMBER}'}, {'type': 'navigate', 'target': '', 'value': '/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues'}], 'field': 'console_errors', 'match': 'Unable to read work item display properties SyntaxError: Unexpected end of JSON input'}
+SPEC = {'base_url': 'http://localhost:8080', 'role': 'admin', 'actions': [{'type': 'navigate', 'target': 'http://localhost:8080', 'value': ''}, {'type': 'type', 'target': 'Email', 'value': 'admin@example.com'}, {'type': 'click', 'target': 'Continue', 'value': ''}, {'type': 'type', 'target': 'Password', 'value': '${WTA_PASSWORD_WORKSPACE_ADMIN}'}, {'type': 'click', 'target': 'Go to workspace', 'value': ''}, {'type': 'navigate', 'target': 'http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'value': ''}], 'field': 'console_errors', 'match': 'Unable to read work item display properties SyntaxError: Unexpected end of JSON input'}
 
 if __name__ == "__main__":
     import os
@@ -908,7 +908,7 @@ if __name__ == "__main__":
         browser = BrowserSession(temp, base_url=SPEC["base_url"])
         try:
             stage = "browser_start"
-            browser.start("member")
+            browser.start(SPEC.get("role") or "member")
             for index, action in enumerate(SPEC["actions"], 1):
                 stage = f"browser_action_{index}"
                 value = action.get("value")
