@@ -50,9 +50,10 @@ SERIES_LABELS = {
     "cold_hunt": "cold hunt",
 }
 
-# Scored runs from eval/live_results.md and matching pack/*/run.json.
-# Failed warm_r2/warm_r3 and unscored live_warm_1–4 are omitted.
-# series/order mark the known warm-with-memory sequence and cold rediscovery.
+# Scored runs from eval/live_results.md and matching pack/*/run.json
+# (scripted_logged_in_* has issues.json only). Failed warm_r2/warm_r3 and
+# unscored live_warm_1–4 are omitted. series/order mark the known
+# warm-with-memory sequence and cold rediscovery. hunt_* stay extra hunts.
 SCORED_RUNS = (
     {"run_id": "live_warm_7", "config": "warm", "cost": 1.72746405, "journeys_completed": 4, "kept": 2, "series": "warm_memory", "order": 1},
     {"run_id": "warm_complete_3", "config": "warm", "cost": 1.02825805, "journeys_completed": 4, "kept": 1, "series": "warm_memory", "order": 3},
@@ -69,9 +70,10 @@ SCORED_RUNS = (
     {"run_id": "naive_r1", "config": "naive", "cost": 0.0303126, "journeys_completed": 0, "kept": 0},
     {"run_id": "naive_r2", "config": "naive", "cost": 0.00784265, "journeys_completed": 0, "kept": 0},
     {"run_id": "naive_r3", "config": "naive", "cost": 0.03281635, "journeys_completed": 0, "kept": 0},
-    {"run_id": "scripted_r1", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 9},
-    {"run_id": "scripted_r2", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 9},
-    {"run_id": "scripted_r3", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 9},
+    # Logged-in crawls. kept = triage-valid issues (seed-02), not 13 reported / not logged-out 401s.
+    {"run_id": "scripted_logged_in_r1", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 1, "matched_seed_ids": ["seed-02"]},
+    {"run_id": "scripted_logged_in_r2", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 1, "matched_seed_ids": ["seed-02"]},
+    {"run_id": "scripted_logged_in_r3", "config": "scripted", "cost": 0.0, "journeys_completed": 0, "kept": 1, "matched_seed_ids": ["seed-02"]},
 )
 
 # Read from runs/warm_complete_1 when that tree is present; otherwise these values.
@@ -213,7 +215,9 @@ def _apply_run_json(run, folder):
     issues = Path(folder) / "issues.json"
     if findings.is_file():
         run["kept"] = len(json.loads(findings.read_text(encoding="utf-8")))
-    elif issues.is_file():
+    elif issues.is_file() and run.get("kept") is None:
+        # Scripted packs have issues.json only. Prefer an explicit triage-valid
+        # kept from SCORED_RUNS over the raw 13 (or logged-out 9) issue count.
         run["kept"] = len(json.loads(issues.read_text(encoding="utf-8")))
     return run
 

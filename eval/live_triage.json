@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1–r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1–r3 stay extra evidence; 401s are not_a_bug.",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -486,6 +486,387 @@
       "verdict": "duplicate",
       "seed_id": null,
       "kept": true
+    },
+    {
+      "finding_id": "issue-1",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "unlabeled hidden input on /qa/ (base-ui-*-hidden-input); library widget, not a user-facing product bug"
+    },
+    {
+      "finding_id": "issue-2",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "minified React #418 on /qa/notifications/; same public hydration noise as logged-out crawls; not accepted as a product bug"
+    },
+    {
+      "finding_id": "issue-3",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/drafts/",
+      "duplicate_of": "scripted_logged_in_r1/issue-2"
+    },
+    {
+      "finding_id": "issue-4",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/profiles/",
+      "duplicate_of": "scripted_logged_in_r1/issue-2"
+    },
+    {
+      "finding_id": "issue-5",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/stickies/",
+      "duplicate_of": "scripted_logged_in_r1/issue-2"
+    },
+    {
+      "finding_id": "issue-6",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/stickies/",
+      "duplicate_of": "scripted_logged_in_r1/issue-1"
+    },
+    {
+      "finding_id": "issue-7",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/projects/",
+      "duplicate_of": "scripted_logged_in_r1/issue-2"
+    },
+    {
+      "finding_id": "issue-8",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/projects/",
+      "duplicate_of": "scripted_logged_in_r1/issue-1"
+    },
+    {
+      "finding_id": "issue-9",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Unable to read work item display properties JSON.parse on the project issues list. Same seed-02 console symptom as hunt_v1 F5 / cold_r1. Crawl opened that URL; no separate replay script. One seed match for this run."
+    },
+    {
+      "finding_id": "issue-10",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on the project issues list",
+      "duplicate_of": "scripted_logged_in_r1/issue-2"
+    },
+    {
+      "finding_id": "issue-11",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on the project issues list",
+      "duplicate_of": "scripted_logged_in_r1/issue-1"
+    },
+    {
+      "finding_id": "issue-12",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/workspace-views/all-issues/",
+      "duplicate_of": "scripted_logged_in_r1/issue-2"
+    },
+    {
+      "finding_id": "issue-13",
+      "run_id": "scripted_logged_in_r1",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/workspace-views/all-issues/",
+      "duplicate_of": "scripted_logged_in_r1/issue-1"
+    },
+    {
+      "finding_id": "issue-1",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "unlabeled hidden input on /qa/ (base-ui-*-hidden-input); library widget, not a user-facing product bug"
+    },
+    {
+      "finding_id": "issue-2",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "minified React #418 on /qa/notifications/; same public hydration noise as logged-out crawls; not accepted as a product bug"
+    },
+    {
+      "finding_id": "issue-3",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/drafts/",
+      "duplicate_of": "scripted_logged_in_r2/issue-2"
+    },
+    {
+      "finding_id": "issue-4",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/profiles/",
+      "duplicate_of": "scripted_logged_in_r2/issue-2"
+    },
+    {
+      "finding_id": "issue-5",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/stickies/",
+      "duplicate_of": "scripted_logged_in_r2/issue-2"
+    },
+    {
+      "finding_id": "issue-6",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/stickies/",
+      "duplicate_of": "scripted_logged_in_r2/issue-1"
+    },
+    {
+      "finding_id": "issue-7",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/projects/",
+      "duplicate_of": "scripted_logged_in_r2/issue-2"
+    },
+    {
+      "finding_id": "issue-8",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/projects/",
+      "duplicate_of": "scripted_logged_in_r2/issue-1"
+    },
+    {
+      "finding_id": "issue-9",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Unable to read work item display properties JSON.parse on the project issues list. Same seed-02 console symptom as hunt_v1 F5 / cold_r1. Crawl opened that URL; no separate replay script. One seed match for this run."
+    },
+    {
+      "finding_id": "issue-10",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on the project issues list",
+      "duplicate_of": "scripted_logged_in_r2/issue-2"
+    },
+    {
+      "finding_id": "issue-11",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on the project issues list",
+      "duplicate_of": "scripted_logged_in_r2/issue-1"
+    },
+    {
+      "finding_id": "issue-12",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/workspace-views/all-issues/",
+      "duplicate_of": "scripted_logged_in_r2/issue-2"
+    },
+    {
+      "finding_id": "issue-13",
+      "run_id": "scripted_logged_in_r2",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/workspace-views/all-issues/",
+      "duplicate_of": "scripted_logged_in_r2/issue-1"
+    },
+    {
+      "finding_id": "issue-1",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "unlabeled hidden input on /qa/ (base-ui-*-hidden-input); library widget, not a user-facing product bug"
+    },
+    {
+      "finding_id": "issue-2",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "minified React #418 on /qa/notifications/; same public hydration noise as logged-out crawls; not accepted as a product bug"
+    },
+    {
+      "finding_id": "issue-3",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/drafts/",
+      "duplicate_of": "scripted_logged_in_r3/issue-2"
+    },
+    {
+      "finding_id": "issue-4",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/profiles/",
+      "duplicate_of": "scripted_logged_in_r3/issue-2"
+    },
+    {
+      "finding_id": "issue-5",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/stickies/",
+      "duplicate_of": "scripted_logged_in_r3/issue-2"
+    },
+    {
+      "finding_id": "issue-6",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/stickies/",
+      "duplicate_of": "scripted_logged_in_r3/issue-1"
+    },
+    {
+      "finding_id": "issue-7",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/projects/",
+      "duplicate_of": "scripted_logged_in_r3/issue-2"
+    },
+    {
+      "finding_id": "issue-8",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/projects/",
+      "duplicate_of": "scripted_logged_in_r3/issue-1"
+    },
+    {
+      "finding_id": "issue-9",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Unable to read work item display properties JSON.parse on the project issues list. Same seed-02 console symptom as hunt_v1 F5 / cold_r1. Crawl opened that URL; no separate replay script. One seed match for this run."
+    },
+    {
+      "finding_id": "issue-10",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on the project issues list",
+      "duplicate_of": "scripted_logged_in_r3/issue-2"
+    },
+    {
+      "finding_id": "issue-11",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on the project issues list",
+      "duplicate_of": "scripted_logged_in_r3/issue-1"
+    },
+    {
+      "finding_id": "issue-12",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same React #418 on /qa/workspace-views/all-issues/",
+      "duplicate_of": "scripted_logged_in_r3/issue-2"
+    },
+    {
+      "finding_id": "issue-13",
+      "run_id": "scripted_logged_in_r3",
+      "verdict": "duplicate",
+      "seed_id": null,
+      "kept": true,
+      "reproduced": false,
+      "reason": "same unlabeled hidden input pattern on /qa/workspace-views/all-issues/",
+      "duplicate_of": "scripted_logged_in_r3/issue-1"
     }
   ]
 }

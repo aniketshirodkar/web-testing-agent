@@ -16,8 +16,8 @@ The planned 12-run matrix is 3 warm + 3 cold + 3 naive + 3 scripted. What is on 
 - `warm_complete_2` (19 steps, HTTP 429), `warm_r2`, and `warm_r3` **failed**. They are shown separately and **excluded from means**.
 - `live_warm_5` and `warm_r1` ran long then **error**; shown as extra, not in the n=3 warm mean.
 - `live_warm_1`–`4` exist on disk and were **not** scored here.
-- Scripted `r1`–`r3` used the logged-out crawler. Those are the scored scripted cells. Later logged-in crawls `scripted_logged_in_r1`–`r3` (member, reached `/qa/`) are extra evidence and should become the scored scripted cells in a later wave. Do not treat logged-out 401s as beating the agent.
-- Page coverage uses unique same-origin paths recorded in that run's `run.json` / trace. There is no independent sitemap, so **discovered = the paths that run actually saw**. Coverage is therefore 1.000 whenever URLs were recorded, and n/a when the pack has no URLs (logged-out scripted `issues.json` only). That is a limit, not a claim that the agent covered the app. Do not invent pages.
+- Scripted scored n=3 cells are the logged-in member crawls `scripted_logged_in_r1`–`r3` (same target URL as the agent; member can sign in; reached `/qa/`). Logged-out `scripted_r1`–`r3` stay extra evidence. Those 401s are `not_a_bug` and do not beat the agent.
+- Page coverage uses unique same-origin paths recorded in that run's `run.json` / trace. There is no independent sitemap, so **discovered = the paths that run actually saw**. Coverage is therefore 1.000 whenever URLs were recorded, and n/a when the pack has no `run.json` (scripted `issues.json` only, logged-in and logged-out). That is a limit, not a claim that the agent covered the app. Do not invent pages.
 
 ## Honest recall vs 10 planted seeds
 
@@ -27,7 +27,7 @@ That is **5 seeds demonstrated** (`hunt_v1`). It is **not** recall of 0.50 in th
 
 Defined journeys (6): Sign in; Create a project; Create and update a work item; Comment; Add a work item to a cycle; Guest is denied a change.
 
-Reported findings for scoring are `findings.json` (replay-kept). Proposed-but-dropped items do not enter precision.
+Reported findings for scoring are `findings.json` (replay-kept). Proposed-but-dropped items do not enter precision. Scripted has no replay keep step: reported is the 13 `issues.json` rows; precision is 1 valid / 13 reported.
 
 ## Guest write: seed-09 is the finding, not a covered denial
 
@@ -37,8 +37,8 @@ The brief says a guest cannot save a title, description, or state change. `live_
 
 Wins vs baselines:
 
-- Journeys: warm/cold agent runs reach in-app flows. Naive covers none (explore-only; `journeys_defined` empty). Scripted never authenticated (public `/` and `/sign-up/` only).
-- Kept + replayed findings: scored warm/cold still show seed-09 and seed-02. After URL-first replay, `hunt_v1` also kept seed-01, seed-03, seed-07, seed-09, and seed-02 (all exit 42). Naive kept 0. Logged-out scripted accepted 0 product bugs. The later member crawl reached `/qa/` and reported the same JSON.parse console error.
+- Journeys: warm/cold agent runs reach in-app flows. Naive covers none (explore-only; `journeys_defined` empty; 0 kept). Logged-in scripted signed in as member and reached `/qa/`, but has no agent coverage trace, so journey coverage stays 0/6 (create/update/comment/cycle/guest-denied unattempted). Guest PATCH 204 is not a covered denial.
+- Kept + replayed findings: scored warm/cold still show seed-09 and seed-02. After URL-first replay, `hunt_v1` also kept seed-01, seed-03, seed-07, seed-09, and seed-02 (all exit 42). Naive kept 0. Logged-in scripted accepted 1 valid finding per run (seed-02 JSON.parse). Logged-out scripted accepted 0 product bugs (401s = `not_a_bug`).
 
 Loses / gaps:
 
@@ -65,13 +65,15 @@ n/a = undefined (nothing reported, or no valid finding for cost-per-valid). Mean
 | warm (completed n=3) | 3 | 0.133 (0.100–0.200) — matched 02+09 on live_warm_7, 09 on the other two; 8 seeds unattempted, not confirmed absences | 1.000 (1.000–1.000) | 1.000 (1.000–1.000) | 0.611 (0.500–0.667) | 1.000 (1.000–1.000) seen-only | 1.620 (1.028–2.105) | 821.554 (438.065–1020.705) | 1.332 (0.864–2.105) |
 | cold | 3 | 0.033 (0.000–0.100) — only cold_r1 matches seed-02; r2/r3 leftover copies are duplicates | 0.500 (0.000–1.000) | 1.000 (1.000–1.000) | 0.389 (0.167–0.500) | 1.000 (1.000–1.000) seen-only | 1.599 (1.570–1.650) | 908.589 (825.619–950.663) | 1.573 (1.570–1.576) |
 | naive | 3 | 0.000 (0.000–0.000) — 0 kept findings | n/a | n/a | 0.000 (0.000–0.000) | 1.000 (1.000–1.000) seen-only | 0.024 (0.008–0.033) | 104.675 (52.572–150.820) | n/a |
-| scripted | 3 | 0.000 (0.000–0.000) — 0 real bugs (logged-out 401s = not_a_bug). Do not treat these as beating the agent. | 0.000 (0.000–0.000) | n/a (no replay scripts) | 0.000 (0.000–0.000) | n/a (no run.json URLs) | 0.000 (0.000–0.000) | n/a (no run.json) | n/a |
+| scripted | 3 | 0.100 (0.100–0.100) — seed-02 JSON.parse on each logged-in crawl; 9 seeds unattempted, not confirmed absences | 0.077 (0.077–0.077) — 1 valid / 13 reported; React #418 and unlabeled hidden inputs are not_a_bug | n/a (no replay scripts) | 0.000 (0.000–0.000) | n/a (no run.json URLs) | 0.000 (0.000–0.000) | n/a (no run.json / sidecar seconds) | 0.000 (0.000–0.000) |
 
 Warm completed n=3: `live_warm_7`, `warm_complete_1`, `warm_complete_3`. All three kept seed-09 (replay 42). `live_warm_7` also kept seed-02. Cost-per-valid is $1.727/2, $2.105/1, $1.028/1. Extra complete `live_warm_6` (0 kept) and error runs `live_warm_5` / `warm_r1` are in the per-run table but not in this mean.
 
 Cold precision: r1 1/1 (seed-02); r2 0/1 (duplicate JSON.parse); r3 1/2 (duplicate JSON.parse + valid unseeded nested-interactives). Mean 0.500. Cost-per-valid uses r1 ($1.576 / 1) and r3 ($1.570 / 1 nested valid; the leftover JSON.parse copy is not a second valid). r2 is n/a (0 valid).
 
-Naive journey coverage is 0/6 against the product journeys even though each `run.json` has empty `journeys_defined`.
+Naive journey coverage is 0/6 against the product journeys even though each `run.json` has empty `journeys_defined`. Naive kept 0.
+
+Scripted n=3 is `scripted_logged_in_r1`–`r3`. Each run independently matches seed-02 (recall 1/10 per run; leftover copies of the same console error are still one seed id). Precision 1/13. Cost $0 so cost/valid is 0. Wall-clock is n/a: pack `issues.json` has no `seconds` field and there is no `run.json` sidecar. File mtimes were not used. Logged-out `scripted_r1`–`r3` are extra evidence, not this mean.
 
 ## Failed warm retries (excluded from means)
 
@@ -98,9 +100,9 @@ Naive journey coverage is 0/6 against the product journeys even though each `run
 | naive_r1 | naive | completed | 17 | 0 | 1 | 0 | proposed bug-002 false_positive (0/10) | n/a | n/a | 0 | 1.000 (1 seen-only path) | 0.030313 | 150.820 | n/a |
 | naive_r2 | naive | completed | 7 | 0 | 0 | 0 | — (0/10) | n/a | n/a | 0 | 1.000 (2 seen-only paths) | 0.007843 | 52.572 | n/a |
 | naive_r3 | naive | completed | 19 | 0 | 0 | 0 | — (0/10) | n/a | n/a | 0 | 1.000 (1 seen-only path) | 0.032816 | 110.634 | n/a |
-| scripted_r1 | scripted | completed | — | 9 | 9 | 0 | 401s not_a_bug; React #418 not_a_bug (0/10) | 0.000 | n/a | 0 | n/a (no run.json URLs) | 0.000000 | n/a | n/a |
-| scripted_r2 | scripted | completed | — | 9 | 9 | 0 | same as r1 (0/10) | 0.000 | n/a | 0 | n/a (no run.json URLs) | 0.000000 | n/a | n/a |
-| scripted_r3 | scripted | completed | — | 9 | 9 | 0 | same as r1 (0/10) | 0.000 | n/a | 0 | n/a (no run.json URLs) | 0.000000 | n/a | n/a |
+| scripted_logged_in_r1 | scripted | completed | — | 1 | 13 | 1 | seed-02 JSON.parse (1/10); #418 and unlabeled hidden inputs not_a_bug | 0.077 | n/a | 0 | n/a (no run.json URLs) | 0.000000 | n/a | 0.000 |
+| scripted_logged_in_r2 | scripted | completed | — | 1 | 13 | 1 | seed-02 (1/10; same console as r1, one seed match per run) | 0.077 | n/a | 0 | n/a (no run.json URLs) | 0.000000 | n/a | 0.000 |
+| scripted_logged_in_r3 | scripted | completed | — | 1 | 13 | 1 | seed-02 (1/10; r3 issues.json differs only by a hidden-input widget id) | 0.077 | n/a | 0 | n/a (no run.json URLs) | 0.000000 | n/a | 0.000 |
 
 Caps on every agent/naive `run.json`: budget $4.00, 2400 s, 200 steps.
 
@@ -119,26 +121,36 @@ Do not report 5/10 or 2/10 as if the remaining seeds were confirmed absent. `hun
 
 ## Seed mapping notes
 
-- Work-item display properties `JSON.parse` / “Unable to read work item display properties” → **seed-02** (catalog: console error on the work-item list). First kept copy: `cold_r1` and `live_warm_7`. Cold r2/r3 copies are duplicates. Also kept on `hunt_v1` F5 after the URL-first re-keep, and on `hunt_surfaces_2` (`guest-display-properties-json-parse`).
+- Work-item display properties `JSON.parse` / “Unable to read work item display properties” → **seed-02** (catalog: console error on the work-item list). First kept copy: `cold_r1` and `live_warm_7`. Cold r2/r3 copies are duplicates. Also kept on `hunt_v1` F5 after the URL-first re-keep, and on `hunt_surfaces_2` (`guest-display-properties-json-parse`). Logged-in scripted `scripted_logged_in_r1`–`r3` each report the same console on the project issues list; that is one valid/seeded hit per run (recall still 1/10).
 - Your work 404 / `Oops! Something went wrong.` on `/qa/profiles/` → **seed-01**. Kept on `hunt_v1` F1 (exit 42) and again on `hunt_remaining_2` (`your-work-not-found`, exit 42).
 - Pages list HTTP 500 → **seed-03**. Kept on `hunt_v1` F2 (exit 42) and again on `hunt_remaining_2` (`apollo-pages-500`, exit 42).
 - Comment duplicated after refresh → **seed-07**. Kept on `hunt_v1` F3 (exit 42).
 - Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (`guest-detail-writes-persist`) and `warm_complete_1` (`guest-detail-title-write-persists`), both replay exit 42. Proposed on `live_warm_6`, not kept. Also kept on `hunt_v1` F4. The **Guest is denied a change** coverage cell stays uncovered because the denial failed.
 - Guest cannot *create* a work item → **seed-12**, a decoy, not a bug. Do not score that denial. The real guest defect is seed-09 (edit/persist), not create.
 - Nested work-item row controls / huge accessible names → **unseeded_real** (not in the 10 seeds).
-- Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`).
+- Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`). Logged-in React #418 and unlabeled `base-ui-*-hidden-input` widgets → **not_a_bug** (noise; not extra true positives).
 
 ## Scripted baseline (scored runs)
 
-The already scored `scripted_r1`–`r3` runs were logged-out and never left `/` and `/sign-up/`; those 9 issues were expected 401s. They are the scored scripted cells for this wave. Logged-out 401s are not product bugs and do not beat the agent.
+Scored scripted n=3 cells are the **logged-in** member crawls. Same target URL as the agent (`http://localhost:8080`); member signed in (`--email` / `--password`, textbox Password not `get_by_label`) and reached `/qa/`. Pack is `issues.json` only (no `run.json`, no replay scripts). Wall-clock seconds: **n/a** (not present in `issues.json` or a sidecar; mtimes not used).
 
-A later member crawl (`--email` / `--password`, textbox Password not `get_by_label`) reached `/qa/`. `scripted_logged_in_r1`–`r3` each reported 13 issues (accessibility + console) in pack `issues.json`. They include the work-item list JSON.parse console error (seed-02). React #418 and unlabeled hidden inputs are noisy. These logged-in crawls are extra evidence and should become the scored scripted cells in a later wave.
+Each run reported 13 issues. Human triage (`eval/live_triage.json`): **1 valid** (seed-02 JSON.parse on the project work-item list). React #418 and unlabeled hidden inputs are `not_a_bug`. Precision 1/13. Recall 1/10 per run (only seed-02; 9 seeds unattempted, not confirmed absences). Chart `kept` is that valid count (1), not 13 and not the logged-out 9.
 
-| run_id | issues | seed-02 JSON.parse | other | scored? |
-| --- | ---: | --- | --- | --- |
-| scripted_logged_in_r1 | 13 | yes (work-item list console) | React #418, unlabeled hidden inputs | no — extra evidence |
-| scripted_logged_in_r2 | 13 | yes | same mix | no — extra evidence |
-| scripted_logged_in_r3 | 13 | yes | same mix | no — extra evidence |
+| run_id | issues | valid | seed-02 JSON.parse | other | scored? | seconds |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| scripted_logged_in_r1 | 13 | 1 | yes (work-item list console) | React #418, unlabeled hidden inputs | yes — n=3 cell | n/a |
+| scripted_logged_in_r2 | 13 | 1 | yes (same console; one seed match for this run) | same mix | yes — n=3 cell | n/a |
+| scripted_logged_in_r3 | 13 | 1 | yes (issues.json differs only by a hidden-input widget id) | same mix | yes — n=3 cell | n/a |
+
+## Extra: logged-out scripted crawls (not in the n=3 mean)
+
+`scripted_r1`–`r3` used the logged-out crawler and never left `/` and `/sign-up/`. Nine issues each, byte-identical. All 401s are expected logged-out `GET /api/users/me/` (`not_a_bug`). React #418 is not accepted as a product bug. Accepted product bugs: **0**. Do not treat these as beating the agent.
+
+| run_id | issues | valid | mapped (matched/10) | precision | seconds | scored? |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| scripted_r1 | 9 | 0 | 401s not_a_bug; React #418 not_a_bug (0/10) | 0.000 | n/a | no — extra evidence |
+| scripted_r2 | 9 | 0 | same as r1 (0/10) | 0.000 | n/a | no — extra evidence |
+| scripted_r3 | 9 | 0 | same as r1 (0/10) | 0.000 | n/a | no — extra evidence |
 
 ## Live charts
 
@@ -164,4 +176,4 @@ These runs exist on disk and in `eval/pack/`. They are not extra cells in the wa
 - **One-command Docker:** `docker_warm_1` completed against `http://host.docker.internal:8080`.
 - **Target A v2 pilot:** `warm_v2` ran on v2 images (Cycles nav reads Sprints) and kept two project-ID collision findings. That is n=1, not the spec v2 n=3. Catalog flags for seed-11 / seed-v2-01 / ui-string-v2 stay `not_deployed`. Default live stack is v1 `defects-target-a`.
 - **Twenty transfer pilots:** `twenty_cold_2` and `twenty_policy_2` signed in. Packed traces have 0 journey credit. Capture/coverage for GraphQL `crm_events` is now in the tree; a new live Twenty run is required before credit can be non-zero.
-- **Logged-in scripted crawls** (`scripted_logged_in_r1`–`r3`) remain extra evidence. The scored scripted cells are the logged-out `r1`–`r3` runs.
+- **Logged-out scripted crawls** (`scripted_r1`–`r3`) remain extra evidence (401s = `not_a_bug`). The scored scripted cells are the logged-in `scripted_logged_in_r1`–`r3` runs.
