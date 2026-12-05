@@ -4,19 +4,21 @@ Redacted traces, findings, summaries, memory snapshots, and a screenshot subset 
 
 Source on disk: `/Users/aniketshirodkar/web-testing-agent/runs/`. Passwords matching the trial patterns are replaced with `REDACTED` via `redact.py`. Typed password fields in JSONL are blanked the same way. Emails are kept. `${WTA_PASSWORD_…}` placeholders are left as-is.
 
+`memory/` and `runs/` at the repo root stay gitignored. This pack is the committed, redacted copy.
+
 ## What is here
 
 - `live_warm_5`–`7`, `cold_r1`–`r3`, `warm_r1`–`r3`, `naive_r1`–`r3`: `trace.jsonl`, `summary.md`, `run.json`, `findings.json`, `proposed-findings.json`, `replay-results.json`, redacted `replays/*.py` when present, and `memory/` plus `memory-start/` markdown (no `.before` files).
-- `warm_complete_1`, `warm_complete_3`
-- `hunt_v1` (cold surface hunt; kept seed-01, 02, 03, 07, 09 after URL-first replay)
+- `warm_complete_1`, `warm_complete_3` (warm n=3 with `live_warm_7`)
+- `hunt_v1` (cold surface hunt; kept seed-01, 02, 03, 07, 09 after URL-first replay re-keep, exit 42 — that keep is the replay bootstrap, not a second agent run)
 - `hunt_surfaces_2` (later cold hunt; kept seed-02 only)
-- `docker_warm_1` (one-command container run)
-- `warm_v2` (Target A v2, Cycles→Sprints)
-- `twenty_cold_2`, `twenty_policy_2` (signed in to companies/people)
-- `scripted_logged_in_r1`–`r3`: member crawler `issues.json` only (extra evidence, not the scored scripted cells).
-- `scripted_r1`–`r3`: logged-out crawler `issues.json` only (no agent trace).
-- `notes/`: `eval_matrix_notes.md`, `naive_notes.md`, `scripted_triage.md`, `twenty_notes.md`.
-- Screenshots: runs with kept findings (`live_warm_7`, `cold_r1`, `cold_r2`, `cold_r3`, `warm_complete_1`, `hunt_v1`, `hunt_surfaces_2`). Each of those has the PNGs named in `findings.json` `evidence.screenshot_paths`, plus the first and last shot. Runs with 0 findings have no `shots/`.
+- `docker_warm_1` (one-command container run; completed)
+- `warm_v2` (Target A v2 pilot, Cycles→Sprints, two project-ID collision findings)
+- `twenty_cold_2`, `twenty_policy_2` (signed in to companies/people; packed traces have 0 journey credit)
+- `scripted_logged_in_r1`–`r3`: logged-in member crawler `issues.json` only (extra evidence, not the scored scripted cells)
+- `scripted_r1`–`r3`: logged-out crawler `issues.json` only (the scored scripted cells)
+- `notes/`: `eval_matrix_notes.md`, `naive_notes.md`, `scripted_triage.md`, `twenty_notes.md`
+- Screenshots: runs with kept findings (`live_warm_7`, `cold_r1`, `cold_r2`, `cold_r3`, `warm_complete_1`, `hunt_v1`, `hunt_surfaces_2`) plus packed `warm_complete_3` / `warm_v2` shots where present. Each of those has the PNGs named in `findings.json` `evidence.screenshot_paths`, plus the first and last shot. Runs with 0 findings have no `shots/`.
 
 Rebuild from the source runs directory:
 
@@ -26,7 +28,11 @@ python3 eval/pack/redact.py --source /Users/aniketshirodkar/web-testing-agent/ru
 
 ## Scores vs fixture
 
-`eval/results.md` is still a fixture (harness output from `eval/fixtures/sample_runs.json`, not Plane). Live numbers from these on-disk runs are in `eval/live_results.md`.
+`eval/results.md` is a fixture (harness output from `eval/fixtures/sample_runs.json`, not Plane). `eval/recall_vs_cost.png` and `eval/learning_curve.png` come from that same fixture.
+
+Live numbers from these on-disk runs are in `eval/live_results.md`. Live charts are `eval/live_coverage_vs_cost.png` and `eval/live_learning_curve.png`. Do not treat the fixture PNGs as trial measurements.
+
+`python -m eval.matrix --execute` returns `NOT_RUN` by design. Score recorded, triaged runs.
 
 ## Viewer
 

@@ -3,9 +3,11 @@
 These numbers come from `runs/` against Plane Target A at http://localhost:8080.
 They are **not** the fixture table in `eval/results.md`. That file is sample harness output from `eval/fixtures/sample_runs.json`.
 
-Hand triage is `eval/live_triage.json`. `eval/recall_vs_cost.png` and `eval/learning_curve.png` are still fixture charts from `sample_runs.json`.
+Hand triage is `eval/live_triage.json`. `eval/recall_vs_cost.png` and `eval/learning_curve.png` are still fixture charts from `sample_runs.json`. Live charts are `eval/live_coverage_vs_cost.png` and `eval/live_learning_curve.png`.
 
-## Matrix is incomplete
+Default live stack is v1 `plane-frontend:defects-target-a` / `plane-backend:defects-target-a`. `python -m eval.matrix --execute` returns `NOT_RUN` by design; score recorded, triaged runs.
+
+## 3×4 matrix on disk (with documented exclusions)
 
 The planned 12-run matrix is 3 warm + 3 cold + 3 naive + 3 scripted. What is on disk:
 
@@ -44,7 +46,6 @@ Loses / gaps:
 - Create a project is not always covered (`live_warm_7`, `live_warm_6`, `cold_r1`, `cold_r2`, `warm_r1` missed it).
 - **Guest is denied a change** is uncovered on every scored run on purpose (including `live_warm_7`). That is not a missed journey: the denial failed, seed-09 is the bypass report. Do not treat a guest PATCH 204 as this cell.
 - Seeds not matched in any **kept** report before the hunt_v1 re-keep: seed-01, seed-03, seed-04, seed-05, seed-06, seed-07, seed-08, seed-10.
-
 `hunt_v1` (cold, after surface checklist) **proposed** seed-01 (Your work 404), seed-03 (Pages 500), seed-07 (comment duplicated on refresh), seed-09, and seed-02. A later URL-first replay re-keep on the same trace reproduced all five (exit 42). That keep is the replay bootstrap, not a second agent run.
 
 `hunt_surfaces_2` (cold, 134 steps, $1.85, completed) opened Your work, Pages, Automations, Create project, Cycle 1, and signed in as admin/member/guest. Review only kept seed-02 (JSON.parse). Early 404/500 sat at steps 7 and 10, outside the last-80 review window; review now pins those symptom steps. Remaining unattempted/unkept: 04 unlabeled create-project name, 05 negative months (typed `-1` missed the control), 06 double Save, 08 guest URL sequence, 10 cycle completed count.
@@ -149,3 +150,12 @@ Regenerate live charts (no live model, no Plane browser):
 ```bash
 .venv/bin/python -m eval.live_charts --out eval
 ```
+
+## Outside the scored 3×4 cells
+
+These runs exist on disk and in `eval/pack/`. They are not extra cells in the warm/cold/naive/scripted means.
+
+- **One-command Docker:** `docker_warm_1` completed against `http://host.docker.internal:8080`.
+- **Target A v2 pilot:** `warm_v2` ran on v2 images (Cycles nav reads Sprints) and kept two project-ID collision findings. That is n=1, not the spec v2 n=3. Catalog flags for seed-11 / seed-v2-01 / ui-string-v2 stay `not_deployed`. Default live stack is v1 `defects-target-a`.
+- **Twenty transfer pilots:** `twenty_cold_2` and `twenty_policy_2` signed in. Packed traces have 0 journey credit. Capture/coverage for GraphQL `crm_events` is now in the tree; a new live Twenty run is required before credit can be non-zero.
+- **Logged-in scripted crawls** (`scripted_logged_in_r1`–`r3`) remain extra evidence. The scored scripted cells are the logged-out `r1`–`r3` runs.

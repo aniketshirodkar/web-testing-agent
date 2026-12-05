@@ -2,7 +2,7 @@
 
 ## What this repo is
 
-Autonomous black-box tester for the work trial. This repo holds the agent, the baselines, and the evaluation harness. It does not hold the app under test. The agent may only receive a URL and the one-page product brief.
+Autonomous black-box tester for the work trial. This repo holds the agent, the baselines, and the evaluation harness. It does not hold the app under test. The agent receives a URL and the one-page product brief only — not `seeds/`, Plane source, or server logs.
 
 ### Two repos
 
@@ -11,7 +11,7 @@ Autonomous black-box tester for the work trial. This repo holds the agent, the b
 | [aniketshirodkar/plane](https://github.com/aniketshirodkar/plane) | Private snapshot of Plane v1.5.1. The target app (Target A). |
 | this repo | The tester. It may only receive a URL and a one-page product brief. |
 
-Plane's running data and `plane.env` live in `~/plane-selfhost` and stay out of both git repos. That file contains generated secrets. Account passwords stay in `brief/product-brief.md`.
+Plane's running data and `plane.env` live in `~/plane-selfhost` and stay out of both git repos. That folder is runtime, not git. Account passwords stay in `brief/product-brief.md`. `memory/` and `runs/` are gitignored. `eval/pack/` is the redacted deliverable 3.
 
 ### Layout
 
@@ -27,16 +27,22 @@ baselines/
   naive/               one-prompt runner
   scripted/            no-model crawler and HTML fixtures
 eval/                  metric definitions, harness, fixture charts, results.md
+  pack/                redacted traces for deliverable 3
+  live_results.md      live Plane numbers
+  results.md           fixture table from eval/fixtures/sample_runs.json
 brief/                 product-brief.md, the only product page the agent may read
-seeds/                 catalog.yaml and oracle scripts (not for the agent)
+seeds/                 catalog.yaml and oracle scripts (not for the agent; dockerignored)
 schema/                step.schema.json
 viewer/                index.html trace browser and sample.jsonl
 target/                reset.sh and notes for the running Plane
+targets/twenty/        Twenty CRM transfer target
+docs/                  how-it-works.md walkthrough
+Dockerfile             one-command image
 CONTRACT.md            shared build contract
 requirements.txt
 ```
 
-Tests sit next to the code as `test_*.py`, except `agent/memory/tests/`. `runs/` is gitignored.
+Tests sit next to the code as `test_*.py`, except `agent/memory/tests/`.
 
 ## Architecture
 
@@ -54,11 +60,11 @@ The budget is $4 and 40 minutes. If a run stops early, it still writes a partial
 
 Baselines are the one-prompt naive runner and a no-model crawler.
 
-The eval harness scores recall, precision, replay rate, journey coverage, page coverage, cost, and wall-clock. It writes recall-vs-cost and learning-curve charts.
+The eval harness scores recall, precision, replay rate, journey coverage, page coverage, cost, and wall-clock. Fixture charts from `eval/fixtures/sample_runs.json` live next to `eval/results.md`. Live Plane numbers and charts are `eval/live_results.md`, `eval/live_coverage_vs_cost.png`, and `eval/live_learning_curve.png`.
 
 ## Setup
 
-Setup assumes a separately running Plane instance at http://localhost:8080.
+Setup assumes a separately running Plane instance at http://localhost:8080. Default live web and api images are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` (v1). Worker and beat-worker stay on the official v1.5.1 backend image.
 
 ```bash
 python3 -m venv .venv
@@ -76,24 +82,32 @@ Journeys and accounts are in `brief/product-brief.md`.
 
 ## One-command run
 
-Set `XAI_API_KEY` in the runtime environment and choose a mode.
+Set `XAI_API_KEY` in the runtime environment and choose a mode: `warm`, `cold`, or `naive`.
 
 ```bash
 python -m agent.run --mode warm --url http://localhost:8080 --live
 ```
 
-`warm` loads memory. `cold` loads empty memory. `naive` is the one-prompt baseline.
+`warm` loads memory. `cold` loads empty memory (cold vs warm is agent memory, not app load). `naive` is the one-prompt baseline: no brief, no passwords, no memory.
 
 Docker, from the repo root:
 
 ```bash
 docker build -t web-testing-agent .
-docker run --rm -e XAI_API_KEY -v "$PWD/runs:/app/runs" -v "$PWD/memory:/app/memory" web-testing-agent python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
+docker run --rm \
+  -e XAI_API_KEY \
+  --shm-size=1g \
+  -v "$PWD/runs:/app/runs" \
+  -v "$PWD/memory:/app/memory" \
+  web-testing-agent \
+  python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
 ```
 
-The image build does not need `XAI_API_KEY`. `seeds/` is not copied into the image.
+The image build does not need `XAI_API_KEY`. Pass the key at run time. `seeds/` is dockerignored and is not copied into the image. `docker_warm_1` already completed this path.
 
 `python -m agent.smoke` remains the no-model sign-in check. It signs in as the member, writes `runs/smoke/trace.jsonl` and `runs/smoke/summary.md`, and does not call a model.
+
+Models: `grok-4.3` chooses actions, `grok-4.6` reviews, `grok-4.7` writes the closing report.
 
 ## Browse a run
 
@@ -110,22 +124,37 @@ Open http://localhost:8765/viewer/. Under **Run folder with screenshots**, choos
 .venv/bin/python -m unittest discover -s . -p 'test_*.py'
 ```
 
+## Target A v2 and Twenty
+
+Default live stack is v1 `defects-target-a`. v2 images exist and can be swapped; `warm_v2` was a pilot (Cycles nav reads Sprints; two project-ID collision findings). Catalog flags for v2 extras stay `not_deployed`.
+
+Twenty CRM is a second target at http://localhost:3000. Do not `docker compose down` Plane.
+
+```bash
+python -m agent.run --target twenty --brief targets/twenty/product-brief.md --url http://localhost:3000 --mode cold --live
+```
+
+Signed-in Twenty pilots exist. Journey credit is 0 so far (coverage wiring is being fixed in another worktree).
+
 ## Design decisions
 
 - Traces are JSONL, one file per run, so a person can read a step and the viewer can load it without a server.
-- Plane v1.5.1 is Target A.
-- The tester is a separate repo from the app. The agent is not given the app source.
+- Plane v1.5.1 is Target A. The tester is a separate repo from the app. The agent is not given the app source.
 - `grok-4.3` chooses actions. `grok-4.6` reviews the run. `grok-4.7` writes the closing report.
 - Replays use recorded browser actions and a symptom observed in the trace. The runner generates the Python script from those data.
 - Memory is Markdown, not a database, so a person can diff it.
 - Defects live on the Plane branch `defects/target-a`. That branch is not visible to the agent.
+- Guest write persist is **seed-09**, a finding. The coverage cell **Guest is denied a change** stays uncovered on purpose. seed-12 (guest cannot create) is a decoy.
 
 ## Known limits
 
-- `python -m eval.matrix --execute` returns `NOT_RUN` and exit 2. The scoring path accepts recorded, triaged runs.
-- `eval/results.md` on main is fixture output until a real matrix replaces it. The recall-vs-cost and learning-curve files next to it come from that fixture. No scored 12-run matrix has been made.
-- The running web and api containers are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a`. Target A v2 is source on `defects/target-a-v2` and is not the running app. Worker and beat-worker are still the official v1.5.1 backend image.
+- Seeded recall is not a clean 10/10. Demonstrated kept and replayed: seed-01, 02, 03, 07, 09 (`hunt_v1` plus warm runs). Remaining unkept / unattempted: seed-04, 05, 06, 08, 10. seed-12 is a decoy.
+- Spec recall-vs-cost charts are still fixtures (`eval/recall_vs_cost.png`, `eval/learning_curve.png` from `eval/fixtures/sample_runs.json`). Live plots are journey coverage and kept-finding counts, not matched/10 recall.
+- Target A v2 is a single `warm_v2` pilot, not v2 n=3.
+- Twenty signed in; journey credit is still 0.
+- Scored scripted cells `r1`–`r3` are the logged-out crawls. Logged-in member crawls exist as extra evidence, not as the replacement scored cell.
+- `python -m eval.matrix --execute` returns `NOT_RUN` by design. The scoring path accepts recorded, triaged runs.
+- The 3×4 matrix is on disk with documented exclusions. Warm n=3: `live_warm_7`, `warm_complete_1`, `warm_complete_3`. Naive n=3 kept 0. See `eval/live_results.md`.
 - Coverage uses authenticated, same-origin Plane traffic. Unobserved postconditions receive no credit.
-- The scripted crawler folder mode does not execute JavaScript. Browser mode is the live check. This tree's URL path fetches static HTML with urllib and is not that browser mode.
-- Target A v2 and a second app are not scored yet.
+- The scripted crawler folder mode does not execute JavaScript. Browser mode is the live check.
 - The web container allows 5000 static requests per minute so a fresh browser can sign in. Recreating `plane-app-web-1` from the official image restores 300. `target/README.md` has the command.

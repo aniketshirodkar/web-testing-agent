@@ -1,6 +1,5 @@
 """seed-06. Exit 1 when two clicks on Save create two work items."""
 
-import re
 import sys
 import time
 import uuid
@@ -8,6 +7,37 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _client import base_url, env, login_browser, playwright  # noqa: E402
+from _locators import (  # noqa: E402
+    DOUBLE_CLICK_JS,
+    WORK_ITEM_OPENERS,
+    WORK_ITEM_SAVE_NAMES,
+    double_create_exit,
+    ids_named,
+    project_id_for_identifier,
+)
+
+
+def click_named(page, names, timeout=15000):
+    last_error = None
+    for index, name in enumerate(names):
+        wait = timeout if index == 0 else 3000
+        loc = page.get_by_role("button", name=name)
+        try:
+            loc.first.click(timeout=wait)
+            return name
+        except Exception as exc:
+            last_error = exc
+    raise RuntimeError("work item control was not found") from last_error
+
+
+def list_issues(context, slug, project_id):
+    listed = context.request.get(
+        "%s/api/workspaces/%s/projects/%s/issues/" % (base_url(), slug, project_id),
+        timeout=10000,
+    )
+    if listed.status != 200:
+        raise RuntimeError("issue list HTTP %s" % listed.status)
+    return listed.json()
 
 
 def main():
@@ -25,61 +55,85 @@ def main():
         print("playwright is not installed", file=sys.stderr)
         return 2
     title = "oracle-double-%s" % uuid.uuid4().hex[:8]
+    observed_ids = []
+    post_count = 0
     with sync() as pw:
         browser = pw.chromium.launch(headless=True)
-        context = browser.new_context()
+        context = browser.new_context(viewport={"width": 1400, "height": 900})
         try:
             login_browser(context, email, password)
         except RuntimeError as exc:
             print(exc, file=sys.stderr)
             browser.close()
             return 2
-        if not project_id:
-            response = context.request.get(f"{base_url()}/api/workspaces/{slug}/projects/")
-            if response.status != 200:
-                raise RuntimeError("Could not load workspace projects")
-            projects = response.json()
-            if isinstance(projects, dict):
-                projects = projects.get("results", [])
-            matches = [p["id"] for p in projects if p.get("identifier") == "APOLLO"]
-            if len(matches) != 1:
-                raise RuntimeError("Set PLANE_PROJECT_ID to select a project")
-            project_id = matches[0]
-        page = context.new_page()
-        page.goto(f"{base_url()}/{slug}/projects/{project_id}/issues/", wait_until="domcontentloaded")
-        page.get_by_role("button", name=re.compile(r"^(new|add|create) work item$", re.I)).first.click()
-        dialog = page.get_by_role("dialog")
-        dialog.locator("#name").fill(title)
-        dialog.get_by_role("button", name=re.compile(r"^(save|create work item)$", re.I)).first.dblclick()
-        endpoint = f"{base_url()}/api/workspaces/{slug}/projects/{project_id}/issues/"
-        deadline = time.monotonic() + 6
-        ids = set()
-        while True:
-            listed = context.request.get(endpoint, timeout=5000)
-            try:
-                if listed.status != 200:
-                    raise RuntimeError(f"issue list HTTP {listed.status}")
-                body = listed.json()
-            finally:
-                listed.dispose()
-            rows = body if isinstance(body, list) else body.get("results")
-            if not isinstance(rows, list):
-                raise RuntimeError("issue list did not return rows")
-            ids.update(row["id"] for row in rows if isinstance(row, dict)
-                       and row.get("name") == title and row.get("id"))
-            if len(ids) >= 2 or time.monotonic() >= deadline:
-                break
-            page.wait_for_timeout(250)
-        print(f"title={title} observed_count={len(ids)} ids={sorted(ids)}")
-        if len(ids) >= 2:
-            return 1
-        return 0 if ids else 2
+        try:
+            if not project_id:
+                response = context.request.get(
+                    "%s/api/workspaces/%s/projects/" % (base_url(), slug),
+                    timeout=10000,
+                )
+                if response.status != 200:
+                    raise RuntimeError("Could not load workspace projects")
+                project_id = project_id_for_identifier(response.json(), "APOLLO")
+                if not project_id:
+                    raise RuntimeError("Set PLANE_PROJECT_ID to select a project")
+            page = context.new_page()
+            posts = []
+
+            def track(request):
+                url = request.url
+                if request.method == "POST" and "/issues/" in url:
+                    posts.append(url)
+
+            page.on("request", track)
+            page.goto(
+                "%s/%s/projects/%s/issues/" % (base_url(), slug, project_id),
+                wait_until="domcontentloaded",
+                timeout=30000,
+            )
+            click_named(page, WORK_ITEM_OPENERS)
+            dialog = page.get_by_role("dialog")
+            dialog.wait_for(state="visible", timeout=15000)
+            field = dialog.locator("input#name, input[name='name']")
+            field.first.wait_for(state="visible", timeout=15000)
+            field.first.fill(title)
+            save = None
+            for name in WORK_ITEM_SAVE_NAMES:
+                loc = dialog.get_by_role("button", name=name)
+                if loc.count():
+                    save = loc.first
+                    break
+            if save is None:
+                raise RuntimeError("Save control was not found")
+            save.wait_for(state="visible", timeout=15000)
+            # Two DOM clicks before React handles the first submit. Sequential
+            # Playwright clicks wait for the modal to settle and only create one.
+            save.evaluate(DOUBLE_CLICK_JS)
+            deadline = time.monotonic() + 10
+            while True:
+                payload = list_issues(context, slug, project_id)
+                observed_ids = ids_named(payload, title)
+                post_count = len(posts)
+                if len(observed_ids) >= 2 or time.monotonic() >= deadline:
+                    break
+                page.wait_for_timeout(250)
+        finally:
+            # Copy counts before Playwright shuts down. Do not read API
+            # responses after the browser context is closed.
+            observed_ids = list(observed_ids)
+            post_count = int(post_count)
+            browser.close()
+    print(
+        "title=%s observed_count=%s ids=%s posts=%s"
+        % (title, len(observed_ids), observed_ids, post_count)
+    )
+    return double_create_exit(observed_ids)
 
 
 if __name__ == "__main__":
     try:
         result = main()
     except Exception as exc:
-        print(f"Oracle inconclusive ({type(exc).__name__})", file=sys.stderr)
+        print("Oracle inconclusive (%s)" % type(exc).__name__, file=sys.stderr)
         result = 2
     sys.exit(result)

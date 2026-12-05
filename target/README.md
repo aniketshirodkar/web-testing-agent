@@ -1,8 +1,10 @@
 # Target A
 
-Plane v1.5.1 is already running at http://localhost:8080. Do not stop the Docker stack, rebuild images, or change ports.
+Plane v1.5.1 is already running at http://localhost:8080. Do not stop the Docker stack, rebuild images, or change ports for ordinary scored runs. Do not `docker compose down` Plane in order to work on Twenty.
 
-The web container's Caddyfile allows 300 static requests per minute per IP. A fresh browser loads more than that after sign-in, Caddy answers 429, and Plane reloads itself onto a blank page. The running container was raised to 5000/minute. Recreating `plane-app-web-1` restores 300. Put it back with:
+Default live web and api images are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` (v1 defects). Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`. v2 images (`plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2`) exist and can be swapped for a pilot (`warm_v2`). Restore the v1 tags before scored v1 runs.
+
+The web container's Caddyfile allows 300 static requests per minute per IP. A fresh browser loads more than that after sign-in, Caddy answers 429, and Plane reloads itself onto a blank page. The running container was raised to 5000/minute. Recreating `plane-app-web-1` from the official image restores 300. Put it back with:
 
 ```bash
 docker exec plane-app-web-1 sh -c 'sed -i "s/events 300/events 5000/" /etc/caddy/Caddyfile && caddy reload --config /etc/caddy/Caddyfile'
@@ -13,6 +15,8 @@ The clean database snapshot is:
 `/Users/aniketshirodkar/plane-selfhost/snapshots/target-a-clean.dump`
 
 Trial accounts are in `/Users/aniketshirodkar/plane-selfhost/accounts.env` (outside this git repo) and in `brief/product-brief.md`.
+
+Restore that dump before a scored run.
 
 ## Snapshot
 
