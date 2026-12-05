@@ -22,9 +22,9 @@ from eval.harness import (
 from eval.metrics import journey_coverage, page_coverage, same_origin_paths
 
 EVAL_DIR = Path(__file__).resolve().parent
-PACK_DIR = EVAL_DIR / "pack"
+PACK_DIR = EVAL_DIR / "pack" / "archive"
 WARM_COMPLETE_1 = Path("/Users/aniketshirodkar/web-testing-agent/runs/warm_complete_1")
-TRIAGE_PATH = EVAL_DIR / "live_triage.json"
+TRIAGE_PATH = PACK_DIR / "live_triage.json"
 
 COVERAGE_PNG = "live_coverage_vs_cost.png"
 LEARNING_PNG = "live_learning_curve.png"
@@ -53,7 +53,7 @@ SERIES_LABELS = {
     "warm_after_probes": "warm-after-probes",
 }
 
-# Scored runs from eval/live_results.md and matching pack/*/run.json
+# Archived runs from pack/archive/live_results.md and matching pack/archive/*/run.json
 # (scripted_logged_in_* has issues.json only). Failed warm_r2/warm_r3 and
 # unscored live_warm_1–4 are omitted. series/order mark the known
 # warm-with-memory sequence and cold rediscovery. hunt_* stay extra hunts.
