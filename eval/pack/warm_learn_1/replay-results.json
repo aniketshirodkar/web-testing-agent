@@ -1,0 +1,22 @@
+[
+  {
+    "id": "your-work-not-found",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "pages-api-500",
+    "verdict": "inconclusive",
+    "reason": "symptom_missing_from_final_observation"
+  },
+  {
+    "id": "work-item-create-failed",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "unlabeled-required-project-name",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  }
+]

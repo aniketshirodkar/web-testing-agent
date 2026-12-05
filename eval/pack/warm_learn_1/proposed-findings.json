@@ -1,0 +1,124 @@
+[
+  {
+    "id": "your-work-not-found",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com.",
+      "3. Click Your work in the primary sidebar."
+    ],
+    "expected": "Your work opens the signed-in user's work/profile view.",
+    "actual": "The app navigates to /qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/ and shows Oops! Something went wrong. Sorry, the page you are looking for cannot be found, with only a Go to Home action.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "{\"steps\":[2,7],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "pages-api-500",
+    "title": "Apollo Pages API returns HTTP 500",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com.",
+      "3. Open project Apollo.",
+      "4. Open Pages."
+    ],
+    "expected": "Pages loads without server errors.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ fails twice with 500 Internal Server Error while the Pages surface is shown.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        12
+      ]
+    },
+    "replay_script": "{\"steps\":[2,12],\"field\":\"failed_requests\",\"contains\":\"status of 500\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "work-item-create-failed",
+    "title": "Creating a work item fails and the app then refuses connections",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com.",
+      "3. Open Apollo and choose New work item.",
+      "4. Enter a title and click Save."
+    ],
+    "expected": "The work item is created and the dialog closes.",
+    "actual": "An alert reads Error Work item creation failed, the create dialog stays open, the console shows undefined and net::ERR_CONNECTION_REFUSED, and later navigations to http://localhost:8080 fail with connection refused.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/028.png",
+        "shots/035.png"
+      ],
+      "console": [
+        "undefined",
+        "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        31,
+        38
+      ]
+    },
+    "replay_script": "{\"steps\":[2,31],\"field\":\"console_errors\",\"contains\":\"ERR_CONNECTION_REFUSED\"}",
+    "confidence": 0.86
+  },
+  {
+    "id": "unlabeled-required-project-name",
+    "title": "Create project required name field is unlabeled",
+    "severity": "major",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session at the app origin",
+      "2. Sign in as admin@example.com",
+      "3. Open Create project",
+      "4. Inspect the required project name textbox accessible name"
+    ],
+    "expected": "The required project name control has a persistent accessible name (a label, aria-label, or labelledby), not only a placeholder.",
+    "actual": "The Create project name textbox has no accessible name beyond its placeholder.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/018.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        20
+      ]
+    },
+    "replay_script": "{\"steps\": [2, 3, 4, 5, 6, 20], \"field\": \"accessibility_summary\", \"contains\": \"- textbox \\\"Project name\\\"\"}",
+    "confidence": 0.95
+  }
+]

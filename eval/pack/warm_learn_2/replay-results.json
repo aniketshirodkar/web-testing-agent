@@ -1,0 +1,32 @@
+[
+  {
+    "id": "guest-title-write-persists",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "cycle-completed-exceeds-total",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "pages-api-500",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "your-work-not-found",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "issues-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-project-name",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  }
+]

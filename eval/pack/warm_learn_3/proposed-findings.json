@@ -1,0 +1,197 @@
+[
+  {
+    "id": "cycle-completed-count-exceeds-total",
+    "title": "Cycle completed count exceeds the work-item total after reload",
+    "severity": "major",
+    "category": "data",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open the Apollo project, go to Cycles, and open Cycle 1.",
+      "3. Confirm the cycle lists two work items.",
+      "4. Set APOLLO-5 Cycle work item test from Backlog to Done.",
+      "5. Note the cycle sidebar shows Work items 1/2.",
+      "6. Reload the Cycle 1 detail page and also open the Cycles list."
+    ],
+    "expected": "Completed count matches the number of Done items and never exceeds the cycle total (1/2).",
+    "actual": "After reload, Cycle 1 shows Work items 3/2 while the list still has two items and only APOLLO-5 is Done. The Cycles list then shows 3/2 Work items closed, completed 3, and backlog 1.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/058.png",
+        "shots/059.png",
+        "shots/060.png",
+        "shots/061.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        62,
+        63,
+        65,
+        66
+      ]
+    },
+    "replay_script": "{\"steps\":[5,9,45,46,60,61,62,63],\"field\":\"accessibility_summary\",\"contains\":\"Work items 3/2\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "duplicate-comment-after-refresh",
+    "title": "One comment submit creates two identical comments",
+    "severity": "major",
+    "category": "data",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open Apollo work items and open Draft the launch checklist.",
+      "3. Type a single comment such as Test comment from admin and click Comment.",
+      "4. Confirm one success toast and one comment in the activity list.",
+      "5. Refresh or navigate away and reopen the same work item."
+    ],
+    "expected": "A single Comment click stores and displays one comment.",
+    "actual": "The first submit returned 201 and showed one comment. Navigating to Cycles recorded a second POST 201 to the same comments endpoint. Reopening APOLLO-1 later showed two identical QA Admin comments both reading Test comment from admin.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/040.png",
+        "shots/053.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/8ed75771-52ba-435b-96c0-c735bca3c526/comments/', 'status': 201, 'method': 'POST'}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/8ed75771-52ba-435b-96c0-c735bca3c526/comments/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        42,
+        45,
+        55
+      ]
+    },
+    "replay_script": "{\"steps\":[5,9,37,40,41,42,45],\"field\":\"network_posts\",\"contains\":\"issues/8ed75771-52ba-435b-96c0-c735bca3c526/comments/\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "guest-browse-work-item-editable",
+    "title": "Guest full-page work item view leaves title and state editable",
+    "severity": "major",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items. Confirm list row state controls are disabled.",
+      "3. Open APOLLO-1 in peek view and confirm the title is not a textbox and state is disabled.",
+      "4. Navigate directly to http://localhost:8080/qa/browse/APOLLO-2/."
+    ],
+    "expected": "A project guest cannot edit or save title, description, or state on any work-item surface, including /qa/browse/{IDENTIFIER}-{seq}/.",
+    "actual": "/qa/browse/APOLLO-2/ opened Wire the telemetry dashboard with an editable Work item title textbox, enabled State/Priority/Assignees controls, a Saving... indicator, and Updated less than a minute ago. Peek view for the same guest had those fields locked.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/053.png",
+        "shots/055.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        55,
+        58
+      ]
+    },
+    "replay_script": "{\"steps\":[17,18,22,23,51,52,53,55,58],\"field\":\"accessibility_summary\",\"contains\":\"textbox \\\"Work item title\\\": Wire the telemetry dashboard\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-parse-error",
+    "title": "Work items list throws a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open the Apollo project Work items list."
+    ],
+    "expected": "The work items page loads without console errors.",
+    "actual": "Loading /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ repeatedly logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/035.png",
+        "shots/041.png",
+        "shots/063.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        37,
+        43,
+        68,
+        86
+      ]
+    },
+    "replay_script": "{\"steps\":[5,9,36,37],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.92
+  },
+  {
+    "id": "unlabeled-required-project-name",
+    "title": "Create project required name field is unlabeled",
+    "severity": "major",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session at the app origin",
+      "2. Sign in as admin@example.com",
+      "3. Open Create project",
+      "4. Inspect the required project name textbox accessible name"
+    ],
+    "expected": "The required project name control has a persistent accessible name (a label, aria-label, or labelledby), not only a placeholder.",
+    "actual": "The Create project name textbox has no accessible name beyond its placeholder.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/024.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        26
+      ]
+    },
+    "replay_script": "{\"steps\": [5, 6, 7, 8, 9, 26], \"field\": \"accessibility_summary\", \"contains\": \"- textbox \\\"Project name\\\"\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "double-click-save-creates-two-work-items",
+    "title": "Double-click Save created two work items",
+    "severity": "major",
+    "category": "idempotency",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session",
+      "2. Sign in",
+      "3. Open New work item",
+      "4. Fill a title",
+      "5. Click the same Save control twice"
+    ],
+    "expected": "One Save click creates one work item. A second click while the request is in flight must not create another row.",
+    "actual": "Consecutive Save clicks on New work item sent 1 successful create requests for 'Double save test'.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/066.png",
+        "shots/067.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        71,
+        72
+      ]
+    },
+    "replay_script": "{\"steps\": [71, 72], \"field\": \"network_posts\", \"contains\": \"/issues/\", \"unique_title\": true, \"duplicate_title\": \"Double save test\"}",
+    "confidence": 0.9
+  }
+]

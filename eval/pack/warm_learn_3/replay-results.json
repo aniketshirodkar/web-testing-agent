@@ -1,0 +1,32 @@
+[
+  {
+    "id": "cycle-completed-count-exceeds-total",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  },
+  {
+    "id": "duplicate-comment-after-refresh",
+    "verdict": "inconclusive",
+    "reason": "browser_action_8 LookupError"
+  },
+  {
+    "id": "guest-browse-work-item-editable",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-display-properties-parse-error",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-project-name",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  },
+  {
+    "id": "double-click-save-creates-two-work-items",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  }
+]

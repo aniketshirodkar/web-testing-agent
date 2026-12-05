@@ -169,6 +169,12 @@ class LiveChartsTest(unittest.TestCase):
         probe_series = next(bucket for bucket in unique_matched_series(default_runs()) if bucket["series"] == "warm_probes")
         self.assertEqual([row["run_id"] for row in probe_series["rows"]], ["probe_04", "probe_05", "probe_06", "probe_08", "probe_10", "probe_06b"])
         self.assertEqual([row["unique_matched"] for row in probe_series["rows"]], [2, 4, 5, 7, 8, 9])
+        self.assertEqual(rows["warm_learn_1"]["matched_seed_ids"], ["seed-01"])
+        self.assertEqual(set(rows["warm_learn_2"]["matched_seed_ids"]), {"seed-01", "seed-02", "seed-03", "seed-09", "seed-10"})
+        self.assertEqual(set(rows["warm_learn_3"]["matched_seed_ids"]), {"seed-02", "seed-08"})
+        learn_series = next(bucket for bucket in unique_matched_series(default_runs()) if bucket["series"] == "warm_after_probes")
+        self.assertEqual([row["run_id"] for row in learn_series["rows"]], ["warm_learn_1", "warm_learn_2", "warm_learn_3"])
+        self.assertEqual([row["unique_matched"] for row in learn_series["rows"]], [1, 5, 6])
 
     def test_matched_seeds_require_kept_reproduced_seeded(self):
         triage = {

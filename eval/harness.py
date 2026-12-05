@@ -71,6 +71,8 @@ _COLORS = {
     "naive": (214, 39, 40),
     "scripted": (44, 160, 44),
     "warm_v2": (148, 103, 189),
+    "warm_learn": (23, 190, 207),
+    "warm_after_probes": (23, 190, 207),
 }
 _COLOR_CYCLE = (
     (31, 119, 180),

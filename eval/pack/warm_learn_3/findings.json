@@ -1,0 +1,65 @@
+[
+  {
+    "id": "guest-browse-work-item-editable",
+    "title": "Guest full-page work item view leaves title and state editable",
+    "severity": "major",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items. Confirm list row state controls are disabled.",
+      "3. Open APOLLO-1 in peek view and confirm the title is not a textbox and state is disabled.",
+      "4. Navigate directly to http://localhost:8080/qa/browse/APOLLO-2/."
+    ],
+    "expected": "A project guest cannot edit or save title, description, or state on any work-item surface, including /qa/browse/{IDENTIFIER}-{seq}/.",
+    "actual": "/qa/browse/APOLLO-2/ opened Wire the telemetry dashboard with an editable Work item title textbox, enabled State/Priority/Assignees controls, a Saving... indicator, and Updated less than a minute ago. Peek view for the same guest had those fields locked.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/053.png",
+        "shots/055.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        55,
+        58
+      ]
+    },
+    "replay_script": "replays/guest-browse-work-item-editable.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-parse-error",
+    "title": "Work items list throws a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open the Apollo project Work items list."
+    ],
+    "expected": "The work items page loads without console errors.",
+    "actual": "Loading /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ repeatedly logs Unable to read work item display properties SyntaxError: Unexpected end of JSON input.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/035.png",
+        "shots/041.png",
+        "shots/063.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        37,
+        43,
+        68,
+        86
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-parse-error.py",
+    "confidence": 0.92
+  }
+]

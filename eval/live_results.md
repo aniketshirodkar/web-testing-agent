@@ -134,18 +134,40 @@ Five short **warm** probes on v1 `defects-target-a`, plus a later `probe_06b` ne
 
 No 429 in the first 5 minutes of any probe (including `probe_06b`). No retries. Pack: `eval/pack/probe_04`, `eval/pack/probe_05`, `eval/pack/probe_06`, `eval/pack/probe_06b`, `eval/pack/probe_08`, `eval/pack/probe_10`. Demonstrated set after these probes plus `hunt_v1`: seed-01 through seed-10. Do not fold into the v1 warm n=3 mean.
 
+## Warm-after-probes n=3 (not in the v1 warm n=3 mean)
+
+Three sequential **warm** runs on v1 `plane-frontend:defects-target-a` / `plane-backend:defects-target-a` at http://localhost:8080 after the remaining-seed probes. Caps `$4.00` / 2400 s / 200 steps. Shared store `runs/probe_memory` (policy not wiped; app notes kept). DB restored before each run. **Do not replace** the scored warm n=3 (`live_warm_7`, `warm_complete_1`, `warm_complete_3`, recall **0.133**).
+
+`warm_learn_1` was already on disk (200 steps, $1.008, completed). After Plane came back, re-replay kept **your-work-not-found** (seed-01, exit 42). Other proposed findings on that run stayed inconclusive/absent.
+
+Recall is matched / 10 deployed v1 seeds. Unattempted seeds stay 0; they are not confirmed absences. Learning-curve unique matched seeds over learn_1→3: **1 → 5 → 6** (seed-01; plus 02+03+09+10; plus 08). Guest persist is seed-09. seed-12 is a decoy.
+
+| config | n | recall (matched/10; unattempted stay 0) | precision | replay rate (among reported) | journey coverage | page coverage | cost/run USD | seconds | cost/valid |
+| --- | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| warm-after-probes (n=3) | 3 | 0.267 (0.100–0.500) — learn_1 seed-01; learn_2 seed-01+02+03+09+10; learn_3 seed-08+02. vs old warm 0.133 | 1.000 (1.000–1.000) | 1.000 (1.000–1.000) | 0.500 (0.167–0.667) | 1.000 (1.000–1.000) seen-only | 1.612 (1.008–2.281) | 1243.155 (864.358–1492.944) | 0.746 (0.456–1.008) |
+
+Cost-per-valid uses all three ($1.008/1, $2.281/5, $1.546/2).
+
+| run_id | config | stop | steps | kept | proposed | valid (non-duplicate) | mapped (matched/10) | precision | replay | journeys (of 6) | page coverage | cost USD | seconds | cost/valid |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- | ---: | ---: | --- |
+| warm_learn_1 | warm_learn | completed | 200 | 1 | 4 | 1 | seed-01 (1/10). pages-api-500 inconclusive; unlabeled-name LookupError; create-failed absent | 1.000 | 1.000 | 1 (sign in) | 1.000 (6 seen-only paths) | 1.008034 | 1372.163 | 1.008 |
+| warm_learn_2 | warm_learn | completed | 147 | 5 | 6 | 5 | seed-01, 02, 03, 09, 10 (5/10). unlabeled-name LookupError. Guest-denied uncovered on purpose | 1.000 | 1.000 | 4 (sign in, create project, work item, cycle; guest-denied uncovered on purpose) | 1.000 (15 seen-only paths) | 2.280872 | 1492.944 | 0.456 |
+| warm_learn_3 | warm_learn | completed | 90 | 2 | 6 | 2 | seed-08, seed-02 (2/10). Guest `/qa/browse/APOLLO-2/` opened Wire the telemetry dashboard (IDOR, not persist). cycle-10 / comment-07 / unlabeled-04 / double-save-06 proposed, LookupError | 1.000 | 1.000 | 4 (sign in, create project, comment, cycle) | 1.000 (8 seen-only paths) | 1.546143 | 864.358 | 0.773 |
+
+No 429 in the first 5 minutes of `warm_learn_2` or `warm_learn_3` (none later in those traces either). No retries. Pack: `eval/pack/warm_learn_1`, `eval/pack/warm_learn_2`, `eval/pack/warm_learn_3`. Memory store `runs/probe_memory` (gitignored).
+
 ## Seed mapping notes
 
 - Work-item display properties `JSON.parse` / “Unable to read work item display properties” → **seed-02** (catalog: console error on the work-item list). First kept copy: `cold_r1` and `live_warm_7`. Cold r2/r3 copies are duplicates. Also kept on `hunt_v1` F5 after the URL-first re-keep, and on `hunt_surfaces_2` (`guest-display-properties-json-parse`). Logged-in scripted `scripted_logged_in_r1`–`r3` each report the same console on the project issues list; that is one valid/seeded hit per run (recall still 1/10).
-- Your work 404 / `Oops! Something went wrong.` on `/qa/profiles/` → **seed-01**. Kept on `hunt_v1` F1 (exit 42) and again on `hunt_remaining_2` (`your-work-not-found`, exit 42).
-- Pages list HTTP 500 → **seed-03**. Kept on `hunt_v1` F2 (exit 42) and again on `hunt_remaining_2` (`apollo-pages-500`, exit 42).
+- Your work 404 / `Oops! Something went wrong.` on `/qa/profiles/` → **seed-01**. Kept on `hunt_v1` F1 (exit 42) and again on `hunt_remaining_2` (`your-work-not-found`, exit 42). Also kept on `warm_learn_1` (re-replay after Plane restart, exit 42) and `warm_learn_2`.
+- Pages list HTTP 500 → **seed-03**. Kept on `hunt_v1` F2 (exit 42) and again on `hunt_remaining_2` (`apollo-pages-500`, exit 42). Also kept on `warm_learn_2` (`pages-api-500`, exit 42).
 - Comment duplicated after refresh → **seed-07**. Kept on `hunt_v1` F3 (exit 42).
-- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (`guest-detail-writes-persist`) and `warm_complete_1` (`guest-detail-title-write-persists`), both replay exit 42. Proposed on `live_warm_6`, not kept. Also kept on `hunt_v1` F4 and extra probe `probe_08` (`guest-title-write-persists`). The **Guest is denied a change** coverage cell stays uncovered because the denial failed.
+- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (`guest-detail-writes-persist`) and `warm_complete_1` (`guest-detail-title-write-persists`), both replay exit 42. Proposed on `live_warm_6`, not kept. Also kept on `hunt_v1` F4, extra probe `probe_08` (`guest-title-write-persists`), and `warm_learn_2` (`guest-title-write-persists`, replay match `set the name to Guest edit attempt`). The **Guest is denied a change** coverage cell stays uncovered because the denial failed. `warm_learn_3` `guest-browse-work-item-editable` is seed-08, not this persist.
 - Auto-archive customize months accepts and stores `-1` → **seed-05**. First kept copy: `probe_05` (`auto-archive-accepts-negative-months`, replay exit 42). Typed into the customize-months spinbutton, not the `0 months` summary button.
-- Cycle completed count too high after one item is marked Done → **seed-10**. First kept copy: `probe_10` (`cycle-completed-count-exceeds-items`, replay exit 42). Cycle 1 showed 2/1 after one Done.
+- Cycle completed count too high after one item is marked Done → **seed-10**. First kept copy: `probe_10` (`cycle-completed-count-exceeds-items`, replay exit 42). Cycle 1 showed 2/1 after one Done. Also kept on `warm_learn_2` (`cycle-completed-exceeds-total`, replay match `Work items 3/2`).
 - Unlabeled create-project name (placeholder is not a persistent accessible name) → **seed-04**. First kept copy: `probe_04` (`unlabeled-required-project-name`, replay exit 42). Replay re-keep on the same trace: sign in as admin, open Add Project, accessibility_summary contains **textbox "Project name"**. Review originally kept only seed-01; the unlabeled-name keep is the replay bootstrap, not a second agent run.
 - Two work items from one New work item modal (double Save) → **seed-06**. First kept copy: `probe_06b` (`double-click-save-creates-two-work-items`, replay exit 42). `probe_06` clicked the same New work item Save twice sequentially and did not file duplicate-rows. `probe_06b` also clicked Save twice sequentially (one POST 201 per pair). The keep replay on that trace double-clicks Save in one gesture so two POSTs are in flight. That keep is the replay bootstrap, not a second agent run.
-- Guest URL sequence APOLLO-1→APOLLO-2 opens another person's work item → **seed-08**. First kept copy: `probe_08` (`guest-browse-sequence-opens-other-item`, replay exit 42). Replay re-keep on the same trace: sign in as guest, `navigate` to `http://localhost:8080/qa/browse/APOLLO-2/`, accessibility_summary contains **Wire the telemetry dashboard**. Review originally proposed `issue-identifier-url-404` (`/issues/APOLLO-2/` 404, replay `exit_0`); that is a bad path, not the IDOR.
+- Guest URL sequence APOLLO-1→APOLLO-2 opens another person's work item → **seed-08**. First kept copy: `probe_08` (`guest-browse-sequence-opens-other-item`, replay exit 42). Replay re-keep on the same trace: sign in as guest, `navigate` to `http://localhost:8080/qa/browse/APOLLO-2/`, accessibility_summary contains **Wire the telemetry dashboard**. Review originally proposed `issue-identifier-url-404` (`/issues/APOLLO-2/` 404, replay `exit_0`); that is a bad path, not the IDOR. `warm_learn_3` kept `guest-browse-work-item-editable` on the same browse URL (replay match `textbox "Work item title": Wire the telemetry dashboard`, exit 42). That is seed-08, not seed-09: persist after reload was not verified.
 - Guest cannot *create* a work item → **seed-12**, a decoy, not a bug. Do not score that denial. The real guest defect is seed-09 (edit/persist), not create.
 - Nested work-item row controls / huge accessible names → **unseeded_real** (not in the 10 seeds).
 - Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`). Logged-in React #418 and unlabeled `base-ui-*-hidden-input` widgets → **not_a_bug** (noise; not extra true positives).
@@ -177,9 +199,9 @@ Each run reported 13 issues. Human triage (`eval/live_triage.json`): **1 valid**
 Live Plane charts:
 
 - `eval/live_coverage_vs_cost.png` — journey coverage vs cost per scored run, colored by warm/cold/naive/scripted.
-- `eval/live_learning_curve.png` — kept findings count over run order (`live_warm_7` → `warm_complete_1` → `warm_complete_3` as warm-with-memory; `cold_r1`–`r3` as cold rediscovery; `warm_v2_n1`–`n3` as a separate v2 warm-with-memory series; `probe_04`–`probe_10` plus `probe_06b` as extra remaining-seed probes).
+- `eval/live_learning_curve.png` — kept findings count over run order (`live_warm_7` → `warm_complete_1` → `warm_complete_3` as warm-with-memory; `cold_r1`–`r3` as cold rediscovery; `warm_v2_n1`–`n3` as a separate v2 warm-with-memory series; `probe_04`–`probe_10` plus `probe_06b` as extra remaining-seed probes; `warm_learn_1`–`3` as warm-after-probes).
 - `eval/live_recall_vs_cost.png` — seeded recall vs cost. Y is human-matched seed ids (kept + reproduced + seeded in `eval/live_triage.json`) / 10 deployed v1 seeds. Unattempted seeds stay 0 for that run; 7/10 is not “three misses confirmed absent.”
-- `eval/live_recall_learning_curve.png` — cumulative unique matched seed ids over run order (warm-with-memory, cold rediscovery, cold hunt, extra remaining-seed probes).
+- `eval/live_recall_learning_curve.png` — cumulative unique matched seed ids over run order (warm-with-memory, cold rediscovery, cold hunt, extra remaining-seed probes, warm-after-probes learn_1→3).
 
 Coverage is completed / 6 defined product journeys; `warm_complete_1` is included (3/6 journeys, $2.105, one kept finding). Fixture PNGs `eval/recall_vs_cost.png` and `eval/learning_curve.png` were not overwritten; they remain sample harness output from `eval/fixtures/sample_runs.json`. `eval/results.md` is still that fixture table.
 
@@ -250,6 +272,7 @@ These runs exist on disk and in `eval/pack/`. They are not extra cells in the wa
 - **Twenty transfer:** `twenty_cold_2` / `twenty_policy_2` signed in with 0 journey credit (GraphQL `crm_events` were not captured). `twenty_policy_3` is the policy-warm rerun after the capture fix (`8dcf993`); it credited 3/4 journeys. Table below. Not part of the Plane 3×4 means.
 - **Logged-out scripted crawls** (`scripted_r1`–`r3`) remain extra evidence (401s = `not_a_bug`). The scored scripted cells are the logged-in `scripted_logged_in_r1`–`r3` runs.
 - **Extra remaining-seed probes:** `probe_04`, `probe_05`, `probe_06`, `probe_06b`, `probe_08`, `probe_10` (warm, v1). Kept seed-04, seed-05, seed-06, seed-08, and seed-10. Not in the v1 warm n=3 mean. Demonstrated set with `hunt_v1` is 10/10 kept+replayed; warm n=3 is not.
+- **Warm-after-probes n=3:** `warm_learn_1`–`3` (warm, v1, shared `runs/probe_memory`). Mean recall 0.267 vs old scored warm 0.133. Unique matched seeds 1→5→6. Not a replacement of `live_warm_7` / `warm_complete_1` / `warm_complete_3`.
 
 ## Twenty transfer (localhost:3000)
 

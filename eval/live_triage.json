@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1\u2013r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1\u2013r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1\u2013n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean. Extra warm remaining-seed probes probe_04/05/06/06b/08/10 (v1, policy from live_warm_7 plus starter notes, empty app/ at start, DB restore before each): probe_05 kept seed-05 (auto-archive-accepts-negative-months, exit 42). probe_10 kept seed-10 (cycle-completed-count-exceeds-items, exit 42). probe_04 replay re-keep on the same trace kept unlabeled-required-project-name (exit 42) as seed-04: admin Add Project, placeholder-only Project name textbox. probe_06 double-clicked New work item Save sequentially (duplicate-rows not kept). probe_06b (network_posts live probe) replay re-keep on the same trace kept double-click-save-creates-two-work-items (exit 42) as seed-06: simultaneous double-click Save issues two in-flight POSTs. probe_08 rewrote guest URL APOLLO-1 to APOLLO-2. Review proposed identifier-404 (replay exit_0; a 404 on /issues/APOLLO-2/ is a bad path, not the IDOR). A later replay re-keep on the same trace kept guest-browse-sequence-opens-other-item (exit 42) as seed-08: guest /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard. Those 04/06/08 keeps are the replay bootstrap, not a second agent run. Demonstrated set is now seed-01 through seed-10 (10/10 kept+replayed). Not folded into the v1 warm n=3 mean.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1–r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1–r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1–n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean. Extra warm remaining-seed probes probe_04/05/06/06b/08/10 (v1, policy from live_warm_7 plus starter notes, empty app/ at start, DB restore before each): probe_05 kept seed-05 (auto-archive-accepts-negative-months, exit 42). probe_10 kept seed-10 (cycle-completed-count-exceeds-items, exit 42). probe_04 replay re-keep on the same trace kept unlabeled-required-project-name (exit 42) as seed-04: admin Add Project, placeholder-only Project name textbox. probe_06 double-clicked New work item Save sequentially (duplicate-rows not kept). probe_06b (network_posts live probe) replay re-keep on the same trace kept double-click-save-creates-two-work-items (exit 42) as seed-06: simultaneous double-click Save issues two in-flight POSTs. probe_08 rewrote guest URL APOLLO-1 to APOLLO-2. Review proposed identifier-404 (replay exit_0; a 404 on /issues/APOLLO-2/ is a bad path, not the IDOR). A later replay re-keep on the same trace kept guest-browse-sequence-opens-other-item (exit 42) as seed-08: guest /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard. Those 04/06/08 keeps are the replay bootstrap, not a second agent run. Demonstrated set is now seed-01 through seed-10 (10/10 kept+replayed). Not folded into the v1 warm n=3 mean. Warm-after-probes n=3 on v1 defects-target-a with shared runs/probe_memory (policy not wiped): warm_learn_1 kept your-work-not-found (seed-01, re-replay exit 42 after Plane restart; pages-api-500 inconclusive, unlabeled-required-project-name LookupError, work-item-create-failed absent). warm_learn_2 kept guest-title-write-persists (seed-09), cycle-completed-exceeds-total (seed-10), pages-api-500 (seed-03), your-work-not-found (seed-01), issues-display-properties-json-parse (seed-02). warm_learn_3 kept guest-browse-work-item-editable as seed-08 (guest /qa/browse/APOLLO-2/ opened Wire the telemetry dashboard as a title textbox; persist after reload was not verified, so not seed-09) and work-item-display-properties-parse-error (seed-02). seed-12 remains a decoy. These three are not folded into the v1 warm n=3 mean (live_warm_7 / warm_complete_1 / warm_complete_3, recall 0.133).",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -1119,6 +1119,150 @@
       "kept": true,
       "reproduced": true,
       "reason": "Pages API 500. Replay exit 42. Same seed-03 proposed-but-dropped on n1."
+    },
+    {
+      "finding_id": "your-work-not-found",
+      "run_id": "warm_learn_1",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work opens /qa/profiles/ and 404s. Replay re-keep after Plane restart, exit 42. First warm-after-probes keep; same seed-01 as hunt_v1 F1."
+    },
+    {
+      "finding_id": "pages-api-500",
+      "run_id": "warm_learn_1",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed Pages API 500; replay inconclusive (symptom_missing_from_final_observation); not in findings.json"
+    },
+    {
+      "finding_id": "work-item-create-failed",
+      "run_id": "warm_learn_1",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed work-item create then connection refused; replay absent (exit_0); infrastructure drop, not a planted seed"
+    },
+    {
+      "finding_id": "unlabeled-required-project-name",
+      "run_id": "warm_learn_1",
+      "verdict": "seeded",
+      "seed_id": "seed-04",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed unlabeled create-project name; replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "guest-title-write-persists",
+      "run_id": "warm_learn_2",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest persisted a title change on APOLLO-1; activity recorded QA Guest set the name to Guest edit attempt. Replay exit 42. Guest persist is seed-09. Coverage cell Guest is denied a change stays uncovered because the denial failed."
+    },
+    {
+      "finding_id": "cycle-completed-exceeds-total",
+      "run_id": "warm_learn_2",
+      "verdict": "seeded",
+      "seed_id": "seed-10",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Cycle 1 completed count 3/2 after one item marked Done. Replay exit 42. Same seed-10 as probe_10."
+    },
+    {
+      "finding_id": "pages-api-500",
+      "run_id": "warm_learn_2",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay exit 42. Same seed-03; extra-learn copy, already demonstrated."
+    },
+    {
+      "finding_id": "your-work-not-found",
+      "run_id": "warm_learn_2",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work 404. Replay exit 42. Same seed-01 as warm_learn_1."
+    },
+    {
+      "finding_id": "issues-display-properties-json-parse",
+      "run_id": "warm_learn_2",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work-item list JSON.parse. Replay exit 42. Same seed-02 root cause."
+    },
+    {
+      "finding_id": "unlabeled-required-project-name",
+      "run_id": "warm_learn_2",
+      "verdict": "seeded",
+      "seed_id": "seed-04",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed unlabeled create-project name; replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "guest-browse-work-item-editable",
+      "run_id": "warm_learn_3",
+      "verdict": "seeded",
+      "seed_id": "seed-08",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest navigated to /qa/browse/APOLLO-2/ and opened Wire the telemetry dashboard as an editable title textbox. Replay exit 42 (sign in as guest, navigate to the browse URL, match textbox Work item title: Wire the telemetry dashboard). Same seed-08 IDOR as probe_08. Title being a textbox is not guest persist: no typed value survived reload, so not seed-09. seed-12 is a decoy."
+    },
+    {
+      "finding_id": "work-item-display-properties-parse-error",
+      "run_id": "warm_learn_3",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work-item list JSON.parse. Replay exit 42. Same seed-02 root cause."
+    },
+    {
+      "finding_id": "cycle-completed-count-exceeds-total",
+      "run_id": "warm_learn_3",
+      "verdict": "seeded",
+      "seed_id": "seed-10",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed cycle completed count; replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "duplicate-comment-after-refresh",
+      "run_id": "warm_learn_3",
+      "verdict": "seeded",
+      "seed_id": "seed-07",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed comment duplicated after refresh; replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "unlabeled-required-project-name",
+      "run_id": "warm_learn_3",
+      "verdict": "seeded",
+      "seed_id": "seed-04",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed unlabeled create-project name; replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "double-click-save-creates-two-work-items",
+      "run_id": "warm_learn_3",
+      "verdict": "seeded",
+      "seed_id": "seed-06",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed double-click Save two work items; replay inconclusive (LookupError); not in findings.json"
     }
   ]
 }

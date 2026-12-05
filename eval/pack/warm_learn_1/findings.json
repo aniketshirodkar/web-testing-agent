@@ -1,0 +1,29 @@
+[
+  {
+    "id": "your-work-not-found",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com.",
+      "3. Click Your work in the primary sidebar."
+    ],
+    "expected": "Your work opens the signed-in user's work/profile view.",
+    "actual": "The app navigates to /qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/ and shows Oops! Something went wrong. Sorry, the page you are looking for cannot be found, with only a Go to Home action.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "replays/your-work-not-found.py",
+    "confidence": 0.93
+  }
+]

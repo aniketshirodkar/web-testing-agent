@@ -40,6 +40,11 @@ class PackTest(unittest.TestCase):
         self.assertTrue((PACK / "probe_08" / "replays" / "guest-browse-sequence-opens-other-item.py").is_file())
         self.assertTrue((PACK / "probe_08" / "shots" / "018.png").is_file())
         self.assertTrue((PACK / "probe_10" / "findings.json").is_file())
+        self.assertTrue((PACK / "warm_learn_1" / "findings.json").is_file())
+        self.assertTrue((PACK / "warm_learn_2" / "findings.json").is_file())
+        self.assertTrue((PACK / "warm_learn_3" / "findings.json").is_file())
+        self.assertTrue((PACK / "warm_learn_2" / "replays" / "guest-title-write-persists.py").is_file())
+        self.assertTrue((PACK / "warm_learn_3" / "replays" / "guest-browse-work-item-editable.py").is_file())
         self.assertTrue((PACK / "twenty_policy_3" / "run.json").is_file())
         self.assertTrue((PACK / "twenty_policy_3" / "summary.md").is_file())
 

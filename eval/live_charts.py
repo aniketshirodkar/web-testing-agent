@@ -50,6 +50,7 @@ SERIES_LABELS = {
     "cold_hunt": "cold hunt",
     "v2_warm_memory": "v2 warm-with-memory",
     "warm_probes": "warm remaining-seed probes",
+    "warm_after_probes": "warm-after-probes",
 }
 
 # Scored runs from eval/live_results.md and matching pack/*/run.json
@@ -87,6 +88,10 @@ SCORED_RUNS = (
     {"run_id": "probe_08", "config": "warm_probe", "cost": 0.57170205, "journeys_completed": 0, "kept": 3, "series": "warm_probes", "order": 4},
     {"run_id": "probe_10", "config": "warm_probe", "cost": 0.63212645, "journeys_completed": 0, "kept": 4, "series": "warm_probes", "order": 5},
     {"run_id": "probe_06b", "config": "warm_probe", "cost": 0.63282240, "journeys_completed": 0, "kept": 4, "series": "warm_probes", "order": 6},
+    # Warm-after-probes n=3. Shared probe_memory. Not folded into v1 warm n=3.
+    {"run_id": "warm_learn_1", "config": "warm_learn", "cost": 1.00803430, "journeys_completed": 1, "kept": 1, "series": "warm_after_probes", "order": 1},
+    {"run_id": "warm_learn_2", "config": "warm_learn", "cost": 2.28087165, "journeys_completed": 4, "kept": 5, "series": "warm_after_probes", "order": 2},
+    {"run_id": "warm_learn_3", "config": "warm_learn", "cost": 1.54614255, "journeys_completed": 4, "kept": 2, "series": "warm_after_probes", "order": 3},
 )
 
 # Read from runs/warm_complete_1 when that tree is present; otherwise these values.
