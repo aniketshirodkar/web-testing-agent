@@ -927,6 +927,64 @@ class LoopTests(unittest.TestCase):
         self.assertIn("back", adversarial[1]["observation"]["driver_error"])
         self.assertEqual(adversarial[-1]["outcome"], "phase_done")
 
+    def test_review_reserve_skips_adversarial_when_steps_run_out(self):
+        model = FakeModel(
+            [
+                {"type": "none", "target": "", "value": "", "intent": "plan"},
+                {"type": "none", "target": "", "value": "", "intent": "explore"},
+                {"type": "navigate", "target": "http://localhost:8080/qa/", "value": "", "intent": "member"},
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+                {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
+                {"type": "none", "target": "", "value": "", "intent": "journey done"},
+                {"type": "none", "target": "", "value": "", "intent": "review"},
+                {"type": "none", "target": "", "value": "", "intent": "report"},
+            ]
+        )
+        result = run(
+            BRIEF,
+            ["Sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            max_steps=8,
+        )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.stop_reason, "completed")
+        self.assertEqual([row["phase"] for row in rows][-2:], ["review", "report"])
+        self.assertTrue(any(row["phase"] == "review" for row in rows))
+        self.assertFalse(any(row["phase"] == "adversarial" for row in rows))
+
+    @patch("agent.loop.runner.ADVERSARIAL_STEP_CAP", 2)
+    def test_adversarial_step_cap_advances_to_review(self):
+        model = FakeModel(
+            [
+                {"type": "none", "target": "", "value": "", "intent": "plan"},
+                {"type": "none", "target": "", "value": "", "intent": "explore"},
+                {"type": "navigate", "target": "http://localhost:8080/qa/", "value": "", "intent": "member"},
+                {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
+                {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
+                {"type": "none", "target": "", "value": "", "intent": "journey done"},
+                {"type": "refresh", "target": "", "value": "", "intent": "refresh"},
+                {"type": "click", "target": "Projects", "value": "", "intent": "not a double save"},
+                {"type": "none", "target": "", "value": "", "intent": "review after cap"},
+                {"type": "none", "target": "", "value": "", "intent": "report"},
+            ]
+        )
+        result = run(
+            BRIEF,
+            ["Sign in"],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+        )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.stop_reason, "completed")
+        self.assertEqual(sum(1 for row in rows if row["phase"] == "adversarial"), 2)
+        self.assertIn("review", [row["phase"] for row in rows])
+        self.assertIn("report", [row["phase"] for row in rows])
+
 
 class PageBrowser:
     def __init__(self):

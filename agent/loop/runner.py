@@ -37,6 +37,9 @@ from agent.loop.trace import TraceWriter
 DEFAULT_MAX_STEPS = 40
 # Higher than the test default. Budget and the 40 minute cap still bind.
 REAL_RUN_MAX_STEPS = 200
+# hunt_remaining_1 spent 90 adversarial steps, hit max_steps, and never reviewed.
+REVIEW_RESERVE_STEPS = 2
+ADVERSARIAL_STEP_CAP = 24
 
 ACTION_PHASES = ("plan", "explore", "journey", "adversarial")
 _KNOWN_ROLES = ("admin", "member", "guest")
@@ -228,6 +231,21 @@ def run(
             if clock() - started >= time_cap:
                 stop_reason = "time_cap"
                 break
+            if (
+                phase in ("journey", "adversarial")
+                and (max_steps - step_count) <= REVIEW_RESERVE_STEPS
+                and any(item not in ACTION_PHASES for item in phases[phase_index:])
+            ):
+                while phase_index < len(phases) and phases[phase_index] in ACTION_PHASES:
+                    phase_index += 1
+                continue
+            if (
+                phase == "adversarial"
+                and sum(1 for row in history if row.get("phase") == "adversarial")
+                >= ADVERSARIAL_STEP_CAP
+            ):
+                phase_index += 1
+                continue
             purpose = _purpose(phase)
             messages = _messages(
                 purpose, phase, brief, journeys, history, memory_text
