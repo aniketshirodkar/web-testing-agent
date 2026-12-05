@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import json
+import os
 import re
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -40,6 +43,27 @@ JOURNEYS = (
 EXIT_OK = 0
 EXIT_FAIL = 1
 EXIT_NO_KEY = 2
+
+
+def source_commit() -> str:
+    """Commit of the tester code. The image has no .git, so Docker passes WTA_GIT_COMMIT."""
+    if os.environ.get("WTA_GIT_COMMIT"):
+        return os.environ["WTA_GIT_COMMIT"]
+    try:
+        done = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def stamp_run(out_path: Path, **fields) -> None:
+    path = Path(out_path) / "run.json"
+    if not path.exists():
+        return
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.update(fields)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def default_memory_dir(out: Path) -> Path:
@@ -195,9 +219,10 @@ def execute(
         session.screenshot_secrets = tuple(passwords(account_brief).values())
     trace_path = str(out_path / "trace.jsonl")
     summary_path = str(out_path / "summary.md")
+    commit = source_commit()
     try:
         session.start("member")
-        return _call_runner(
+        result = _call_runner(
             loop_run if runner is None else runner,
             brief=brief,
             journeys=journeys,
@@ -217,6 +242,9 @@ def execute(
         )
     finally:
         session.stop()
+        stamp_run(out_path, mode=mode, target=target, git_commit=commit,
+                  memory_dir=str(getattr(store, "root", "")) if use_memory else "")
+    return result
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

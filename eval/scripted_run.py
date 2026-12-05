@@ -11,7 +11,7 @@ from agent.credentials import account_rows, passwords, redact
 from agent.loop.coverage import covered_journeys
 from agent.loop.shape import blank_model_call, trace_step, BUDGET_CAP_USD, TIME_CAP_S
 from agent.loop.trace import TraceWriter
-from agent.run import BRIEF_PATH, JOURNEYS
+from agent.run import BRIEF_PATH, JOURNEYS, source_commit
 from baselines.scripted.crawl import _crawl_rendered
 
 
@@ -63,7 +63,8 @@ def execute(dest, url):
     covered = covered_journeys(JOURNEYS, history, url, brief)
     metadata = dict(run_id=dest.name, cost=0, seconds=time.monotonic() - started, pages_visited=pages,
                     journeys_defined=JOURNEYS, journeys_completed=covered, budget_usd=BUDGET_CAP_USD,
-                    time_cap_s=TIME_CAP_S, stop_reason="completed")
+                    time_cap_s=TIME_CAP_S, stop_reason="completed", mode="scripted",
+                    git_commit=source_commit())
     for name, data in (("findings", findings), ("run", metadata)):
         (dest / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n")
     titles = [f"- {f['severity']}: {f['title']}" for f in findings[:5]]
