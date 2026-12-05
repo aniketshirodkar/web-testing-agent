@@ -1,0 +1,98 @@
+[
+  {
+    "id": "your-work-not-found",
+    "title": "Your work sidebar link shows a not-found error",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com with the workspace member password and click Go to workspace",
+      "3. In the main sidebar, click Your work"
+    ],
+    "expected": "Your work opens the signed-in member's profile/work page.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and shows Oops! Something went wrong. Sorry, the page you are looking for cannot be found.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png",
+        "shots/017.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7,
+        18
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "apollo-pages-500",
+    "title": "Apollo Pages API returns HTTP 500",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com with the workspace member password and click Go to workspace",
+      "3. Open the Apollo project",
+      "4. Open Pages"
+    ],
+    "expected": "Pages loads without server errors, showing existing pages or a true empty state.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ fails twice with 500 Internal Server Error while the Pages screen shows the empty-state marketing copy.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        12
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3,4],\"field\":\"failed_requests\",\"contains\":\"http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "work-item-display-properties-json",
+    "title": "Work items page throws JSON parse error for display properties",
+    "severity": "minor",
+    "category": "console-error",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as admin@example.com with the workspace admin password and click Go to workspace",
+      "3. Open Apollo Work items"
+    ],
+    "expected": "The work items list loads with no console errors.",
+    "actual": "The list still renders, but the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appears for the member on this page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/016.png",
+        "shots/047.png",
+        "shots/057.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        17,
+        49,
+        59
+      ]
+    },
+    "replay_script": "{\"steps\":[1,2,3],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.86
+  }
+]

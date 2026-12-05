@@ -32,6 +32,7 @@ RUN_IDS = (
     "hunt_v1",
     "hunt_surfaces_2",
     "hunt_remaining_1",
+    "hunt_remaining_2",
     "naive_r1",
     "naive_r2",
     "naive_r3",

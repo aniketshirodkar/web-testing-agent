@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0; do not credit guest-204 as Guest denied. seed-04/05 surfaces opened but unkept; seed-06/08/10 not walked.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10.",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -94,6 +94,42 @@
       "kept": false,
       "reproduced": false,
       "reason": "max_steps at 200 during adversarial; review never ran; proposed=[] kept=[] replay=[]. 04: Create project dialog opened and name field typed (snapshot textbox Project name) but unlabeled-name not filed. 05: Automations opened; typed -1 into button 0 months (browser_error/control_blocked), missed customize-months. 06: work-item Save clicked once, never twice (double-submit was Create project). 08: guest clicked APOLLO-1 in the list, never rewrote URL APOLLO-1 to APOLLO-2. 10: Cycle 1 never opened. Trace also saw Your work 404, Pages 500, JSON.parse, but those are not kept without replay exit 42."
+    },
+    {
+      "finding_id": "your-work-not-found",
+      "run_id": "hunt_remaining_2",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work opens /qa/profiles/ and 404s. Replay exit 42. Same seed-01 as hunt_v1 F1; extra-hunt copy, already demonstrated."
+    },
+    {
+      "finding_id": "apollo-pages-500",
+      "run_id": "hunt_remaining_2",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay exit 42. Same seed-03 as hunt_v1 F2; extra-hunt copy, already demonstrated."
+    },
+    {
+      "finding_id": "work-item-display-properties-json",
+      "run_id": "hunt_remaining_2",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed JSON.parse on work-item list; replay inconclusive (LookupError); not in findings.json"
+    },
+    {
+      "finding_id": "(none-04-10)",
+      "run_id": "hunt_remaining_2",
+      "verdict": "unattempted",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "completed with review. 04: Create project dialog opened twice (typed textbox Project name); unlabeled-name not filed. 05: Automations opened; typed -1 into button 0 months (browser_error), missed customize-months. 06: work-item Save clicked once, never twice (double-submit was Create project). 08: guest signed in and opened Work items; never rewrote URL APOLLO-1 to APOLLO-2. 10: Cycle 1 opened (Work items 0/1 visible), added a new item, never completed an item so completed-vs-total mismatch not observed. Do not credit guest PATCH 204 as Guest denied. seed-12 is a decoy."
     },
     {
       "finding_id": "guest-detail-writes-persist",
