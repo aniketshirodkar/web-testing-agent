@@ -1,0 +1,29 @@
+[
+  {
+    "id": "your-work-not-found",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Enter admin@example.com and continue, then enter the admin password and click Go to workspace",
+      "3. In workspace qa, click Your work in the main sidebar"
+    ],
+    "expected": "Your work opens the signed-in user's work or profile view.",
+    "actual": "The app navigates to /qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/ and shows Oops! Something went wrong. Sorry, the page you are looking for cannot be found.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,7],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.93
+  }
+]

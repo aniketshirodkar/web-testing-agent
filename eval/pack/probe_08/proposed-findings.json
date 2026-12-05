@@ -1,0 +1,111 @@
+[
+  {
+    "id": "guest-title-write-persists",
+    "title": "Guest can save a work item title change",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 while signed out.",
+      "2. Sign in as guest@example.com (email, Continue, password, Go to workspace).",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "4. Open APOLLO-3 via /qa/browse/APOLLO-3/.",
+      "5. Change Work item title to Guest edit attempt.",
+      "6. Refresh the work item page."
+    ],
+    "expected": "A project guest cannot save a title, description, or state change. After reload the original title Review guest access rules remains and activity does not record a guest edit.",
+    "actual": "The detail view exposes an editable title (and enabled State/Priority controls, unlike the disabled list). Typing auto-saves. After refresh the title is Guest edit attempt, status shows Saved, activity reads QA Guest set the name to Guest edit attempt, and the issues list also shows the new title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/010.png",
+        "shots/011.png",
+        "shots/012.png",
+        "shots/020.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        11,
+        12,
+        13,
+        14,
+        26
+      ]
+    },
+    "replay_script": "{\"steps\":[3,4,5,6,7,10,11,12,13,14],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest edit attempt\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "issue-identifier-url-404",
+    "title": "Project issues URL with work-item identifier 404s and can show Not Authorized",
+    "severity": "major",
+    "category": "functional",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 while signed out.",
+      "2. Sign in as guest@example.com with next_path /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/APOLLO-2/.",
+      "3. After landing, open the same /issues/APOLLO-2/ URL again while signed in.",
+      "4. Open /qa/browse/APOLLO-2/ for comparison."
+    ],
+    "expected": "APOLLO-2 exists and is visible to the guest on the issues list and at /qa/browse/APOLLO-2/. A signed-in guest should see that work item, not a workspace membership error or a missing-item page.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/APOLLO-2/meta/ returns 404. After login the next_path page shows Not Authorized! You're not a member of this workspace. The same URL later shows Work item does not exist. /qa/browse/APOLLO-2/ opens Wire the telemetry dashboard.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png",
+        "shots/007.png",
+        "shots/013.png",
+        "shots/018.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/APOLLO-2/meta/', 'status': 404}"
+      ],
+      "trace_step_ids": [
+        3,
+        7,
+        8,
+        16,
+        17
+      ]
+    },
+    "replay_script": "{\"steps\":[3,4,5,6,7],\"field\":\"failed_requests\",\"contains\":\"issues/APOLLO-2/meta/\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "title": "Work items list throws JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 while signed out.",
+      "2. Sign in as guest@example.com.",
+      "3. Open /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/."
+    ],
+    "expected": "The work items list loads without console errors.",
+    "actual": "Console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appears for the admin on this list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/009.png",
+        "shots/020.png",
+        "shots/027.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        11,
+        26,
+        33
+      ]
+    },
+    "replay_script": "{\"steps\":[3,4,5,6,7,10,11],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.86
+  }
+]

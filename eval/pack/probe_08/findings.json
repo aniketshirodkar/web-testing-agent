@@ -1,0 +1,72 @@
+[
+  {
+    "id": "guest-title-write-persists",
+    "title": "Guest can save a work item title change",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 while signed out.",
+      "2. Sign in as guest@example.com (email, Continue, password, Go to workspace).",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "4. Open APOLLO-3 via /qa/browse/APOLLO-3/.",
+      "5. Change Work item title to Guest edit attempt.",
+      "6. Refresh the work item page."
+    ],
+    "expected": "A project guest cannot save a title, description, or state change. After reload the original title Review guest access rules remains and activity does not record a guest edit.",
+    "actual": "The detail view exposes an editable title (and enabled State/Priority controls, unlike the disabled list). Typing auto-saves. After refresh the title is Guest edit attempt, status shows Saved, activity reads QA Guest set the name to Guest edit attempt, and the issues list also shows the new title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/010.png",
+        "shots/011.png",
+        "shots/012.png",
+        "shots/020.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        11,
+        12,
+        13,
+        14,
+        26
+      ]
+    },
+    "replay_script": "replays/guest-title-write-persists.py",
+    "confidence": 0.96
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "title": "Work items list throws JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 while signed out.",
+      "2. Sign in as guest@example.com.",
+      "3. Open /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/."
+    ],
+    "expected": "The work items list loads without console errors.",
+    "actual": "Console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appears for the admin on this list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/009.png",
+        "shots/020.png",
+        "shots/027.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        11,
+        26,
+        33
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-json-error.py",
+    "confidence": 0.86
+  }
+]

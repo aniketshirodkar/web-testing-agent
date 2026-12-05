@@ -49,6 +49,11 @@ RUN_IDS = (
     "warm_v2_n1",
     "warm_v2_n2",
     "warm_v2_n3",
+    "probe_04",
+    "probe_05",
+    "probe_06",
+    "probe_08",
+    "probe_10",
 )
 RUN_TEXT_FILES = (
     "trace.jsonl",

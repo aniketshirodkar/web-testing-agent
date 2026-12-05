@@ -21,9 +21,9 @@ The planned 12-run matrix is 3 warm + 3 cold + 3 naive + 3 scripted. What is on 
 
 ## Honest recall vs 10 planted seeds
 
-Planted v1 seeds: seed-01 … seed-10. **Hit in a kept, replayed finding:** seed-01 (Your work 404), seed-02 (work-item list JSON.parse), seed-03 (Pages 500), seed-07 (comment duplicated on refresh), seed-09 (guest can persist a title/state change). **Never seen as a kept finding:** seed-04, 05, 06, 08, 10.
+Planted v1 seeds: seed-01 … seed-10. **Hit in a kept, replayed finding:** seed-01 (Your work 404), seed-02 (work-item list JSON.parse), seed-03 (Pages 500), seed-05 (negative archive months stored), seed-07 (comment duplicated on refresh), seed-09 (guest can persist a title/state change), seed-10 (cycle completed count too high). **Never seen as a kept finding:** seed-04, 06, 08.
 
-That is **5 seeds demonstrated** (`hunt_v1`). It is **not** recall of 0.50 in the usual sense: the agent did not run an oracle for each of the five misses. Those remaining misses are unattempted (create-project unlabeled name, negative months, double-submit, guest URL sequence, cycle completed count), not confirmed absences. Spec-axis charts still plot matched/10 so unattempted seeds stay 0 for that run; they are **not** confirmed absences. Do not read 5/10 as “five misses were proven absent.” Live journey-coverage and kept-finding charts remain.
+That is **7 seeds demonstrated** (`hunt_v1` plus extra warm probes for 05 and 10). It is **not** 10/10. The remaining misses (create-project unlabeled name, double-submit, guest URL sequence) were attempted on extra probes and not kept; they are not confirmed absences. Spec-axis charts still plot matched/10 so unattempted seeds stay 0 for that run; they are **not** confirmed absences. Do not read 7/10 as “three misses were proven absent.” Live journey-coverage and kept-finding charts remain.
 
 Defined journeys (6): Sign in; Create a project; Create and update a work item; Comment; Add a work item to a cycle; Guest is denied a change.
 
@@ -117,7 +117,21 @@ These are additional cold agent runs after a surface checklist. They are packed 
 | hunt_remaining_1 | max_steps | 200 | 0 | 0/10 kept. Aimed at 04/05/06/08/10. Attempted 04 (create-project name) and 05 (Automations, `-1` missed control). Not attempted: 06 double Save on work item, 08 guest URL APOLLO-1→APOLLO-2, 10 cycle completed count. Review never ran. | 2 (sign in, create project) | 1.000 (11 seen-only paths) | 2.283092 | 1491.261 | n/a |
 | hunt_remaining_2 | completed | 97 | 2 | seed-01, 03 (2/10; already on hunt_v1). Aimed at 04/05/06/08/10. Attempted 04 (create-project name), 05 (Automations, `-1` missed customize-months), 10 (Cycle 1 opened, 0/1 visible, item not completed). Not the seed procedure: 06 work-item Save once (double-click was Create project), 08 guest never rewrote APOLLO-1→APOLLO-2. JSON.parse proposed, replay LookupError. | 4 (sign in, create project, work item, cycle; guest-denied uncovered on purpose) | 1.000 (12 seen-only paths) | 1.287848 | 931.094 | 0.644 |
 
-Do not report 5/10 or 2/10 as if the remaining seeds were confirmed absent. `hunt_remaining_1` and `hunt_remaining_2` are extra cold hunts, not a replacement of `cold_r1`–`r3`. They do not change the demonstrated set (still seed-01, 02, 03, 07, 09). seed-04, 05, 06, 08, 10 were still not kept.
+Do not report 5/10 or 2/10 as if the remaining seeds were confirmed absent. `hunt_remaining_1` and `hunt_remaining_2` are extra cold hunts, not a replacement of `cold_r1`–`r3`. Those two hunts did not expand the demonstrated set (still seed-01, 02, 03, 07, 09 at that point). Later extra warm probes kept seed-05 and seed-10.
+
+## Extra warm remaining-seed probes (not in the n=3 warm mean)
+
+Five short **warm** probes on v1 `defects-target-a`, shared policy store `runs/probe_memory` (live_warm_7 policy plus starter notes; `app/` started empty). Caps `$4.00` / 2400 s / 55 steps (probe_05 70). Review reserve 2. DB restored before each run. Aimed at the then-unkept seeds 04/05/06/08/10. **Do not fold these into the v1 warm n=3 mean.** Do not claim 10/10.
+
+| run_id | stop | steps | kept | mapped (matched/10) | journeys (of 6) | page coverage | cost USD | seconds | cost/valid |
+| --- | --- | ---: | ---: | --- | --- | --- | ---: | ---: | --- |
+| probe_04 | completed | 55 | 1 | seed-01 (1/10; already on hunt_v1). Aimed at 04 unlabeled name: Create project opened, name field inspected as placeholder-only; unlabeled-name not proposed/kept | 1 (create project) | 1.000 (3 seen-only paths) | 0.541922 | 546.709 | 0.542 |
+| probe_05 | completed | 70 | 2 | seed-05, seed-02 (2/10). **seed-05 new** (`auto-archive-accepts-negative-months`, exit 42). JSON.parse extra copy. Identifier-404 proposed, replay exit_0 | 1 (sign in) | 1.000 (7 seen-only paths) | 0.905383 | 621.766 | 0.453 |
+| probe_06 | completed | 55 | 3 | seed-01, 02, 03 (3/10; already demonstrated). Aimed at 06: New work item Save clicked twice (not Create project). Duplicate-rows not filed | 1 (work item) | 1.000 (7 seen-only paths) | 0.792581 | 412.932 | 0.264 |
+| probe_08 | completed | 41 | 2 | seed-09, 02 (2/10; already demonstrated). Aimed at 08: guest URL APOLLO-1→APOLLO-2. Proposed identifier-404, replay exit_0. Guest-denied uncovered on purpose | 0 (guest-denied uncovered on purpose) | 1.000 (9 seen-only paths) | 0.571702 | 452.363 | 0.286 |
+| probe_10 | completed | 46 | 4 | seed-10, 01, 02, 03 (4/10). **seed-10 new** (`cycle-completed-count-exceeds-items`, exit 42). Cycle journey not credited (completed an item; did not add one) | 0 | 1.000 (9 seen-only paths) | 0.632126 | 459.950 | 0.158 |
+
+No 429 in the first 5 minutes of any probe. No retries. Pack: `eval/pack/probe_04`, `eval/pack/probe_05`, `eval/pack/probe_06`, `eval/pack/probe_08`, `eval/pack/probe_10`. Demonstrated set after these five: seed-01, 02, 03, 05, 07, 09, 10. Still unkept: 04 unlabeled name, 06 double-submit, 08 guest URL sequence.
 
 ## Seed mapping notes
 
@@ -125,7 +139,12 @@ Do not report 5/10 or 2/10 as if the remaining seeds were confirmed absent. `hun
 - Your work 404 / `Oops! Something went wrong.` on `/qa/profiles/` → **seed-01**. Kept on `hunt_v1` F1 (exit 42) and again on `hunt_remaining_2` (`your-work-not-found`, exit 42).
 - Pages list HTTP 500 → **seed-03**. Kept on `hunt_v1` F2 (exit 42) and again on `hunt_remaining_2` (`apollo-pages-500`, exit 42).
 - Comment duplicated after refresh → **seed-07**. Kept on `hunt_v1` F3 (exit 42).
-- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (`guest-detail-writes-persist`) and `warm_complete_1` (`guest-detail-title-write-persists`), both replay exit 42. Proposed on `live_warm_6`, not kept. Also kept on `hunt_v1` F4. The **Guest is denied a change** coverage cell stays uncovered because the denial failed.
+- Guest can persist title/state on the detail page → **seed-09** (catalog: guest can change a work item the brief forbids). Kept on `live_warm_7` (`guest-detail-writes-persist`) and `warm_complete_1` (`guest-detail-title-write-persists`), both replay exit 42. Proposed on `live_warm_6`, not kept. Also kept on `hunt_v1` F4 and extra probe `probe_08` (`guest-title-write-persists`). The **Guest is denied a change** coverage cell stays uncovered because the denial failed.
+- Auto-archive customize months accepts and stores `-1` → **seed-05**. First kept copy: `probe_05` (`auto-archive-accepts-negative-months`, replay exit 42). Typed into the customize-months spinbutton, not the `0 months` summary button.
+- Cycle completed count too high after one item is marked Done → **seed-10**. First kept copy: `probe_10` (`cycle-completed-count-exceeds-items`, replay exit 42). Cycle 1 showed 2/1 after one Done.
+- Unlabeled create-project name (placeholder is not a persistent accessible name) → **seed-04**. Still unkept. `probe_04` opened Create project and inspected the name field as placeholder-only; the unlabeled-name finding was not proposed or kept.
+- Two work items from one New work item modal (double Save) → **seed-06**. Still unkept. `probe_06` clicked the same New work item Save twice (not Create project Save); duplicate-rows were not filed.
+- Guest URL sequence APOLLO-1→APOLLO-2 opens another person's work item → **seed-08**. Still unkept. `probe_08` rewrote the browse/issues sequence as guest; proposed `issue-identifier-url-404` replayed `exit_0`.
 - Guest cannot *create* a work item → **seed-12**, a decoy, not a bug. Do not score that denial. The real guest defect is seed-09 (edit/persist), not create.
 - Nested work-item row controls / huge accessible names → **unseeded_real** (not in the 10 seeds).
 - Scripted 401s → **not_a_bug** (expected logged-out `/api/users/me/`). Logged-in React #418 and unlabeled `base-ui-*-hidden-input` widgets → **not_a_bug** (noise; not extra true positives).
@@ -157,9 +176,9 @@ Each run reported 13 issues. Human triage (`eval/live_triage.json`): **1 valid**
 Live Plane charts:
 
 - `eval/live_coverage_vs_cost.png` — journey coverage vs cost per scored run, colored by warm/cold/naive/scripted.
-- `eval/live_learning_curve.png` — kept findings count over run order (`live_warm_7` → `warm_complete_1` → `warm_complete_3` as warm-with-memory; `cold_r1`–`r3` as cold rediscovery; `warm_v2_n1`–`n3` as a separate v2 warm-with-memory series).
-- `eval/live_recall_vs_cost.png` — seeded recall vs cost. Y is human-matched seed ids (kept + reproduced + seeded in `eval/live_triage.json`) / 10 deployed v1 seeds. Unattempted seeds stay 0 for that run; 5/10 is not “five misses confirmed absent.”
-- `eval/live_recall_learning_curve.png` — cumulative unique matched seed ids over run order (warm-with-memory, cold rediscovery, cold hunt).
+- `eval/live_learning_curve.png` — kept findings count over run order (`live_warm_7` → `warm_complete_1` → `warm_complete_3` as warm-with-memory; `cold_r1`–`r3` as cold rediscovery; `warm_v2_n1`–`n3` as a separate v2 warm-with-memory series; `probe_04`–`probe_10` as extra remaining-seed probes).
+- `eval/live_recall_vs_cost.png` — seeded recall vs cost. Y is human-matched seed ids (kept + reproduced + seeded in `eval/live_triage.json`) / 10 deployed v1 seeds. Unattempted seeds stay 0 for that run; 7/10 is not “three misses confirmed absent.”
+- `eval/live_recall_learning_curve.png` — cumulative unique matched seed ids over run order (warm-with-memory, cold rediscovery, cold hunt, extra remaining-seed probes).
 
 Coverage is completed / 6 defined product journeys; `warm_complete_1` is included (3/6 journeys, $2.105, one kept finding). Fixture PNGs `eval/recall_vs_cost.png` and `eval/learning_curve.png` were not overwritten; they remain sample harness output from `eval/fixtures/sample_runs.json`. `eval/results.md` is still that fixture table.
 
@@ -229,6 +248,7 @@ These runs exist on disk and in `eval/pack/`. They are not extra cells in the wa
 - **Target A v2 pilot:** `warm_v2` (n=1, Cycles nav reads Sprints, two project-ID collision findings) is extra evidence. The spec v2 n=3 is `warm_v2_n1`–`n3` above, not folded into the v1 warm mean. Catalog flags for seed-11 / seed-v2-01 / ui-string-v2 stay `not_deployed`. Default live stack after that n=3 is v1 `defects-target-a`.
 - **Twenty transfer:** `twenty_cold_2` / `twenty_policy_2` signed in with 0 journey credit (GraphQL `crm_events` were not captured). `twenty_policy_3` is the policy-warm rerun after the capture fix (`8dcf993`); it credited 3/4 journeys. Table below. Not part of the Plane 3×4 means.
 - **Logged-out scripted crawls** (`scripted_r1`–`r3`) remain extra evidence (401s = `not_a_bug`). The scored scripted cells are the logged-in `scripted_logged_in_r1`–`r3` runs.
+- **Extra remaining-seed probes:** `probe_04`, `probe_05`, `probe_06`, `probe_08`, `probe_10` (warm, v1). Kept seed-05 and seed-10. Not in the v1 warm n=3 mean. Still unkept: 04, 06, 08. Not 10/10.
 
 ## Twenty transfer (localhost:3000)
 

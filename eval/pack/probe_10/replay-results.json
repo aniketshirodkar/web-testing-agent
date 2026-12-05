@@ -1,0 +1,22 @@
+[
+  {
+    "id": "cycle-completed-count-exceeds-items",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "pages-api-500",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "your-work-profile-not-found",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

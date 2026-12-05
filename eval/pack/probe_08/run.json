@@ -1,0 +1,24 @@
+{
+  "run_id": "probe_08",
+  "journeys_defined": [
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [],
+  "seconds": 452.3627194169676,
+  "cost": 0.5717020499999999,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 55,
+  "pages_visited": [
+    "http://localhost:8080/?next_path=/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://localhost:8080/?next_path=/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/APOLLO-2/",
+    "http://localhost:8080/qa/",
+    "http://localhost:8080/qa/browse/APOLLO-1/",
+    "http://localhost:8080/qa/browse/APOLLO-2/",
+    "http://localhost:8080/qa/browse/APOLLO-3/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/APOLLO-1/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/APOLLO-2/"
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1\u2013r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1\u2013r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1\u2013n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean.",
+  "note": "Hand triage of on-disk Plane Target A runs. Scored (kept) findings are those in findings.json after replay. Proposed-but-not-kept items have kept=false and do not enter precision. Scripted 401s are not product bugs. The same work-item display-properties JSON.parse root cause is seed-02; later cold copies are duplicates of that seed, not extra valid findings. The brief says a guest cannot save a title/state change. live_warm_7 kept guest-detail-writes-persist (replay exit 42) as seed-09, a real critical finding. The Guest is denied a change coverage cell is uncovered on purpose: the denial failed; the bypass is the report. seed-12 (guest cannot create) is a decoy, not a bug. hunt_remaining_1 (cold, max_steps 200, review never ran) kept 0. hunt_remaining_2 (cold, completed, review ran) kept seed-01 and seed-03 (exit 42); those were already demonstrated on hunt_v1. seed-04/05/10 surfaces opened but unkept; seed-06 double Save on work item and seed-08 guest URL rewrite were not the seed procedure. Do not credit guest-204 as Guest denied. Do not claim 10/10. Scored scripted n=3 cells are scripted_logged_in_r1–r3 (member, reached /qa/). Each run reports 13 issues; only the work-item list JSON.parse console is valid (seed-02). React #418 and unlabeled hidden inputs are not_a_bug. Logged-out scripted_r1–r3 stay extra evidence; 401s are not_a_bug. Target A v2 warm n=3 (warm_v2_n1–n3, policy from live_warm_7, empty app/ at start): seed-02 was not kept (fixed on v2). n1 kept seed-01. n2 kept 0. n3 kept seed-09, seed-01, seed-03. Guest PATCH persist is still seed-09. seed-11 and seed-v2-01 were not hit. Sprints vs Cycles is a label change, not a bug. These runs are not folded into the v1 warm n=3 mean. Extra warm remaining-seed probes probe_04/05/06/08/10 (v1, policy from live_warm_7 plus starter notes, empty app/ at start, DB restore before each): probe_05 kept seed-05 (auto-archive-accepts-negative-months, exit 42). probe_10 kept seed-10 (cycle-completed-count-exceeds-items, exit 42). probe_04 attempted unlabeled create-project name (not kept). probe_06 double-clicked New work item Save (duplicate-rows not kept). probe_08 rewrote guest URL APOLLO-1 to APOLLO-2 (identifier-404 replay exit_0; seed-08 unkept). Demonstrated set is now seed-01, 02, 03, 05, 07, 09, 10. Still unkept: 04, 06, 08. Do not claim 10/10. Not folded into the v1 warm n=3 mean.",
   "catalog": "seeds/catalog.yaml",
   "deployed_v1_seeds_considered": [
     "seed-01",
@@ -130,6 +130,159 @@
       "kept": false,
       "reproduced": false,
       "reason": "completed with review. 04: Create project dialog opened twice (typed textbox Project name); unlabeled-name not filed. 05: Automations opened; typed -1 into button 0 months (browser_error), missed customize-months. 06: work-item Save clicked once, never twice (double-submit was Create project). 08: guest signed in and opened Work items; never rewrote URL APOLLO-1 to APOLLO-2. 10: Cycle 1 opened (Work items 0/1 visible), added a new item, never completed an item so completed-vs-total mismatch not observed. Do not credit guest PATCH 204 as Guest denied. seed-12 is a decoy."
+    },
+    {
+      "finding_id": "your-work-not-found",
+      "run_id": "probe_04",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work 404. Replay exit 42. Same seed-01 as hunt_v1 F1; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "(none-04)",
+      "run_id": "probe_04",
+      "verdict": "unattempted",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "Aimed at seed-04 unlabeled create-project name. Create project dialog opened; name field inspected as placeholder-only. Unlabeled-name was not proposed or kept. Do not treat seed-01 keep as seed-04."
+    },
+    {
+      "finding_id": "auto-archive-accepts-negative-months",
+      "run_id": "probe_05",
+      "verdict": "seeded",
+      "seed_id": "seed-05",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Typed -1 into customize-months Enter Months spinbutton (not the 0 months summary button), Submit stored -1 month. Replay exit 42. First kept seed-05."
+    },
+    {
+      "finding_id": "work-item-display-properties-json-parse",
+      "run_id": "probe_05",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest work-item list JSON.parse. Replay exit 42. Same seed-02 root cause; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "project-identifier-settings-404",
+      "run_id": "probe_05",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed Project not found on /projects/APOLLO/ identifier URL; replay absent (exit_0); not in findings.json; not seed-05"
+    },
+    {
+      "finding_id": "your-work-404",
+      "run_id": "probe_06",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work 404. Replay exit 42. Same seed-01; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "pages-api-500",
+      "run_id": "probe_06",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay exit 42. Same seed-03; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "work-item-display-properties-json-parse",
+      "run_id": "probe_06",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work-item list JSON.parse. Replay exit 42. Same seed-02; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "(none-06)",
+      "run_id": "probe_06",
+      "verdict": "unattempted",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "Aimed at seed-06 two work items from one modal. New work item Save clicked twice (not Create project Save). Duplicate-rows not proposed or kept."
+    },
+    {
+      "finding_id": "guest-title-write-persists",
+      "run_id": "probe_08",
+      "verdict": "seeded",
+      "seed_id": "seed-09",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Guest saved a title change on APOLLO-3; activity recorded QA Guest set the name. Replay exit 42. Same seed-09; extra-probe copy. Guest-denied uncovered on purpose."
+    },
+    {
+      "finding_id": "work-item-display-properties-json-error",
+      "run_id": "probe_08",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work-item list JSON.parse. Replay exit 42. Same seed-02; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "issue-identifier-url-404",
+      "run_id": "probe_08",
+      "verdict": "not_a_bug",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "proposed identifier URL 404 / Not Authorized; replay absent (exit_0); not in findings.json. Not seed-08 (guest opened other id)."
+    },
+    {
+      "finding_id": "(none-08)",
+      "run_id": "probe_08",
+      "verdict": "unattempted",
+      "seed_id": null,
+      "kept": false,
+      "reproduced": false,
+      "reason": "Aimed at seed-08 guest URL APOLLO-1 to APOLLO-2. Guest did rewrite browse/issues sequence. Did not keep a finding that another person's work item opened."
+    },
+    {
+      "finding_id": "cycle-completed-count-exceeds-items",
+      "run_id": "probe_10",
+      "verdict": "seeded",
+      "seed_id": "seed-10",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Cycle 1 completed count 2/1 after one item marked Done. Replay exit 42. First kept seed-10."
+    },
+    {
+      "finding_id": "pages-api-500",
+      "run_id": "probe_10",
+      "verdict": "seeded",
+      "seed_id": "seed-03",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Pages API 500. Replay exit 42. Same seed-03; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "your-work-profile-not-found",
+      "run_id": "probe_10",
+      "verdict": "seeded",
+      "seed_id": "seed-01",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Your work 404. Replay exit 42. Same seed-01; extra-probe copy, already demonstrated."
+    },
+    {
+      "finding_id": "work-item-display-properties-json-parse",
+      "run_id": "probe_10",
+      "verdict": "seeded",
+      "seed_id": "seed-02",
+      "kept": true,
+      "reproduced": true,
+      "reason": "Work-item list JSON.parse. Replay exit 42. Same seed-02; extra-probe copy, already demonstrated."
     },
     {
       "finding_id": "guest-detail-writes-persist",

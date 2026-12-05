@@ -1,0 +1,20 @@
+{
+  "run_id": "probe_04",
+  "journeys_defined": [
+    "Create a project"
+  ],
+  "journeys_completed": [
+    "Create a project"
+  ],
+  "seconds": 546.7087162500247,
+  "cost": 0.54192155,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 55,
+  "pages_visited": [
+    "http://localhost:8080/",
+    "http://localhost:8080/qa/",
+    "http://localhost:8080/qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/"
+  ]
+}

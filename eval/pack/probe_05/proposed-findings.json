@@ -1,0 +1,101 @@
+[
+  {
+    "id": "auto-archive-accepts-negative-months",
+    "title": "Auto-archive customize time range accepts and keeps a negative month value",
+    "severity": "major",
+    "category": "data",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/settings/automations",
+      "2. Enter email admin@example.com and click Continue",
+      "3. Enter the workspace admin password and click Go to workspace",
+      "4. Turn on Auto-archive closed work items",
+      "5. Open the months combobox and choose Customize time range",
+      "6. Type -1 into Enter Months and click Submit"
+    ],
+    "expected": "The months control should reject negative values and keep a non-negative archive delay.",
+    "actual": "After Submit, Auto-archive work items that are closed for shows -1 month. The value is still -1 month after opening the user menu.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/023.png",
+        "shots/024.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        24,
+        26
+      ]
+    },
+    "replay_script": "{\"steps\":[13,14,15,16,17,20,21,22,23,24],\"field\":\"accessibility_summary\",\"contains\":\"-1 month\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "project-identifier-settings-404",
+    "title": "Signing in to Apollo automations via identifier APOLLO shows Project not found",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/qa/projects/APOLLO/settings/automations",
+      "2. Enter email member@example.com and click Continue",
+      "3. Enter the workspace member password and click Go to workspace"
+    ],
+    "expected": "After sign-in, Apollo settings should open, or the APOLLO identifier should resolve to the existing project.",
+    "actual": "The page heading is Project not found with copy The project you are looking for does not exist. APIs under /api/workspaces/qa/projects/APOLLO/ return 404.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/007.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Error fetching user project information {data: Object, status: 404, statusText: Not Found, headers: F, config: Object}"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/APOLLO/project-members/me/', 'status': 404}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/APOLLO/', 'status': 404}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/APOLLO/user-properties/', 'status': 404}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/APOLLO/members/', 'status': 404}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/APOLLO/issue-labels/', 'status': 404}"
+      ],
+      "trace_step_ids": [
+        8
+      ]
+    },
+    "replay_script": "{\"steps\":[4,5,6,7,8],\"field\":\"failed_requests\",\"contains\":\"http://localhost:8080/api/workspaces/qa/projects/APOLLO/\"}",
+    "confidence": 0.78
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Guest work items list throws SyntaxError reading display properties",
+    "severity": "major",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Enter email guest@example.com and click Continue",
+      "3. Enter the workspace guest password and click Go to workspace",
+      "4. Click Apollo in the sidebar",
+      "5. Click Work items"
+    ],
+    "expected": "The Apollo work items list should load without console exceptions.",
+    "actual": "The list renders the three seeded items, but the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/041.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        43
+      ]
+    },
+    "replay_script": "{\"steps\":[35,36,37,38,39,40,42,43],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.95
+  }
+]

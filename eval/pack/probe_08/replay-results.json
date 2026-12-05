@@ -1,0 +1,17 @@
+[
+  {
+    "id": "guest-title-write-persists",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "issue-identifier-url-404",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

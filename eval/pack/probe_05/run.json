@@ -1,0 +1,29 @@
+{
+  "run_id": "probe_05",
+  "journeys_defined": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle",
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [
+    "Sign in"
+  ],
+  "seconds": 621.7656194580486,
+  "cost": 0.90538285,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 70,
+  "pages_visited": [
+    "http://localhost:8080/",
+    "http://localhost:8080/?next_path=/qa/settings/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/automations/",
+    "http://localhost:8080/?next_path=/qa/settings/projects/APOLLO/automations/",
+    "http://localhost:8080/qa/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://localhost:8080/qa/settings/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/automations/",
+    "http://localhost:8080/qa/settings/projects/APOLLO/automations/"
+  ]
+}

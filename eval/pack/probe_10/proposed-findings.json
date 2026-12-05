@@ -1,0 +1,127 @@
+[
+  {
+    "id": "cycle-completed-count-exceeds-items",
+    "title": "Cycle 1 completed count is 2/1 after one item is marked Done",
+    "severity": "major",
+    "category": "data",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com with the member password and click Go to workspace.",
+      "3. In the sidebar, expand Apollo and open Cycles.",
+      "4. Open Cycle 1.",
+      "5. On APOLLO-1 Draft the launch checklist, change State from Backlog to Done.",
+      "6. Refresh the Cycle 1 page and read Work items / completed in the cycle sidebar, then go back to the Cycles list."
+    ],
+    "expected": "With a single work item in Cycle 1 moved to Done, completed versus total should be 1/1 and must not exceed the number of items in the cycle.",
+    "actual": "Immediately after Done the sidebar showed Work items 1/1 and completed 100% of 1. After refresh it showed Work items 2/1 and completed 200% of 1 while the cycle list still had only APOLLO-1. The Cycles list then showed 2/1 Work items closed and completed 2 Work items.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/017.png",
+        "shots/018.png",
+        "shots/019.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        19,
+        21,
+        22
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,10,11,14,15,17,18,19,21],\"field\":\"accessibility_summary\",\"contains\":\"Work items 2/1\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "pages-api-500",
+    "title": "Apollo Pages request returns 500 Internal Server Error",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com with the member password and click Go to workspace.",
+      "3. Expand Apollo in the sidebar and click Pages."
+    ],
+    "expected": "The Pages list API should return 200 and the Pages view should load without server errors.",
+    "actual": "While on /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/, two requests to /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returned 500 Internal Server Error and the console logged the failed resource twice.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png",
+        "shots/012.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ 500",
+        "http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ 500"
+      ],
+      "trace_step_ids": [
+        12,
+        13
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,10,12,13],\"field\":\"failed_requests\",\"contains\":\"/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "your-work-profile-not-found",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com with the member password and click Go to workspace.",
+      "3. Click Your work in the main sidebar."
+    ],
+    "expected": "Your work should open the signed-in member profile and show that person's work.",
+    "actual": "Navigation to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ rendered Oops! Something went wrong with Sorry, the page you are looking for cannot be found and only a Go to Home action. The Apollo sidebar target was no longer available until Home was restored.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/006.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,7],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Work items list logs JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as member@example.com with the member password and click Go to workspace.",
+      "3. Open the Apollo work items list at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/."
+    ],
+    "expected": "The work items list should load without client exceptions.",
+    "actual": "The list rendered the seeded items, but the console logged Unable to read work item display properties SyntaxError: Unexpected end of JSON input from page-BdHmqp44.js.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/023.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        26
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,26],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.86
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "auto-archive-accepts-negative-months",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "project-identifier-settings-404",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

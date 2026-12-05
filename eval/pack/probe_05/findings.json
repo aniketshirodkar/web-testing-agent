@@ -1,0 +1,65 @@
+[
+  {
+    "id": "auto-archive-accepts-negative-months",
+    "title": "Auto-archive customize time range accepts and keeps a negative month value",
+    "severity": "major",
+    "category": "data",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/settings/automations",
+      "2. Enter email admin@example.com and click Continue",
+      "3. Enter the workspace admin password and click Go to workspace",
+      "4. Turn on Auto-archive closed work items",
+      "5. Open the months combobox and choose Customize time range",
+      "6. Type -1 into Enter Months and click Submit"
+    ],
+    "expected": "The months control should reject negative values and keep a non-negative archive delay.",
+    "actual": "After Submit, Auto-archive work items that are closed for shows -1 month. The value is still -1 month after opening the user menu.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/023.png",
+        "shots/024.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        24,
+        26
+      ]
+    },
+    "replay_script": "replays/auto-archive-accepts-negative-months.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Guest work items list throws SyntaxError reading display properties",
+    "severity": "major",
+    "category": "reliability",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Enter email guest@example.com and click Continue",
+      "3. Enter the workspace guest password and click Go to workspace",
+      "4. Click Apollo in the sidebar",
+      "5. Click Work items"
+    ],
+    "expected": "The Apollo work items list should load without console exceptions.",
+    "actual": "The list renders the three seeded items, but the console reports Unable to read work item display properties SyntaxError: Unexpected end of JSON input.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/041.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        43
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-json-parse.py",
+    "confidence": 0.95
+  }
+]
