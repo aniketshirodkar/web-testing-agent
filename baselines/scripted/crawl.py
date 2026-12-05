@@ -838,7 +838,15 @@ def _not_sign_in_url(url: str) -> bool:
 
 
 def _fill_label(page, name: str, value: str) -> None:
-    locator = page.get_by_label(name)
+    # Label "Password" also matches the show-password button. Use the textbox.
+    get_role = getattr(page, "get_by_role", None)
+    if callable(get_role):
+        locator = get_role("textbox", name=name)
+    else:
+        locator = page.get_by_label(name)
+    first = getattr(locator, "first", None)
+    if first is not None:
+        locator = first
     click = getattr(locator, "click", None)
     if callable(click):
         try:

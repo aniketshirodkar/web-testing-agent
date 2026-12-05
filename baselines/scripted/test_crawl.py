@@ -228,6 +228,10 @@ class _Locator:
     def count(self):
         return 1
 
+    @property
+    def first(self):
+        return self
+
 
 class _API:
     def __init__(self, statuses):
@@ -610,15 +614,15 @@ class BrowserCrawlTest(unittest.TestCase):
             password="dummy-password",
         )
         json.dumps(findings)
-        self.assertIn(("label:Email", "member@example.test"), page.fills)
-        self.assertIn(("label:Password", "dummy-password"), page.fills)
+        self.assertIn(("role:textbox:Email", "member@example.test"), page.fills)
+        self.assertIn(("role:textbox:Password", "dummy-password"), page.fills)
         self.assertIn(("locator", "role:button:Continue"), page.clicks)
         self.assertIn(("locator", "role:button:Go to workspace"), page.clicks)
         self.assertIn("evaluate", page.events)
-        self.assertLess(page.events.index(("fill", "label:Email", "member@example.test")), page.events.index("evaluate"))
+        self.assertLess(page.events.index(("fill", "role:textbox:Email", "member@example.test")), page.events.index("evaluate"))
         self.assertLess(page.events.index(("click", "role:button:Continue")), page.events.index("evaluate"))
         self.assertLess(
-            page.events.index(("fill", "label:Password", "dummy-password")),
+            page.events.index(("fill", "role:textbox:Password", "dummy-password")),
             page.events.index("evaluate"),
         )
         self.assertLess(
