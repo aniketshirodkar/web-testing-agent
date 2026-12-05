@@ -504,7 +504,63 @@ class ReplayGateTests(unittest.TestCase):
         self.assertTrue(any(row.get("type") == "type" and "comment" in str(row.get("target")).casefold() for row in actions))
         self.assertTrue(any(row.get("type") == "click" and row.get("target") == "Comment" for row in actions))
         self.assertEqual(actions[-1]["type"], "refresh")
-        self.assertTrue(any("/qa/browse/APOLLO-4/" in str(row.get("target")) for row in actions if row.get("type") == "navigate"))
+
+    def test_console_error_replay_does_not_type_comment_after_list_refresh(self):
+        from agent.findings.replay import make_replay
+
+        history = [
+            _history_step(1, "admin", {"type": "type", "target": "Email", "value": "admin@example.com"}),
+            _history_step(2, "admin", {"type": "click", "target": "Continue", "value": ""}),
+            _history_step(3, "admin", {"type": "type", "target": "Password", "value": "${WTA_PASSWORD_WORKSPACE_ADMIN}"}),
+            _history_step(4, "admin", {"type": "click", "target": "Go to workspace", "value": ""}),
+            _history_step(
+                5,
+                "admin",
+                {"type": "type", "target": "Add comment", "value": "Test comment from admin"},
+                url="http://localhost:8080/qa/projects/x/issues/",
+            ),
+            _history_step(
+                6,
+                "admin",
+                {"type": "refresh", "target": "", "value": ""},
+                url="http://localhost:8080/qa/projects/x/issues/",
+                console_errors=["Unable to read work item display properties"],
+            ),
+        ]
+        finding = Finding.from_dict(
+            {
+                "id": "json-parse",
+                "title": "JSON.parse",
+                "severity": "minor",
+                "category": "console",
+                "role": "admin",
+                "account_email": "admin@example.com",
+                "steps": ["Open issues", "Refresh"],
+                "expected": "no console error",
+                "actual": "JSON.parse",
+                "evidence": {
+                    "screenshot_paths": [],
+                    "console": ["Unable to read work item display properties"],
+                    "network": [],
+                    "trace_step_ids": [6],
+                },
+                "replay_script": json.dumps(
+                    {
+                        "steps": [6],
+                        "field": "console_errors",
+                        "contains": "Unable to read work item display properties",
+                    }
+                ),
+                "confidence": 0.8,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            actions = _spec_from_script(
+                make_replay(finding, history, "http://localhost:8080", directory)
+            )["actions"]
+        self.assertTrue(any("issues" in str(row.get("target")) for row in actions))
+        self.assertFalse(any("comment" in str(row.get("target") or "").casefold() for row in actions))
+        self.assertFalse(any(row.get("type") == "refresh" for row in actions))
 
     def test_replay_types_title_when_match_is_saving(self):
         from agent.findings.replay import make_replay

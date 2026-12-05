@@ -83,10 +83,21 @@ class FakeBrowser:
 
     def do(self, action):
         self.calls.append(dict(action))
-        if action.get("type") == "switch_role":
+        kind = action.get("type")
+        target = str(action.get("target") or "")
+        if kind == "switch_role":
             self.role = action.get("target")
+            url = "http://localhost:8080/qa/"
+        elif kind == "navigate":
+            url = action.get("target") or "http://localhost:8080/qa/"
+        elif "save" in target.casefold():
+            url = "http://localhost:8080/qa/projects/x/issues/"
+        elif "cycle" in target.casefold():
+            url = "http://localhost:8080/qa/projects/x/cycles/"
+        else:
+            url = "http://localhost:8080/qa/"
         return {
-            "url": "http://localhost:8080/qa/",
+            "url": url,
             "status": 200,
             "screenshot": "shots/step.png",
             "console_errors": ["fixture error"],
@@ -147,6 +158,8 @@ def _script(fail_replay=None, pass_replay=None):
         {"type": "click", "target": "Sign in", "value": "", "intent": "sign in"},
         {"type": "switch_role", "target": "admin", "value": "", "intent": "admin"},
         {"type": "switch_role", "target": "guest", "value": "", "intent": "guest"},
+        {"type": "navigate", "target": "http://localhost:8080/qa/browse/APOLLO-2", "value": "", "intent": "guest sequence"},
+        {"type": "select", "target": "Cycle 1", "value": "Done", "intent": "complete cycle item"},
         {"type": "none", "target": "", "value": "", "intent": "journey finished"},
         *ADVERSARIAL_GATES,
         {"type": "destroy", "target": "body", "value": "", "intent": "bad type action"},
@@ -205,7 +218,7 @@ class LoopTests(unittest.TestCase):
             ("plan", "explore", "journey", "adversarial", "review", "report")
         ))
         lines = [line for line in self._text(self.trace_path).splitlines() if line]
-        self.assertEqual(len(lines), 17)
+        self.assertEqual(len(lines), 19)
         rows = [json.loads(line) for line in lines]
         phases = []
         for index, row in enumerate(rows, start=1):
@@ -237,7 +250,8 @@ class LoopTests(unittest.TestCase):
         purposes = [call["purpose"] for call in model.calls]
         self.assertTrue(all(purpose == "action" for purpose in purposes[:-2]))
         self.assertEqual(purposes[-2:], ["review", "report"])
-        self.assertEqual(rows[15]["finding_ids"], ["f-guest", "f-clean"])
+        review_row = next(row for row in rows if row["phase"] == "review")
+        self.assertEqual(review_row["finding_ids"], ["f-guest", "f-clean"])
         self.assertEqual([item.id for item in result.findings], ["f-guest"])
         stored = json.loads(self._text(os.path.join(self.tmpdir.name, "findings.json")))
         self.assertEqual(stored, [result.findings[0].to_dict()])
@@ -853,12 +867,12 @@ class LoopTests(unittest.TestCase):
     def test_adversarial_none_blocked_until_back_tab_refresh_double_save_and_invalid_numeric(self):
         from agent.loop.runner import _phase_none_blocked
 
-        def row(kind, target="", value="", outcome="ok"):
+        def row(kind, target="", value="", outcome="ok", url="http://localhost:8080/qa/"):
             return {
                 "phase": "adversarial",
                 "outcome": outcome,
                 "action": {"type": kind, "target": target, "value": value},
-                "observation": {"url": "http://localhost:8080/qa/"},
+                "observation": {"url": url},
             }
 
         self.assertIn("refresh", _phase_none_blocked("adversarial", [], "member", []))
@@ -895,6 +909,57 @@ class LoopTests(unittest.TestCase):
         ]
         blocked = _phase_none_blocked("adversarial", not_save, "member", [])
         self.assertIn("double-click Save", blocked)
+
+        issues = "http://localhost:8080/qa/projects/x/issues/"
+        months_button = [
+            row("back"),
+            row("refresh"),
+            row("new_tab"),
+            row("click", "Save", url=issues),
+            row("click", "Save", url=issues),
+            row("type", "0 months", "-1"),
+        ]
+        blocked = _phase_none_blocked(
+            "adversarial", months_button, "member", ["Create and update a work item"]
+        )
+        self.assertIn("textbox", blocked)
+        project_save = [
+            row("back"),
+            row("refresh"),
+            row("new_tab"),
+            row("click", "Save", url="http://localhost:8080/qa/projects/"),
+            row("click", "Save", url="http://localhost:8080/qa/projects/"),
+            row("type", "Months", "-1"),
+        ]
+        blocked = _phase_none_blocked(
+            "adversarial", project_save, "member", ["Create and update a work item"]
+        )
+        self.assertIn("new work item", blocked)
+        work_item_save = project_save[:3] + [
+            row("click", "Save", url=issues),
+            row("click", "Save", url=issues),
+            row("type", "Months", "-1"),
+        ]
+        self.assertEqual(
+            _phase_none_blocked(
+                "adversarial", work_item_save, "member", ["Create and update a work item"]
+            ),
+            "",
+        )
+
+        guest_missing = [
+            {
+                "phase": "journey",
+                "outcome": "ok",
+                "role": "guest",
+                "action": {"type": "navigate", "target": "http://localhost:8080/qa/", "value": ""},
+                "observation": {"url": "http://localhost:8080/qa/"},
+            }
+        ]
+        blocked = _phase_none_blocked(
+            "journey", guest_missing, "guest", ["Guest is denied a change"]
+        )
+        self.assertIn("APOLLO-2", blocked)
 
         model = FakeModel(
             [

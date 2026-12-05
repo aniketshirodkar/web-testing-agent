@@ -43,6 +43,14 @@ ADVERSARIAL_STEP_CAP = 24
 
 ACTION_PHASES = ("plan", "explore", "journey", "adversarial")
 _KNOWN_ROLES = ("admin", "member", "guest")
+_JOURNEY_ROLES = {
+    "sign in": ("admin", "member", "guest"),
+    "create a project": ("admin",),
+    "create and update a work item": ("member",),
+    "comment": ("member",),
+    "add a work item to a cycle": ("member",),
+    "guest is denied a change": ("guest",),
+}
 _DEFAULT_BASE_URL = "http://localhost:8080"
 
 _PHASE_NOTE = {
@@ -66,9 +74,10 @@ _PHASE_NOTE = {
     ),
     "adversarial": (
         "If this role's page is blank or a sign-in screen, sign in first. Then do all of these before none: "
-        "back, refresh, new_tab or switch_tab (second tab), open Create new project, fill a name, and "
-        "click the same Save control twice (double submit). Open project Settings or Automations and "
-        "type a clearly invalid numeric value (for example months = -1)."
+        "back, refresh, new_tab or switch_tab (second tab). On the work-item list, open New work item, "
+        "fill a title, and click the same Save control twice (not Create project). Open project "
+        "Automations and type a clearly invalid numeric value (for example months = -1) into the months "
+        "textbox or spinbutton, not the button that reads 0 months."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -165,6 +174,7 @@ def run(
     account_brief=None,
     naive: bool = False,
     phase_gates: bool = True,
+    focus: str | None = None,
 ) -> RunResult:
     """Walk plan, explore, journey, adversarial, review, report.
 
@@ -178,6 +188,7 @@ def run(
         max_steps = REAL_RUN_MAX_STEPS if live else DEFAULT_MAX_STEPS
     if max_steps < 0:
         raise ValueError("max_steps must be >= 0")
+    focus_text = " ".join((focus or "").split())
     budget = min(float(budget_usd), BUDGET_CAP_USD)
     if budget < 0:
         raise ValueError("budget_usd must be >= 0")
@@ -248,7 +259,7 @@ def run(
                 continue
             purpose = _purpose(phase)
             messages = _messages(
-                purpose, phase, brief, journeys, history, memory_text
+                purpose, phase, brief, journeys, history, memory_text, focus=focus_text
             )
             if phase == "journey":
                 verified = coverage_rule(journeys, history, _base_url(browser), brief)
@@ -456,6 +467,7 @@ def _messages(
     journeys: list[str],
     history: list[dict],
     memory_text: str,
+    focus: str = "",
 ) -> list[dict]:
     if purpose == "review":
         system = _REVIEW_SYSTEM
@@ -468,7 +480,7 @@ def _messages(
         window = history[-10:]
     payload = {
         "phase": phase,
-        "phase_note": _PHASE_NOTE[phase],
+        "phase_note": _phase_note(phase, focus),
         "brief": brief,
         "journeys": journeys,
         "memory": memory_text,
@@ -544,44 +556,137 @@ def _is_invalid_numeric(value) -> bool:
     return number < 0
 
 
+def _phase_note(phase: str, focus: str = "") -> str:
+    note = _PHASE_NOTE[phase]
+    if focus and phase in ("explore", "journey", "adversarial"):
+        return note + " Focus: " + focus
+    return note
+
+
+def _journey_key(name: str) -> str:
+    return str(name or "").casefold().rstrip(".")
+
+
+def _roles_for_journeys(journeys) -> tuple[str, ...]:
+    needed: list[str] = []
+    seen = set()
+    for name in journeys or ():
+        for role in _JOURNEY_ROLES.get(_journey_key(name), ()):
+            if role not in seen:
+                seen.add(role)
+                needed.append(role)
+    return tuple(needed) or _KNOWN_ROLES
+
+
+def _observation_url(row) -> str:
+    return str((row.get("observation") or {}).get("url") or "").casefold()
+
+
+def _work_item_surface(row) -> bool:
+    url = _observation_url(row)
+    return any(part in url for part in ("/issues", "work-item", "/browse/"))
+
+
+def _guest_rewrote_item_id(history) -> bool:
+    for row in history:
+        if row.get("role") != "guest" or row.get("outcome") != "ok":
+            continue
+        action = row.get("action") or {}
+        if action.get("type") != "navigate":
+            continue
+        blob = str(action.get("target") or "") + " " + str((row.get("observation") or {}).get("url") or "")
+        if re.search(r"APOLLO-(?!1(?:\D|$))\d+", blob, re.I):
+            return True
+    return False
+
+
+def _completed_cycle_item(history) -> bool:
+    for row in history:
+        if row.get("outcome") != "ok":
+            continue
+        if "cycle" not in _observation_url(row):
+            continue
+        action = row.get("action") or {}
+        if action.get("type") not in ("click", "select", "type"):
+            continue
+        blob = str(action.get("target") or "") + " " + str(action.get("value") or "")
+        if re.search(r"\b(done|complet)", blob, re.I):
+            return True
+    return False
+
+
+def _typed_invalid_in_field(row) -> bool:
+    action = row.get("action") or {}
+    if action.get("type") != "type" or not _is_invalid_numeric(action.get("value")):
+        return False
+    target = str(action.get("target") or "").casefold()
+    if "button" in target or "0 months" in target:
+        return False
+    return True
+
+
+def _doubled_work_item_save(rows) -> bool:
+    clicks = [row for row in rows if row["action"]["type"] == "click"]
+    for left, right in zip(clicks, clicks[1:]):
+        target = str(left["action"].get("target") or "")
+        if (
+            target
+            and target == right["action"].get("target")
+            and "save" in target.casefold()
+            and _work_item_surface(left)
+            and _work_item_surface(right)
+        ):
+            return True
+    return False
+
+
+def _doubled_any_save(rows) -> bool:
+    clicks = [row["action"].get("target") for row in rows if row["action"]["type"] == "click"]
+    return any(
+        left and left == right and "save" in str(left).casefold()
+        for left, right in zip(clicks, clicks[1:])
+    )
+
+
 def _phase_none_blocked(phase: str, history: list, role: str, journeys) -> str:
+    names = {_journey_key(item) for item in (journeys or ())}
     if phase == "journey" and journeys:
+        needed = _roles_for_journeys(journeys)
         reached = {row.get("role") for row in history if _role_reached_app(row)}
-        missing = [name for name in _KNOWN_ROLES if name not in reached]
-        if missing:
-            return "Stay in journey until admin, member, and guest have each signed in and opened the app. Missing: " + ", ".join(missing)
+        missing_roles = [name for name in needed if name not in reached]
+        if missing_roles:
+            return "Stay in journey until these roles have signed in and opened the app: " + ", ".join(missing_roles)
+        extra = []
+        if any("guest" in name for name in names) and not _guest_rewrote_item_id(history):
+            extra.append("guest navigate to another work-item sequence (APOLLO-2)")
+        if any("cycle" in name for name in names) and not _completed_cycle_item(history):
+            extra.append("complete a cycle work item and read completed vs total")
+        if extra:
+            return "Stay in journey until you do: " + ", ".join(extra) + "."
     if phase == "adversarial":
         rows = [
             row for row in history
             if row.get("phase") == "adversarial" and row.get("outcome") == "ok"
         ]
         types = {row["action"]["type"] for row in rows}
-        clicks = [
-            row["action"].get("target")
-            for row in rows
-            if row["action"]["type"] == "click"
-        ]
-        doubled_save = any(
-            left
-            and left == right
-            and "save" in str(left).casefold()
-            for left, right in zip(clicks, clicks[1:])
+        work_item_listed = any("work item" in name for name in names)
+        doubled_save = (
+            _doubled_work_item_save(rows) if work_item_listed else _doubled_any_save(rows)
         )
-        typed_invalid = any(
-            row["action"]["type"] == "type" and _is_invalid_numeric(row["action"].get("value"))
-            for row in rows
-        )
+        typed_invalid = any(_typed_invalid_in_field(row) for row in rows)
         missing = []
         if "refresh" not in types:
             missing.append("refresh")
         if "new_tab" not in types and "switch_tab" not in types:
             missing.append("new_tab")
         if not doubled_save:
-            missing.append("double-click Save")
+            missing.append(
+                "double-click Save on a new work item" if work_item_listed else "double-click Save"
+            )
         if "back" not in types:
             missing.append("back")
         if not typed_invalid:
-            missing.append("type an invalid numeric value")
+            missing.append("type an invalid numeric value into a textbox")
         if missing:
             return "Stay in adversarial until you do: " + ", ".join(missing) + "."
     return ""

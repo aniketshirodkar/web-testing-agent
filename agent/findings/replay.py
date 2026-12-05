@@ -344,6 +344,8 @@ def _bootstrap_actions(history, steps, base_url, role="member", field=None, matc
     url = _symptom_url(last, field, match, base_url)
     if url and _same_origin(url, base_url) and not _is_navigate_to(prefix[-1] if prefix else None, url):
         prefix.append({"type": "navigate", "target": url, "value": ""})
+    if field in ("console_errors", "failed_requests"):
+        return prefix
     if (last.get("action") or {}).get("type") == "refresh":
         prefix.extend(_comment_actions_before(history, last, role))
         prefix.append({"type": "refresh", "target": "", "value": ""})

@@ -106,6 +106,8 @@ def _call_runner(
     use_memory: bool,
     coverage_rule=covered_journeys,
     account_brief=None,
+    max_steps=None,
+    focus=None,
 ):
     signature = inspect.signature(runner)
     parameters = signature.parameters
@@ -127,6 +129,8 @@ def _call_runner(
         "naive": not use_memory,
         "coverage_rule": coverage_rule,
         "account_brief": account_brief,
+        "max_steps": max_steps,
+        "focus": focus,
     }
     for name in optional:
         if accepts_any_keyword or name in parameters:
@@ -142,6 +146,8 @@ def execute(
     memory_dir: str | Path | None = None,
     out: str | Path | None = None,
     live: bool = False,
+    max_steps: int | None = None,
+    focus: str | None = None,
     target="plane",
     brief_path=None,
     journey=None,
@@ -203,6 +209,8 @@ def execute(
             summary_path=summary_path,
             run_id=resolved_id,
             live=live,
+            max_steps=max_steps,
+            focus=focus,
             memory=store,
             memory_mode=memory_mode,
             use_memory=use_memory,
@@ -222,6 +230,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--memory-dir", default=None)
     parser.add_argument("--out", default=None)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--max-steps", type=int, default=None)
+    parser.add_argument("--focus", default=None)
     return parser.parse_args(argv)
 
 
@@ -243,6 +253,8 @@ def main(argv: list[str] | None = None, **overrides) -> int:
             memory_dir=args.memory_dir,
             out=args.out,
             live=args.live,
+            max_steps=args.max_steps,
+            focus=args.focus,
             **overrides,
         )
     except MissingApiKeyError as exc:
