@@ -132,6 +132,7 @@ def _call_runner(
     account_brief=None,
     max_steps=None,
     focus=None,
+    phases=None,
 ):
     signature = inspect.signature(runner)
     parameters = signature.parameters
@@ -156,6 +157,8 @@ def _call_runner(
         "max_steps": max_steps,
         "focus": focus,
     }
+    if phases is not None:
+        optional["phases"] = phases
     for name in optional:
         if accepts_any_keyword or name in parameters:
             kwargs[name] = optional[name]
@@ -172,6 +175,7 @@ def execute(
     live: bool = False,
     max_steps: int | None = None,
     focus: str | None = None,
+    phases: tuple[str, ...] | None = None,
     target="plane",
     brief_path=None,
     journey=None,
@@ -236,6 +240,7 @@ def execute(
             live=live,
             max_steps=max_steps,
             focus=focus,
+            phases=phases,
             memory=store,
             memory_mode=memory_mode,
             use_memory=use_memory,
@@ -243,6 +248,7 @@ def execute(
     finally:
         session.stop()
         stamp_run(out_path, mode=mode, target=target, git_commit=commit,
+                  phases=list(phases) if phases else "all",
                   memory_dir=str(getattr(store, "root", "")) if use_memory else "")
     return result
 
@@ -260,6 +266,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--focus", default=None)
+    parser.add_argument("--phases", default=None,
+                        help="Comma-separated subset of plan,explore,journey,adversarial,review,report for a quick pilot")
     return parser.parse_args(argv)
 
 
@@ -283,6 +291,7 @@ def main(argv: list[str] | None = None, **overrides) -> int:
             live=args.live,
             max_steps=args.max_steps,
             focus=args.focus,
+            phases=tuple(item.strip() for item in args.phases.split(",") if item.strip()) if args.phases else None,
             **overrides,
         )
     except MissingApiKeyError as exc:

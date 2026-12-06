@@ -185,6 +185,7 @@ def run(
     naive: bool = False,
     phase_gates: bool = True,
     focus: str | None = None,
+    phases: tuple[str, ...] | None = None,
 ) -> RunResult:
     """Walk plan, explore, journey, adversarial, review, report.
 
@@ -228,7 +229,10 @@ def run(
     memory_started = False
     active_role = _observed_role(browser, "")
 
-    phases = ("explore",) if naive else PHASES
+    if phases is not None and any(item not in PHASES for item in phases):
+        raise ValueError(f"phases must be drawn from {', '.join(PHASES)}")
+    selected = PHASES if phases is None else tuple(item for item in PHASES if item in phases)
+    phases = ("explore",) if naive else selected
     directory = Path(trace_path).parent
     if naive:
         for snapshot in ("memory", "memory-start"):

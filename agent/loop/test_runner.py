@@ -1065,6 +1065,23 @@ class LoopTests(unittest.TestCase):
         plan = json.loads(finding.replay_script)
         self.assertEqual(plan, {"steps": [2], "field": "network_posts", "contains": "/api/orders/", "min_count": 2})
 
+    def test_phases_runs_only_the_selected_phases_in_contract_order(self):
+        model = FakeModel([
+            {"type": "refresh", "target": "", "value": "", "intent": "adversarial refresh"},
+            {"type": "none", "target": "", "value": "", "intent": "too soon"},
+            *ADVERSARIAL_GATES,
+            {"type": "none", "target": "", "value": "", "intent": "adversarial done"},
+            {"type": "none", "target": "", "value": "", "intent": "review", "findings": []},
+        ])
+        result = run(BRIEF, [], browser=FakeBrowser(), model=model, trace_path=self.trace_path,
+                     summary_path=self.summary_path, phases=("review", "adversarial"))
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.phases_completed, ["adversarial", "review"])
+        self.assertEqual({row["phase"] for row in rows}, {"adversarial", "review"})
+        with self.assertRaises(ValueError):
+            run(BRIEF, [], browser=FakeBrowser(), model=FakeModel([]), trace_path=self.trace_path,
+                summary_path=self.summary_path, phases=("triage",))
+
     def test_explore_none_blocked_until_enough_distinct_pages(self):
         from agent.loop import runner
 
