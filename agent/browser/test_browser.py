@@ -22,6 +22,7 @@ from agent.browser.session import (
     _graphql_rows,
     _is_graphql_request,
     _nested_email,
+    _security_gaps,
     _truncate,
 )
 
@@ -331,6 +332,30 @@ class FakePlaywright:
 
     def stop(self):
         self.stopped = True
+
+
+class SecurityHeaderTests(unittest.TestCase):
+    def test_missing_document_headers_are_gaps(self):
+        self.assertEqual(
+            _security_gaps({"content-type": "text/html"}),
+            [
+                "content-security-policy",
+                "x-content-type-options",
+                "x-frame-options",
+                "referrer-policy",
+            ],
+        )
+
+    def test_present_headers_are_not_gaps(self):
+        self.assertEqual(
+            _security_gaps({
+                "Content-Security-Policy": "default-src 'self'",
+                "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "DENY",
+                "Referrer-Policy": "no-referrer",
+            }),
+            [],
+        )
 
 
 class ValidateActionTests(unittest.TestCase):

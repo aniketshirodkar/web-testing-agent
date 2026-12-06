@@ -131,7 +131,7 @@ class HarnessTest(unittest.TestCase):
         self.assertIn("n/a", text)
         self.assertIn("| empty | 1 |", text)
 
-    def test_missing_discovered_uses_same_origin_paths_the_run_saw(self):
+    def test_missing_discovered_does_not_treat_visited_as_complete(self):
         payload = {
             "seed_ids": ["s1"],
             "journeys_defined": ["sign_in"],
@@ -158,7 +158,7 @@ class HarnessTest(unittest.TestCase):
             runs_path = root / "runs.json"
             runs_path.write_text(json.dumps(payload), encoding="utf-8")
             _out_dir, result = self._evaluate(runs_path, monkey_matplotlib=False)
-        self.assertEqual(result["rows"][0]["page_coverage"], 1.0)
+        self.assertIsNone(result["rows"][0]["page_coverage"])
 
 
 if __name__ == "__main__":

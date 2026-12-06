@@ -54,7 +54,7 @@ def review(run_dir: Path, history, brief, journeys, memory_text, model) -> tuple
 def add_automatic(findings: list[Finding], history) -> list[Finding]:
     cited = {step for item in findings for step in item.evidence.trace_step_ids}
     seen = {item.id for item in findings}
-    for item in runner._propose_double_submit(history) + runner._propose_unlabeled_required(history):
+    for item in runner.automatic_proposals(history):
         if item.id in seen or cited.intersection(item.evidence.trace_step_ids):
             continue
         findings.append(item)

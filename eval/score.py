@@ -29,6 +29,7 @@ from eval.metrics import (
     cost_per_valid,
     journey_coverage,
     mean_and_range,
+    page_coverage,
     precision,
     replay_rate,
     seeded_recall,
@@ -60,6 +61,7 @@ METRICS = (
     ("precision", "precision"),
     ("replay_rate", "replay rate"),
     ("journey_coverage", "journey coverage"),
+    ("page_coverage", "page coverage"),
     ("cost", "cost/run ($)"),
     ("cost_per_valid", "cost/valid ($)"),
     ("seconds", "seconds"),
@@ -116,6 +118,10 @@ def score_run(runs_dir, spec, triage, rules):
         "precision": precision(valid, findings),
         "replay_rate": replay_rate(reproduced, findings),
         "journey_coverage": journey_coverage(completed, defined),
+        "page_coverage": page_coverage(
+            meta.get("pages_visited") or [],
+            meta.get("pages_discovered") or [],
+        ),
         "journeys_completed": list(completed),
     }
     row["cost_per_valid"] = cost_per_valid(cost, len(valid))
@@ -138,7 +144,7 @@ def summarize(rows):
         subset = [row for row in rows if row["config"] == config]
         stats = {}
         for key, _label in METRICS:
-            values = [row[key] for row in subset if row[key] is not None]
+            values = [row[key] for row in subset if row.get(key) is not None]
             stats[key] = mean_and_range(values)
             stats[key]["n"] = len(values)
         table[config] = stats

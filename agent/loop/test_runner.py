@@ -48,8 +48,13 @@ ADVERSARIAL_GATES = [
     {"type": "new_tab", "target": "", "value": "", "intent": "adversarial new tab"},
     {"type": "double_click", "target": "Save", "value": "", "intent": "double submit"},
     {"type": "type", "target": "Quantity", "value": "-1", "intent": "invalid numeric"},
+    {"type": "switch_role", "target": "member", "value": "", "intent": "stronger role"},
     {"type": "navigate", "target": "http://localhost:8080/qa/items/1", "value": "", "intent": "open a record"},
+    {"type": "switch_role", "target": "guest", "value": "", "intent": "weaker role"},
     {"type": "navigate", "target": "http://localhost:8080/qa/items/2", "value": "", "intent": "change the id"},
+    {"type": "select", "target": "State", "value": "Done", "intent": "change state"},
+    {"type": "click", "target": "Cycles", "value": "", "intent": "reopen the grouping"},
+    {"type": "click", "target": "Invite members", "value": "", "intent": "privilege"},
 ]
 
 
@@ -194,6 +199,12 @@ class LoopTests(unittest.TestCase):
         explore_gate = patch("agent.loop.runner.EXPLORE_MIN_PAGES", 0)
         explore_gate.start()
         self.addCleanup(explore_gate.stop)
+        journey_gate = patch("agent.loop.runner.JOURNEY_COVERAGE_GATE", False)
+        journey_gate.start()
+        self.addCleanup(journey_gate.stop)
+        naive_steps = patch("agent.loop.runner.NAIVE_MIN_STEPS", 0)
+        naive_steps.start()
+        self.addCleanup(naive_steps.stop)
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
         self.trace_path = os.path.join(self.tmpdir.name, "trace.jsonl")
@@ -221,7 +232,7 @@ class LoopTests(unittest.TestCase):
             ("plan", "explore", "journey", "adversarial", "review", "report")
         ))
         lines = [line for line in self._text(self.trace_path).splitlines() if line]
-        self.assertEqual(len(lines), 19)
+        self.assertEqual(len(lines), 24)
         rows = [json.loads(line) for line in lines]
         phases = []
         for index, row in enumerate(rows, start=1):
@@ -904,42 +915,68 @@ class LoopTests(unittest.TestCase):
     def test_adversarial_none_blocked_until_each_real_user_behaviour(self):
         from agent.loop.runner import _phase_none_blocked
 
-        def row(kind, target="", value="", outcome="ok", url="http://localhost:8080/"):
+        def row(kind, target="", value="", outcome="ok", url="http://localhost:8080/", role="member"):
             return {
                 "phase": "adversarial",
                 "outcome": outcome,
+                "role": role,
                 "action": {"type": kind, "target": target, "value": value},
                 "observation": {"url": url},
             }
 
         self.assertIn("refresh", _phase_none_blocked("adversarial", [], "member", []))
         complete = [
-            row("refresh"),
+            row("select", "State", "Done", url="http://localhost:8080/orders"),
+            row("refresh", url="http://localhost:8080/orders"),
             row("new_tab"),
             row("back"),
             row("double_click", "Submit"),
             row("type", "Quantity", "-1"),
             row("navigate", "http://localhost:8080/orders/41", url="http://localhost:8080/orders/41"),
-            row("navigate", "http://localhost:8080/orders/42", url="http://localhost:8080/orders/42"),
+            row("navigate", "http://localhost:8080/orders/42", url="http://localhost:8080/orders/42",
+                role="guest"),
+            row("click", "Invite members", role="guest"),
         ]
         self.assertEqual(_phase_none_blocked("adversarial", complete, "member", []), "")
-        for index, expected in ((0, "refresh"), (1, "new_tab"), (2, "back"), (3, "double_click"),
-                                (4, "invalid value"), (6, "id changed")):
+        for index, expected in (
+            (1, "refresh"),
+            (2, "new_tab"),
+            (3, "back"),
+            (4, "double_click"),
+            (5, "invalid value"),
+            (7, "id changed"),
+            (0, "state or status"),
+            (8, "Invite"),
+        ):
             partial = complete[:index] + complete[index + 1:]
             self.assertIn(expected, _phase_none_blocked("adversarial", partial, "member", []))
 
-        two_clicks = complete[:3] + [row("click", "Submit"), row("click", "Submit")] + complete[4:]
+        two_clicks = complete[:4] + [row("click", "Submit"), row("click", "Submit")] + complete[5:]
         self.assertIn("double_click", _phase_none_blocked("adversarial", two_clicks, "member", []))
-        into_button = complete[:4] + [row("type", 'button "0 items"', "-1")] + complete[5:]
+        into_button = complete[:5] + [row("type", 'button "0 items"', "-1")] + complete[6:]
         self.assertIn("invalid value", _phase_none_blocked("adversarial", into_button, "member", []))
         for value in ("", "x" * 300, "<b>bold</b>"):
-            varied = complete[:4] + [row("type", "Name", value)] + complete[5:]
+            varied = complete[:5] + [row("type", "Name", value)] + complete[5:]
             self.assertEqual(_phase_none_blocked("adversarial", varied, "member", []), "")
-        other_page = complete[:5] + [
+        title = complete[:5] + [row("type", "Title", "-1")] + complete[6:]
+        self.assertIn("negative number", _phase_none_blocked("adversarial", title, "member", []))
+        other_page = complete[:6] + [
             row("navigate", "http://localhost:8080/orders/41", url="http://localhost:8080/orders/41"),
-            row("navigate", "http://localhost:8080/settings", url="http://localhost:8080/settings"),
-        ]
+            row("navigate", "http://localhost:8080/settings", url="http://localhost:8080/settings",
+                role="guest"),
+        ] + complete[8:]
         self.assertIn("id changed", _phase_none_blocked("adversarial", other_page, "member", []))
+        distant = complete[:6] + [
+            row("navigate", "http://localhost:8080/orders/4", url="http://localhost:8080/orders/4"),
+            row("navigate", "http://localhost:8080/orders/99", url="http://localhost:8080/orders/99",
+                role="guest"),
+        ] + complete[8:]
+        self.assertIn("id changed", _phase_none_blocked("adversarial", distant, "member", []))
+        same_role = complete[:6] + [
+            row("navigate", "http://localhost:8080/orders/41", url="http://localhost:8080/orders/41"),
+            row("navigate", "http://localhost:8080/orders/42", url="http://localhost:8080/orders/42"),
+        ] + complete[8:]
+        self.assertIn("id changed", _phase_none_blocked("adversarial", same_role, "member", []))
 
         member_only = [
             {
@@ -956,6 +993,33 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(
             _phase_none_blocked("journey", member_only, "member", ["Sign in"], ("member",)), ""
         )
+        signed_in = [
+            {
+                "phase": "journey",
+                "outcome": "ok",
+                "role": name,
+                "action": {"type": "navigate", "target": "http://localhost:8080/qa/", "value": ""},
+                "observation": {"url": "http://localhost:8080/qa/"},
+            }
+            for name in ("admin", "member", "guest")
+        ]
+        journeys = ["Sign in", "Create a project", "Guest is denied a change"]
+        with patch("agent.loop.runner.JOURNEY_COVERAGE_GATE", True):
+            blocked = _phase_none_blocked(
+                "journey", signed_in, "guest", journeys, covered=["Sign in"]
+            )
+            self.assertIn("Create a project", blocked)
+            self.assertNotIn("denied", blocked.casefold())
+            self.assertEqual(
+                _phase_none_blocked(
+                    "journey",
+                    signed_in,
+                    "guest",
+                    journeys,
+                    covered=["Sign in", "Create a project"],
+                ),
+                "",
+            )
 
         model = FakeModel(
             [
@@ -1046,6 +1110,61 @@ class LoopTests(unittest.TestCase):
         self.assertIn("review", [row["phase"] for row in rows])
         self.assertIn("report", [row["phase"] for row in rows])
 
+    @patch("agent.loop.runner.ADVERSARIAL_STEP_CAP", 2)
+    def test_resume_gets_a_fresh_adversarial_budget(self):
+        preloaded = []
+        for i in range(1, 6):
+            preloaded.append({
+                "run_id": "old",
+                "step": i,
+                "ts": f"2026-01-01T00:00:0{i}+00:00",
+                "phase": "adversarial",
+                "intent": "prior",
+                "role": "guest",
+                "action": {"type": "refresh", "target": "", "value": ""},
+                "observation": {
+                    "url": "http://localhost:8080/",
+                    "status": 200,
+                    "screenshot": "",
+                    "console_errors": [],
+                    "failed_requests": [],
+                },
+                "model_call": {
+                    "model": "fake",
+                    "input_tokens": 1,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 1,
+                    "cost_usd": 0.0,
+                    "latency_ms": 1,
+                },
+                "budget_remaining_usd": 4.0,
+                "outcome": "ok",
+                "finding_ids": [],
+            })
+        model = FakeModel(
+            [
+                {"type": "refresh", "target": "", "value": "", "intent": "new slice"},
+                {"type": "back", "target": "", "value": "", "intent": "new slice"},
+                {"type": "none", "target": "", "value": "", "intent": "review", "findings": []},
+            ]
+        )
+        result = run(
+            BRIEF,
+            [],
+            browser=FakeBrowser(),
+            model=model,
+            trace_path=self.trace_path,
+            summary_path=self.summary_path,
+            phases=("adversarial", "review"),
+            history=preloaded,
+            phase_gates=False,
+        )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual(result.stop_reason, "completed")
+        self.assertEqual(sum(1 for row in rows if row["phase"] == "adversarial"), 7)
+        self.assertEqual(sum(1 for row in rows if row["phase"] == "adversarial" and row["step"] > 5), 2)
+        self.assertIn("review", [row["phase"] for row in rows])
+
     def test_double_click_with_two_posts_to_one_path_proposes_finding(self):
         from agent.loop.runner import _propose_double_submit
 
@@ -1114,6 +1233,55 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(findings[0].account_email, "m@example.com")
         self.assertEqual(json.loads(findings[0].replay_script),
                          {"steps": [2], "field": "unlabeled_controls", "contains": control})
+
+    def test_slow_security_and_layout_are_proposed_from_observations(self):
+        from agent.loop.runner import (
+            SLOW_PAGE_MS,
+            _propose_layout_issues,
+            _propose_security_gaps,
+            _propose_slow_pages,
+        )
+
+        slow = _save_history_row(1, [], extra={"duration_ms": SLOW_PAGE_MS + 400})
+        again = _save_history_row(2, [], extra={"duration_ms": SLOW_PAGE_MS + 800})
+        fast = _save_history_row(3, [], extra={"duration_ms": 200})
+        findings = _propose_slow_pages([slow, again, fast])
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].category, "performance")
+        plan = json.loads(findings[0].replay_script)
+        self.assertEqual(plan["field"], "duration_ms")
+        self.assertEqual(plan["min_ms"], SLOW_PAGE_MS)
+
+        gaps = _propose_security_gaps([
+            _save_history_row(4, [], extra={"security_gaps": ["content-security-policy", "x-frame-options"]}),
+        ])
+        self.assertEqual(len(gaps), 1)
+        self.assertEqual(gaps[0].category, "security")
+        self.assertIn("content-security-policy", json.loads(gaps[0].replay_script)["contains"])
+
+        layout = _propose_layout_issues([
+            _save_history_row(5, [], extra={"layout_issues": ["empty document title"]}),
+        ])
+        self.assertEqual(len(layout), 1)
+        self.assertEqual(layout[0].category, "ui")
+        self.assertEqual(json.loads(layout[0].replay_script)["field"], "layout_issues")
+
+    def test_naive_none_is_blocked_until_the_shared_budget_is_used(self):
+        model = FakeModel([{"type": "none"}, {"type": "none"}, {"type": "none"}])
+        with patch("agent.loop.runner.NAIVE_MIN_STEPS", 2):
+            result = run(
+                "test this app and report bugs",
+                [],
+                naive=True,
+                browser=FakeBrowser(),
+                model=model,
+                trace_path=self.trace_path,
+                summary_path=self.summary_path,
+            )
+        rows = [json.loads(line) for line in self._text(self.trace_path).splitlines() if line]
+        self.assertEqual([row["outcome"] for row in rows], ["phase_blocked", "phase_blocked", "phase_done"])
+        self.assertIn("Keep testing", rows[0]["observation"]["driver_error"])
+        self.assertEqual(result.phases_completed, ["explore"])
 
     @patch("agent.loop.runner.replay_diagnostic", return_value=("reproduced", "exit_42"))
     def test_automatic_proposal_yields_to_a_review_finding_on_the_same_step(self, replay):

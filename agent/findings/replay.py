@@ -12,7 +12,16 @@ class InvalidReplay(ValueError):
     """The candidate does not identify a reproducible trace observation."""
 
 
-_FIELDS = ("accessibility_summary", "console_errors", "failed_requests", "network_posts", "unlabeled_controls")
+_FIELDS = (
+    "accessibility_summary",
+    "console_errors",
+    "failed_requests",
+    "network_posts",
+    "unlabeled_controls",
+    "security_gaps",
+    "duration_ms",
+    "layout_issues",
+)
 _PAGE_ACTIONS = ("click", "double_click", "type", "select", "wait")
 _MAX_PAGE_ACTIONS = 12
 
@@ -274,6 +283,14 @@ def make_replay(finding, history, base_url, directory):
         match=match,
         min_count=min_count,
     )
+    if field == "duration_ms":
+        min_ms = plan.get("min_ms") if isinstance(plan, dict) else None
+        if type(min_ms) is not int:
+            try:
+                min_ms = int(float(match))
+            except (TypeError, ValueError):
+                min_ms = 1
+        spec["min_ms"] = min_ms
     # Embed the browser adapter so an exported script needs only Playwright.
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -318,6 +335,11 @@ if __name__ == "__main__":
             if SPEC["field"] == "network_posts":
                 hits = [item for item in (seen or []) if isinstance(item, dict) and SPEC["match"] in str(item.get("url") or "")]
                 reproduced = len(hits) >= int(SPEC.get("min_count") or 1)
+            elif SPEC["field"] == "duration_ms":
+                try:
+                    reproduced = float(seen or 0) >= float(SPEC.get("min_ms") or SPEC["match"])
+                except (TypeError, ValueError):
+                    reproduced = False
             else:
                 reproduced = SPEC["match"] in str(seen)
         except Exception as exc:

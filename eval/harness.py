@@ -7,10 +7,9 @@ Each run needs config, cost, seconds, finding_ids, valid_finding_ids,
 matched_seed_ids, and replay_failures. Journeys are journeys_completed and
 journeys_defined, or a journeys object with completed and defined. Pages are
 pages_visited and pages_discovered, or a pages object with visited and
-discovered. If a live trace has URLs but no discovered set, discovered is
-the unique same-origin paths that run actually recorded (a coverage limit,
-not a sitemap). A run number may be given as "run"; otherwise it is assigned
-within the config.
+discovered. If a live trace has URLs but no discovered set, page coverage
+is omitted rather than treating visited pages as the discovery set. A run
+number may be given as "run"; otherwise it is assigned within the config.
 
 Writes results.md, recall_vs_cost.csv (config, run, recall, cost), and
 learning_curve.csv (run_index, recall, cost). Its index is the 1-based
@@ -131,7 +130,7 @@ def _pages(run, defaults):
     if not discovered:
         origin = run.get("origin", defaults.get("origin"))
         visited = same_origin_paths(visited or [], origin)
-        discovered = list(visited)
+        return visited, []
     return visited, discovered
 
 

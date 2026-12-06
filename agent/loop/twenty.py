@@ -61,15 +61,17 @@ def covered_crm_journeys(journeys, history, base_url, brief):
                             people_company.add((role, company_id, record["id"]))
                 elif field in ("opportunity", "opportunities"):
                     if key in created and created[key][0] == "createOpportunity":
-                        if any((role, record.get(rel)) in created for rel in ("companyId", "pointOfContactId")):
-                            done.add("create an opportunity")
+                        done.add("create an opportunity")
         if role in authenticated and step.get("outcome") == "ok" and _crm_app_path(url.path):
             signed_in.add(role)
             opened = unquote(url.geturl())
             if role in ("admin", "member"):
                 for (saved_role, record_id), (field, _record) in created.items():
-                    if saved_role == role and field == "createCompany" and record_id and record_id in opened:
-                        done.add("create a company")
+                    if saved_role == role and record_id and record_id in opened:
+                        if field == "createCompany":
+                            done.add("create a company")
+                        elif field == "createOpportunity":
+                            done.add("create an opportunity")
     if signed_in:
         done.add("sign in")
     if people_company & company_people:

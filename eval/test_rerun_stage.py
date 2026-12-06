@@ -60,6 +60,25 @@ class RerunStageTests(unittest.TestCase):
         self.assertFalse((out / "findings.json").exists())
         self.assertFalse((self.run_dir / "findings.json").exists())
 
+    def test_review_proposes_slow_security_and_layout_from_a_seeded_trace(self):
+        rows = [
+            _row(1, "explore", {"type": "navigate", "target": "http://localhost:8080/slow", "value": ""},
+                 url="http://localhost:8080/slow", duration_ms=4500),
+            _row(2, "explore", {"type": "click", "target": "Home", "value": ""},
+                 security_gaps=["content-security-policy"],
+                 layout_issues=["empty document title"]),
+        ]
+        (self.run_dir / "trace.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        model = FakeModel(json.dumps({"type": "none", "findings": []}))
+        with patch("agent.loop.model.ModelClient", return_value=model):
+            rerun_stage.main([str(self.run_dir), "--from", "review", "--no-replay"])
+        proposed = json.loads(next(self.run_dir.glob("stage-*")).joinpath("proposed-findings.json").read_text())
+        self.assertEqual({item["category"] for item in proposed}, {"performance", "security", "ui"})
+        compact = json.loads(model.calls[0]["messages"][1]["content"])["history"]
+        self.assertEqual(compact[0]["duration_ms"], 4500)
+        self.assertEqual(compact[1]["security_gaps"], ["content-security-policy"])
+        self.assertEqual(compact[1]["layout_issues"], ["empty document title"])
+
     def test_seed_hints_are_a_triage_aid(self):
         self.assertEqual(suggest({"title": "Your work link opens a not-found page"}), "seed-01")
         self.assertEqual(suggest({"title": "Guest can save a title change"}), "seed-09")

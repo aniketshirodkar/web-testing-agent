@@ -2,7 +2,7 @@
 
 A black-box agent that tests a web app the way a person would, keeps only the defects it can reproduce, and gets cheaper on later runs by reading notes it wrote itself. This repo is the tester. It does not contain the app under test.
 
-The agent is given a URL and a one-page product brief. It never sees the app's source, the planted-defect catalog in `seeds/`, or the server logs.
+The agent is given a URL and a one-page product brief. It never sees the app's source, the planted-defect catalog in `seeds/`, or the server logs. The work-trial spec mapped onto this repo is [docs/trial.md](docs/trial.md).
 
 ## Results
 
@@ -133,7 +133,7 @@ Open http://localhost:8765/viewer/ and choose a `runs/<run_id>` folder. `viewer/
 - The trace is JSONL so a person can read one step, and the viewer needs no server.
 - Findings survive only when a replay reproduces them. That is why precision stays high while the scripted crawler, which keeps every console error, falls to 0.09.
 - Memory is Markdown rather than a database, so a person can read and diff what a run learned. Splitting it into `app` and `policy` lets a later run on a different app keep the general lessons and drop the product-specific ones.
-- The phase gates push the agent to cover ground (six pages before leaving explore, every role signed in before leaving the journey phase, a refresh, a double click, an invalid value, and an edited id before leaving the adversarial phase) without naming any defect.
+- The phase gates push the agent to cover ground (six pages before leaving explore, every role signed in before leaving the journey phase, a refresh, a double click, an invalid value, a negative number in a numeric field, a neighbouring id as a weaker role, and a state change then parent-list reopen before leaving the adversarial phase) without naming any defect.
 - The agent and the app are separate repos. The defects live on Plane's `defects/target-a` branch, which the agent cannot read.
 
 ## How the numbers were kept honest
@@ -144,9 +144,9 @@ Commit `43f7e54` removed that. The prompts now describe testing behaviour in gen
 
 ## Known limits
 
-- Recall is about a third. Seeds 05, 08, and 10 were never found, and no single run covered all six journeys.
+- Recall on the scored pack is about a third. Seeds 05, 08, and 10 were never kept there, and no scored run covered all six journeys. The sixth cell stays uncovered when the guest write persists; that bypass is a finding, not journey credit.
 - Warm runs cost less than cold runs but do not recall more per run. The gain from memory shows up only as new seeds across the chain.
-- Page coverage is scored as seen-only, so the metric reads 1.0. The summary instead lists the pages a run saw linked and never opened, which is the useful number.
+- Page coverage in the scored pack used visited-only pages, so the metric reads 1.0. Summaries list linked-but-unopened pages instead. Scoring now treats those links as discovered.
 - The journey coverage measurement reads Plane's API traffic, so that part is specific to Plane. Twenty uses its own measurement.
-- There is no check for slow pages or for security headers.
-- The naive baseline is told to stop when it believes it is done, and it stops within a few cents. That is reported as is.
+- Review now proposes slow pages, missing security headers, and layout/copy issues. Those proposers are not what produced the scored table. A later warm run and a later naive run each kept missing security headers.
+- Pack naive runs stopped in cents. Later code blocks early `none` until a shared step floor; `runs/gate_naive_1` ran 63 steps at $0.38 in 15 minutes and kept two findings. Do not mix leftover `gate_*` runs into the mean table.

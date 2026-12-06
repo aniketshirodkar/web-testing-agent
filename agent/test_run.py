@@ -18,6 +18,8 @@ from agent.run import (
     BRIEF_PATH,
     JOURNEYS,
     NAIVE_PROMPT_PATH,
+    _resume_sign_in_role,
+    bootstrap_resume,
     default_memory_dir,
     execute,
     load_brief,
@@ -287,6 +289,72 @@ class RunEntrypointTest(unittest.TestCase):
         self.assertTrue(flagged.live)
         self.assertEqual(flagged.mode, "naive")
         self.assertEqual(flagged.url, "http://example.test:9")
+        resumed = parse_args(["--resume", "runs/gate_cold_1", "--phases", "adversarial"])
+        self.assertEqual(resumed.resume, Path("runs/gate_cold_1"))
+        self.assertEqual(resumed.phases, "adversarial")
+
+    def test_bootstrap_resume_opens_login_as_a_writable_role(self):
+        class RecordingBrowser:
+            def __init__(self):
+                self.role = "member"
+                self.base_url = "http://localhost:8080"
+                self.calls = []
+
+            def do(self, action):
+                self.calls.append(dict(action))
+                if action.get("type") == "switch_role":
+                    self.role = action["target"]
+
+        def signin(role, email, password_ref, start):
+            actions = [
+                {"type": "type", "target": "Email", "value": email},
+                {"type": "click", "target": "Continue", "value": ""},
+                {"type": "type", "target": "Password", "value": password_ref},
+                {"type": "click", "target": "Go to workspace", "value": ""},
+            ]
+            return [
+                {
+                    "step": start + i,
+                    "phase": "journey",
+                    "role": role,
+                    "outcome": "ok",
+                    "ts": f"2026-01-01T00:00:{start + i:02d}+00:00",
+                    "action": action,
+                    "observation": {},
+                }
+                for i, action in enumerate(actions)
+            ]
+
+        history = signin(
+            "member", "member@example.com", "${WTA_PASSWORD_WORKSPACE_MEMBER}", 1
+        ) + signin(
+            "guest", "guest@example.com", "${WTA_PASSWORD_WORKSPACE_GUEST}", 5
+        )
+        self.assertEqual(_resume_sign_in_role(history), "member")
+        browser = RecordingBrowser()
+        role = bootstrap_resume(
+            browser,
+            history,
+            {
+                "WTA_PASSWORD_WORKSPACE_MEMBER": "member-secret",
+                "WTA_PASSWORD_WORKSPACE_GUEST": "guest-secret",
+            },
+        )
+        self.assertEqual(role, "member")
+        self.assertEqual(
+            [call["type"] for call in browser.calls[:3]],
+            ["navigate", "wait", "type"],
+        )
+        self.assertEqual(browser.calls[0]["target"], "http://localhost:8080")
+        self.assertEqual(browser.calls[1]["target"], "Email")
+        self.assertEqual(
+            browser.calls[2],
+            {"type": "type", "target": "Email", "value": "member@example.com"},
+        )
+        self.assertEqual(
+            browser.calls[4],
+            {"type": "type", "target": "Password", "value": "member-secret"},
+        )
 
     def test_browser_is_headless_member_against_the_given_url(self):
         created = {}

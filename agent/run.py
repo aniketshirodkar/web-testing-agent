@@ -17,11 +17,11 @@ import uuid
 from pathlib import Path
 
 from agent.browser import BrowserSession
-from agent.credentials import passwords
+from agent.credentials import browser_action, passwords
 from agent.loop.coverage import covered_journeys
 from agent.loop.twenty import covered_crm_journeys
 from agent.loop.model import MissingApiKeyError, ModelClient
-from agent.loop.runner import run as loop_run
+from agent.loop.runner import load_action_history, run as loop_run
 from agent.memory import MemoryStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +55,37 @@ def source_commit() -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _resume_sign_in_role(history) -> str:
+    """Prefer a writable role. Last-role guest leaves remaining adversarial checks stuck."""
+    from agent.loop.runner import _KNOWN_ROLES
+
+    seen = [row.get("role") for row in history if row.get("role") in _KNOWN_ROLES]
+    for role in ("member", "admin"):
+        if role in seen:
+            return role
+    return seen[-1] if seen else "member"
+
+
+def bootstrap_resume(browser, history, secrets) -> str:
+    """Open the login page and sign the resumed browser in as a writable role.
+
+    ``start()`` leaves a blank tab. Typing Email there fails immediately, so
+    resume always navigates first and waits for the login field.
+    """
+    from agent.findings.replay import _signin_actions
+
+    role = _resume_sign_in_role(history)
+    current = getattr(browser, "role", "") or "member"
+    if current != role:
+        browser.do({"type": "switch_role", "target": role, "value": ""})
+    base_url = getattr(browser, "base_url", "") or "http://localhost:8080"
+    browser.do({"type": "navigate", "target": base_url, "value": ""})
+    browser.do({"type": "wait", "target": "Email", "value": ""})
+    for action in _signin_actions(history, role):
+        browser.do(browser_action(action, secrets))
+    return role
 
 
 def stamp_run(out_path: Path, **fields) -> None:
@@ -133,6 +164,7 @@ def _call_runner(
     max_steps=None,
     focus=None,
     phases=None,
+    history=None,
 ):
     signature = inspect.signature(runner)
     parameters = signature.parameters
@@ -159,6 +191,8 @@ def _call_runner(
     }
     if phases is not None:
         optional["phases"] = phases
+    if history is not None:
+        optional["history"] = history
     for name in optional:
         if accepts_any_keyword or name in parameters:
             kwargs[name] = optional[name]
@@ -183,6 +217,7 @@ def execute(
     model=None,
     browser=None,
     memory=None,
+    resume=None,
 ):
     """Run one session. Inject runner, model, browser, or memory in tests.
 
@@ -212,6 +247,14 @@ def execute(
     out_path.mkdir(parents=True, exist_ok=True)
     if (out_path / "trace.jsonl").exists():
         raise ValueError(f"Run already exists at {out_path}; choose a fresh run directory")
+    resume_history = None
+    resume_path = Path(resume) if resume else None
+    if resume_path is not None:
+        resume_history = load_action_history(resume_path / "trace.jsonl")
+        if not resume_history:
+            raise ValueError(f"No action-phase steps in {resume_path / 'trace.jsonl'}")
+        if phases is None:
+            phases = ("adversarial", "review", "report")
     store = memory if memory is not None else MemoryStore(out_path / "cold-store" if mode == "cold" else memory_path)
     session = browser if browser is not None else BrowserSession(
         out_path,
@@ -226,6 +269,8 @@ def execute(
     commit = source_commit()
     try:
         session.start("member")
+        if resume_history:
+            bootstrap_resume(session, resume_history, passwords(account_brief))
         result = _call_runner(
             loop_run if runner is None else runner,
             brief=brief,
@@ -241,15 +286,20 @@ def execute(
             max_steps=max_steps,
             focus=focus,
             phases=phases,
+            history=resume_history,
             memory=store,
             memory_mode=memory_mode,
             use_memory=use_memory,
         )
     finally:
         session.stop()
+        extra = {}
+        if resume_path is not None:
+            extra["resumed_from"] = str(resume_path)
         stamp_run(out_path, mode=mode, target=target, git_commit=commit,
                   phases=list(phases) if phases else "all",
-                  memory_dir=str(getattr(store, "root", "")) if use_memory else "")
+                  memory_dir=str(getattr(store, "root", "")) if use_memory else "",
+                  **extra)
     return result
 
 
@@ -268,6 +318,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--focus", default=None)
     parser.add_argument("--phases", default=None,
                         help="Comma-separated subset of plan,explore,journey,adversarial,review,report for a quick pilot")
+    parser.add_argument("--resume", type=Path,
+                        help="Continue from a saved run's action trace. Default phases: adversarial,review,report")
     return parser.parse_args(argv)
 
 
@@ -292,6 +344,7 @@ def main(argv: list[str] | None = None, **overrides) -> int:
             max_steps=args.max_steps,
             focus=args.focus,
             phases=tuple(item.strip() for item in args.phases.split(",") if item.strip()) if args.phases else None,
+            resume=args.resume,
             **overrides,
         )
     except MissingApiKeyError as exc:

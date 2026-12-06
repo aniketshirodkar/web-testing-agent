@@ -75,6 +75,13 @@ _MAX_CONSOLE_ERRORS = 100
 _MAX_FAILED_REQUESTS = 100
 _MAX_BUFFER = 500
 _MAX_UNLABELED = 10
+_MAX_LAYOUT = 8
+_SECURITY_HEADERS = (
+    "content-security-policy",
+    "x-content-type-options",
+    "x-frame-options",
+    "referrer-policy",
+)
 _MAX_WAIT_MS = 30_000
 _DEFAULT_WAIT_MS = 500
 _CONSOLE_TEXT_LIMIT = 2000
@@ -120,6 +127,8 @@ class Observation(TypedDict):
     duration_ms: NotRequired[int]
     network_posts: NotRequired[list[NetworkPost]]
     unlabeled_controls: NotRequired[list[str]]
+    security_gaps: NotRequired[list[str]]
+    layout_issues: NotRequired[list[str]]
 
 
 def validate_action(action: object) -> dict:
@@ -324,6 +333,7 @@ class BrowserSession:
         self._failed: list[tuple[int | None, FailedRequest]] = []
         self._posts: list[tuple[int | None, NetworkPost]] = []
         self._doc_status: dict[int, int | None] = {}
+        self._doc_headers: dict[int, dict[str, str]] = {}
 
     @property
     def screenshot_path(self) -> str | None:
@@ -428,6 +438,7 @@ class BrowserSession:
         self._failed.clear()
         self._posts.clear()
         self._doc_status.clear()
+        self._doc_headers.clear()
 
     def __enter__(self) -> BrowserSession:
         return self
@@ -594,10 +605,13 @@ class BrowserSession:
         screenshot = self._shoot(page)
         summary = self._accessibility(page)
         unlabeled = _unlabeled_controls(page)
+        layout = _layout_issues(page)
         console_errors, failed_requests, network_posts = self._drain(page.context)
         crm = self._take_bucket(self._crm_events, page)
         journeys = self._take_bucket(self._journey_events, page)
         self._finished_ids.clear()
+        headers = self._doc_headers.get(id(page.context), {})
+        gaps = _security_gaps(headers) if headers else []
         return {
             "url": page.url,
             "status": status,
@@ -607,6 +621,8 @@ class BrowserSession:
             "accessibility_summary": summary,
             **({"network_posts": network_posts} if network_posts else {}),
             **({"unlabeled_controls": unlabeled} if unlabeled else {}),
+            **({"layout_issues": layout} if layout else {}),
+            **({"security_gaps": gaps} if gaps else {}),
             **({"crm_events": crm} if crm is not None else {}),
             **({"journey_events": journeys} if journeys is not None else {}),
         }
@@ -852,6 +868,12 @@ class BrowserSession:
             self._posts.append((owner, {"url": url, "status": status, "method": method}))
         if navigation and owner is not None:
             self._doc_status[owner] = status
+            try:
+                raw = response.headers
+            except Exception:
+                raw = {}
+            if isinstance(raw, dict):
+                self._doc_headers[owner] = {str(key).casefold(): str(value) for key, value in raw.items()}
 
 
 def _millis_since(started: float) -> int:
@@ -971,6 +993,48 @@ def _unlabeled_controls(page) -> list[str]:
     if not isinstance(found, list):
         return []
     return [str(item) for item in found if isinstance(item, str)][:_MAX_UNLABELED]
+
+
+_LAYOUT_SCRIPT = """
+(limit) => {
+  const issues = [];
+  if (!(document.title || '').trim()) issues.push('empty document title');
+  const nodes = document.querySelectorAll('h1, h2, p, button, a, label, span, td, th, li');
+  for (const el of nodes) {
+    if (issues.length >= limit) break;
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) continue;
+    const style = getComputedStyle(el);
+    const overflowX = style.overflowX || style.overflow;
+    if (overflowX === 'visible') continue;
+    const text = (el.textContent || '').trim();
+    if (!text) continue;
+    if (el.scrollWidth > el.clientWidth + 2) {
+      issues.push('clipped text: ' + text.slice(0, 80));
+    }
+  }
+  return issues;
+}
+"""
+
+
+def _layout_issues(page) -> list[str]:
+    """Clipped visible text and an empty document title."""
+    try:
+        found = page.evaluate(_LAYOUT_SCRIPT, _MAX_LAYOUT)
+    except Exception:
+        return []
+    if not isinstance(found, list):
+        return []
+    return [str(item) for item in found if isinstance(item, str)][:_MAX_LAYOUT]
+
+
+def _security_gaps(headers) -> list[str]:
+    """Document headers that a browser security review expects to see.
+
+    HSTS is omitted: it is not meaningful on http:// local targets.
+    """
+    present = {str(key).casefold() for key in (headers or {})}
+    return [name for name in _SECURITY_HEADERS if name not in present]
 
 
 def _is_create_post(url: str, method: str, status: int, base_url: str) -> bool:

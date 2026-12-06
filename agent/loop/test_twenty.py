@@ -121,19 +121,31 @@ class TwentyCoverageTest(unittest.TestCase):
             names,
         )
 
-    def test_create_opportunity_requires_association(self):
+    def test_create_opportunity_counts_on_readback_without_association_ids(self):
         names = ["Create an opportunity"]
         history = [
             step(
                 "member",
                 event("currentUser", [{"id": "u1", "email": "member@twenty.local"}]),
-                event("createCompany", [{"id": "c1", "name": "Acme"}]),
-                event("createPerson", [{"id": "p1", "companyId": "c1"}]),
-                event("createOpportunity", [{"id": "o1", "name": "Deal", "pointOfContactId": "p1"}]),
-                event("opportunity", [{"id": "o1", "name": "Deal", "pointOfContactId": "p1"}]),
+                event("createOpportunity", [{"id": "o1", "name": "Deal"}]),
+                event("opportunity", [{"id": "o1", "name": "Deal"}]),
             )
         ]
         self.assertEqual(covered_crm_journeys(names, history, BASE, BRIEF), names)
+
+    def test_create_opportunity_counts_when_the_record_url_is_opened(self):
+        history = [
+            step(
+                "member",
+                event("currentUser", [{"id": "u1", "email": "member@twenty.local"}]),
+                event("createOpportunity", [{"id": "o1", "name": "Deal"}]),
+                url="/objects/opportunities?panel=%2Fobject%2Fopportunity%2Fo1",
+            )
+        ]
+        self.assertEqual(
+            covered_crm_journeys(["Create an opportunity"], history, BASE, BRIEF),
+            ["Create an opportunity"],
+        )
 
     def test_guest_create_does_not_count_as_create_company(self):
         history = [

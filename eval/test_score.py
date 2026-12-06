@@ -28,6 +28,11 @@ class ScoreTest(unittest.TestCase):
                 "cost": 1.0, "seconds": 60.0,
                 "journeys_defined": ["Sign in", "Comment"],
                 "journeys_completed": ["Sign in"],
+                "pages_visited": ["http://localhost:8080/qa/"],
+                "pages_discovered": [
+                    "http://localhost:8080/qa/",
+                    "http://localhost:8080/qa/settings/",
+                ],
             })
             _write(run, "findings.json", [
                 {"id": "finding-1", "title": "Your work 404", "actual": "opens an error page"},
@@ -44,6 +49,7 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(row["precision"], 0.5)
         self.assertEqual(row["replay_rate"], 1.0)
         self.assertEqual(row["journey_coverage"], 0.5)
+        self.assertEqual(row["page_coverage"], 0.5)
         self.assertEqual(row["cost_per_valid"], 1.0)
 
     def test_scripted_rules_match_on_symptom_text(self):

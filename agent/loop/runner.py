@@ -28,10 +28,11 @@ from agent.loop.shape import (
     BUDGET_CAP_USD,
     PHASES,
     TIME_CAP_S,
+    TRACE_KEYS,
     blank_observation,
     trace_step,
 )
-from agent.loop.summary import write_summary
+from agent.loop.summary import _unopened_pages, write_summary
 from agent.loop.trace import TraceWriter
 
 DEFAULT_MAX_STEPS = 40
@@ -42,6 +43,27 @@ REVIEW_RESERVE_STEPS = 2
 ADVERSARIAL_STEP_CAP = 24
 EXPLORE_MIN_PAGES = 6
 EXPLORE_GATE_STEPS = 30
+# Naive is the same budget and browser, not a three-step drive-by.
+NAIVE_MIN_STEPS = 40
+# Permission-denial journeys are findings when they fail, so they are not
+# required to leave the journey phase.
+JOURNEY_COVERAGE_GATE = True
+SLOW_PAGE_MS = 3000
+_NUMERIC_FIELD = re.compile(
+    r"number|count|estimate|hour|day|qty|quantity|size|limit|"
+    r"max|min|percent|duration|interval|age|week|amount",
+    re.I,
+)
+_STATUS_FIELD = re.compile(r"state|status|done|complete|progress", re.I)
+_LIST_SURFACE = re.compile(
+    r"cycle|module|issue|board|backlog|list|project|record|order",
+    re.I,
+)
+_ROLE_RANK = {"admin": 2, "member": 1, "guest": 0}
+_PRIVILEGE_CONTROL = re.compile(
+    r"invite|invitation|share|member|people|access|permission|admin|settings",
+    re.I,
+)
 
 ACTION_PHASES = ("plan", "explore", "journey", "adversarial")
 _KNOWN_ROLES = ("admin", "member", "guest")
@@ -51,8 +73,9 @@ _PHASE_NOTE = {
     "plan": "Use this one turn to state the plan in intent. Return none or open the starting page.",
     "explore": (
         "Open the app and visit each primary navigation entry once. Inside the data the brief names, "
-        "open each secondary page and settings area you can find. Memory may describe an older build, "
-        "so revisit the navigation anyway. type none only after the main navigation has been visited."
+        "open each secondary page and settings area you can find, including numeric settings. "
+        "Memory may describe an older build, so revisit the navigation anyway. Notes are hypotheses "
+        "to re-check, not a reason to skip a page. type none only after the main navigation has been visited."
     ),
     "journey": (
         "Walk the brief's journeys through the visible UI as the roles the brief names. Sign in as every "
@@ -62,15 +85,20 @@ _PHASE_NOTE = {
         "saved value. After creating or editing something, refresh once and check that it shows exactly "
         "once with the saved value. Where the brief says a role cannot do something, try it as that role "
         "on every surface that offers it, then reload to see whether it persisted. "
+        "After changing a record's state, reopen the parent list or grouping that shows counts "
+        "and check the totals still match the items shown. "
         "Use none only after every listed journey has been attempted as each role it names."
     ),
     "adversarial": (
         "If this role's page is blank or a sign-in screen, sign in first. Then do all of these before none: "
         "back, refresh, new_tab or switch_tab (second tab). Open a create form, fill it, and "
-        "double_click its submit control. Type an invalid value (negative number, empty required value, "
-        "or overlong text) into a form field and submit. To confirm the app enforces its own permission "
-        "rules, open a record URL you have seen as the lowest-privilege test account, with only its id or "
-        "sequence number changed to a neighbouring value (for example 4 to 3 or 5), so the record exists."
+        "double_click its submit control. Type a negative number into a numeric field (count, "
+        "estimate, amount, duration), not a title or name, and submit. As the lowest-privilege role, "
+        "click Invite, Share, Members, or Settings if those controls exist. After changing a state or "
+        "status, reopen the parent list or grouping that shows counts, not the same detail page. "
+        "To confirm the app enforces its own permission rules, first open a record as a stronger role, "
+        "then switch_role to the lowest-privilege account, sign in, and navigate to that URL with only "
+        "its id changed to a neighbouring value (4 to 3 or 5, not a distant id)."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -112,7 +140,9 @@ _REVIEW_SYSTEM = (
     "A 404 for a URL you guessed is not a finding unless the app itself links there. "
     "network_posts lists successful same-origin POST/PUT requests from that step. "
     "unlabeled_controls lists visible form fields with no programmatic label; a placeholder is not a label. "
-    "duration_ms is page load time. "
+    "duration_ms is page load time; over 3000 ms on a same-origin navigation is slow. "
+    "security_gaps lists missing document security headers. "
+    "layout_issues lists clipped text and an empty document title. "
     "alerts lists earlier console, 4xx/5xx, and duplicate-write steps that may have left the recent history window. "
     "Report only what the history shows. Merge findings with the same cause. "
     "Each finding has id, title, severity (critical|major|minor|cosmetic), "
@@ -123,7 +153,7 @@ _REVIEW_SYSTEM = (
     'replay_script is a JSON string encoding {"steps":[1,2],"field":"console_errors","contains":"exact observed symptom"}. '
     "Select successful recorded UI steps starting at fresh browser navigation, including sign-in. "
     "End on the evidence step. Use accessibility_summary, console_errors, failed_requests, network_posts, "
-    "or unlabeled_controls."
+    "unlabeled_controls, security_gaps, duration_ms, or layout_issues."
 )
 
 _BROWSER_PROTOCOL = (
@@ -134,7 +164,7 @@ _BROWSER_PROTOCOL = (
     'To finish return type none and findings with id, title, severity, category, role, account_email, steps, '
     'expected, actual, evidence, confidence and replay_script. Evidence includes trace_step_ids. '
     'replay_script encodes JSON {steps:[step numbers],field:"accessibility_summary|console_errors|failed_requests|'
-    'network_posts|unlabeled_controls",'
+    'network_posts|unlabeled_controls|security_gaps|duration_ms|layout_issues",'
     'contains:"observed symptom"}.'
 )
 
@@ -186,6 +216,7 @@ def run(
     phase_gates: bool = True,
     focus: str | None = None,
     phases: tuple[str, ...] | None = None,
+    history: list | None = None,
 ) -> RunResult:
     """Walk plan, explore, journey, adversarial, review, report.
 
@@ -212,14 +243,18 @@ def run(
     brief = redact(brief, secrets)
     journeys = [str(item) for item in journeys]
     run_id = run_id or uuid.uuid4().hex
+    history = [dict(row) for row in (history or [])]
+    adversarial_at_start = sum(1 for row in history if row.get("phase") == "adversarial")
     writer = TraceWriter(trace_path)
+    for row in history:
+        if all(key in row for key in TRACE_KEYS):
+            writer.append(row)
     findings: list[Finding] = []
-    history: list[dict] = []
     next_tests: list[str] = []
     phases_started: list[str] = []
     phases_completed: list[str] = []
     spent = 0.0
-    step_count = 0
+    step_count = max((int(row["step"]) for row in history if isinstance(row.get("step"), int)), default=0)
     phase_index = 0
     stop_reason = "completed"
     last_projection: float | None = None
@@ -268,6 +303,7 @@ def run(
             if (
                 phase == "adversarial"
                 and sum(1 for row in history if row.get("phase") == "adversarial")
+                - adversarial_at_start
                 >= ADVERSARIAL_STEP_CAP
             ):
                 phase_index += 1
@@ -276,6 +312,13 @@ def run(
             messages = _messages(
                 purpose, phase, brief, journeys, history, memory_text, focus=focus_text
             )
+            if phase == "adversarial":
+                remaining = _phase_none_blocked(
+                    phase, history, active_role, journeys, roles,
+                    covered=coverage_rule(journeys, history, _base_url(browser), brief) if journeys else [],
+                )
+                if remaining:
+                    messages.append({"role": "system", "content": json.dumps({"still_required": remaining})})
             if phase == "journey":
                 verified = coverage_rule(journeys, history, _base_url(browser), brief)
                 messages.append({"role": "system", "content": json.dumps({
@@ -295,6 +338,11 @@ def run(
                     {"role": "user", "content": brief},
                     {"role": "system", "content": json.dumps({
                         "browser_url": _base_url(browser),
+                        "instruction": (
+                            "Keep using the browser until the budget is gone. Sign in with the test "
+                            "accounts. Open the main screens, submit forms, try invalid input, and "
+                            "do not type none after the first page."
+                        ),
                         "test_accounts": [{"role": role, "email": email, "password": "${" + key + "}"}
                                           for role, email, key, _ in account_rows(account_brief or brief)],
                         "observations": [_compact(row) for row in history[-10:]],
@@ -315,14 +363,21 @@ def run(
                 response = model.complete(messages, purpose=purpose, timeout=timeout)
             except ModelRefusal as exc:
                 step_count += 1
+                remaining = _phase_none_blocked(
+                    phase, history, active_role, journeys, roles,
+                    covered=coverage_rule(journeys, history, _base_url(browser), brief) if journeys else [],
+                )
+                leave = phase not in ACTION_PHASES
                 record = trace_step(
                     run_id=run_id,
                     step=step_count,
                     ts=_now(),
                     phase=phase,
-                    intent="The model provider declined this request; moving to the next phase.",
+                    intent=("The model provider declined this request; moving to the next phase."
+                            if leave else
+                            "The model provider declined this request; stay in this phase. " + remaining),
                     action={"type": "none", "target": "", "value": str(exc)[:180]},
-                    observation=blank_observation(),
+                    observation=dict(blank_observation(), driver_error=remaining or str(exc)[:180]),
                     model_call={"model": model_for_purpose(purpose), "input_tokens": 0,
                                 "cached_input_tokens": 0, "output_tokens": 0,
                                 "cost_usd": 0.0, "latency_ms": 0},
@@ -333,7 +388,8 @@ def run(
                 )
                 writer.append(record)
                 history.append(record)
-                phase_index += 1
+                if leave:
+                    phase_index += 1
                 continue
             except (TimeoutError, urllib.error.URLError):
                 if purpose not in ("review", "report"):
@@ -364,6 +420,8 @@ def run(
                 journeys=journeys,
                 phase_gates=phase_gates and not naive,
                 roles=roles,
+                covered=coverage_rule(journeys, history, _base_url(browser), brief) if journeys else [],
+                min_none_steps=NAIVE_MIN_STEPS if naive else 0,
             )
             record = redact(record, secrets)
             if phase == "plan":
@@ -386,7 +444,7 @@ def run(
             stop_reason = "error"
         cited = {step for item in findings for step in item.evidence.trace_step_ids}
         seen_ids = {item.id for item in findings}
-        for item in _propose_double_submit(history) + _propose_unlabeled_required(history):
+        for item in automatic_proposals(history):
             if item.id in seen_ids or cited.intersection(item.evidence.trace_step_ids):
                 continue
             findings.append(item)
@@ -396,11 +454,16 @@ def run(
         if clock() - started >= time_cap and stop_reason == "completed":
             stop_reason = "time_cap"
         covered = coverage_rule(journeys, history, _base_url(browser), brief)
+        origin = _base_url(browser)
+        visited = sorted({r["observation"]["url"] for r in history
+                          if r["observation"].get("url", "").startswith(("http://", "https://"))})
+        unopened = _unopened_pages(history, origin)
+        discovered = sorted(set(visited) | {urllib.parse.urljoin(origin, path) for path in unopened})
         metadata = {"run_id": run_id, "journeys_defined": journeys, "journeys_completed": covered,
                     "seconds": clock() - started, "cost": spent, "stop_reason": stop_reason,
                     "budget_usd": budget, "time_cap_s": time_cap, "step_cap": max_steps,
-                    "pages_visited": sorted({r["observation"]["url"] for r in history
-                                             if r["observation"].get("url", "").startswith(("http://", "https://"))})}
+                    "pages_visited": visited,
+                    "pages_discovered": discovered}
         for filename, data in (
             ("run.json", metadata),
             ("proposed-findings.json", proposed),
@@ -542,6 +605,11 @@ def _messages(
         "memory": memory_text,
         "history": [_compact(item) for item in window],
     }
+    if memory_text and phase in ("explore", "journey", "adversarial"):
+        payload["memory_use"] = (
+            "Treat notes as hypotheses to re-check on this build, then look for defects "
+            "the notes do not mention. Do not skip a journey because a note says it already passed."
+        )
     if purpose == "review":
         payload["alerts"] = _symptom_alerts(history)
     return [
@@ -578,6 +646,12 @@ def _compact(record: dict) -> dict:
     duration = observation.get("duration_ms")
     if isinstance(duration, (int, float)) and not isinstance(duration, bool):
         compact["duration_ms"] = duration
+    gaps = list(observation.get("security_gaps") or [])[:8]
+    if gaps:
+        compact["security_gaps"] = gaps
+    layout = list(observation.get("layout_issues") or [])[:5]
+    if layout:
+        compact["layout_issues"] = layout
     return compact
 
 
@@ -640,24 +714,44 @@ def _path_segments(url: str) -> list[str]:
     return [part for part in urllib.parse.urlsplit(str(url or "")).path.split("/") if part]
 
 
+def _id_neighbours(left: str, right: str) -> bool:
+    """True when two path segments differ by one adjacent number, not a distant id."""
+    if left == right or re.sub(r"\d+", "#", left) != re.sub(r"\d+", "#", right):
+        return False
+    left_nums = re.findall(r"\d+", left)
+    right_nums = re.findall(r"\d+", right)
+    if len(left_nums) != len(right_nums) or not left_nums:
+        return False
+    diffs = [(a, b) for a, b in zip(left_nums, right_nums) if a != b]
+    if len(diffs) != 1:
+        return False
+    a, b = diffs[0]
+    if len(a) > 6 or len(b) > 6:
+        return False
+    return abs(int(a) - int(b)) == 1
+
+
 def _tampered_id_navigate(history) -> bool:
-    """A navigate to a seen URL with exactly one id-like path segment changed."""
-    seen: list[list[str]] = []
+    """Weaker role opens a seen URL with exactly one neighbouring id-like segment changed."""
+    seen: list[tuple[list[str], str]] = []
     for row in history:
         action = row.get("action") or {}
+        role = str(row.get("role") or "")
         if action.get("type") == "navigate" and row.get("outcome") == "ok":
             target = _path_segments(action.get("target") or action.get("value") or "")
-            for earlier in seen:
+            for earlier, earlier_role in seen:
                 if len(earlier) != len(target) or earlier == target:
                     continue
                 changed = [(left, right) for left, right in zip(earlier, target) if left != right]
-                if len(changed) == 1 and all(re.search(r"\d", part) for part in changed[0]):
+                if not (len(changed) == 1 and _id_neighbours(*changed[0])):
+                    continue
+                if _ROLE_RANK.get(role, -1) < _ROLE_RANK.get(earlier_role, -1):
                     return True
         url = str((row.get("observation") or {}).get("url") or "")
         if url.startswith(("http://", "https://")):
             segments = _path_segments(url)
-            if segments and segments not in seen:
-                seen.append(segments)
+            if segments:
+                seen.append((segments, role))
     return False
 
 
@@ -669,6 +763,65 @@ def _typed_invalid_in_field(row) -> bool:
     return not target.startswith(("button", "- button")) and "password" not in target
 
 
+def _typed_negative_in_numeric_field(row) -> bool:
+    action = row.get("action") or {}
+    if action.get("type") != "type":
+        return False
+    try:
+        if float(str(action.get("value") or "").strip()) >= 0:
+            return False
+    except ValueError:
+        return False
+    target = str(action.get("target") or "")
+    return bool(_NUMERIC_FIELD.search(target)) and "password" not in target.casefold()
+
+
+def _looks_like_list_surface(row) -> bool:
+    action = row.get("action") or {}
+    target = str(action.get("target") or "")
+    value = str(action.get("value") or "")
+    url = str((row.get("observation") or {}).get("url") or "")
+    path = urllib.parse.urlsplit(url).path.rstrip("/")
+    last = path.rsplit("/", 1)[-1] if path else ""
+    if last and re.search(r"\d", last):
+        label = target + value
+        return bool(_LIST_SURFACE.search(label)) and not re.search(r"\d", label)
+    return bool(_LIST_SURFACE.search(" ".join((target, value, path))))
+
+
+def _changed_status_then_reopened(history) -> bool:
+    changed_at = None
+    for index, row in enumerate(history):
+        if row.get("outcome") != "ok":
+            continue
+        action = row.get("action") or {}
+        target = str(action.get("target") or "")
+        if action.get("type") in ("click", "select", "type") and _STATUS_FIELD.search(target):
+            changed_at = index
+            continue
+        if changed_at is None:
+            continue
+        if action.get("type") in ("refresh", "back", "navigate", "click") and _looks_like_list_surface(row):
+            return True
+    return False
+
+
+def _privilege_probe(history, roles) -> bool:
+    weakest = roles[-1] if roles else "guest"
+    seen = {str(row.get("role") or "") for row in history if row.get("role")}
+    required = weakest if weakest in seen else None
+    for row in history:
+        if row.get("outcome") != "ok":
+            continue
+        if required and str(row.get("role") or "") != required:
+            continue
+        action = row.get("action") or {}
+        blob = " ".join(str(action.get(key) or "") for key in ("type", "target", "value"))
+        if action.get("type") in ("click", "navigate") and _PRIVILEGE_CONTROL.search(blob):
+            return True
+    return False
+
+
 def _explored_paths(history) -> set[str]:
     paths = set()
     for row in history:
@@ -678,7 +831,12 @@ def _explored_paths(history) -> set[str]:
     return paths
 
 
-def _phase_none_blocked(phase: str, history: list, role: str, journeys, roles=_KNOWN_ROLES) -> str:
+def _required_journeys(journeys) -> list[str]:
+    return [name for name in journeys if "denied" not in str(name).casefold()]
+
+
+def _phase_none_blocked(phase: str, history: list, role: str, journeys, roles=_KNOWN_ROLES,
+                        covered=()) -> str:
     if phase == "explore":
         explore_steps = sum(1 for row in history if row.get("phase") == "explore")
         if explore_steps < EXPLORE_GATE_STEPS and len(_explored_paths(history)) < EXPLORE_MIN_PAGES:
@@ -689,6 +847,10 @@ def _phase_none_blocked(phase: str, history: list, role: str, journeys, roles=_K
         missing_roles = [name for name in roles if name not in reached]
         if missing_roles:
             return "Stay in journey until these roles have signed in and opened the app: " + ", ".join(missing_roles)
+        if JOURNEY_COVERAGE_GATE:
+            missing = [name for name in _required_journeys(journeys) if name not in set(covered or ())]
+            if missing:
+                return "Stay in journey until these are verified: " + ", ".join(missing)
     if phase == "adversarial":
         rows = [
             row for row in history
@@ -706,11 +868,62 @@ def _phase_none_blocked(phase: str, history: list, role: str, journeys, roles=_K
             missing.append("double_click a form's submit control")
         if not any(_typed_invalid_in_field(row) for row in rows):
             missing.append("type an invalid value into a form field")
+        if not any(_typed_negative_in_numeric_field(row) for row in rows):
+            missing.append("type a negative number into a numeric field")
         if not _tampered_id_navigate(history):
-            missing.append("navigate to a seen record URL with only its id changed")
+            missing.append(
+                "as a weaker role, navigate to a seen record URL with only its neighbouring id changed"
+            )
+        if not _changed_status_then_reopened(history):
+            missing.append("change a state or status, then reopen the parent list")
+        if not _privilege_probe(history, roles):
+            missing.append("as the lowest-privilege role, open Invite, Share, Members, or Settings")
         if missing:
             return "Stay in adversarial until you do: " + ", ".join(missing) + "."
     return ""
+
+
+def load_action_history(path) -> list[dict]:
+    """Action-phase rows from a saved trace. Review and report are dropped."""
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if row.get("phase") in ACTION_PHASES:
+            rows.append(row)
+    return rows
+
+
+def phase_report(history, journeys=(), brief="", roles=_KNOWN_ROLES,
+                 coverage_rule=covered_journeys, origin="") -> dict:
+    """Which phase gates a saved history already satisfies. No model, no browser."""
+    origin = origin or _DEFAULT_BASE_URL
+    covered = coverage_rule(list(journeys), history, origin, brief) if journeys else []
+    role = "member"
+    for row in reversed(history):
+        if row.get("role") in roles:
+            role = row["role"]
+            break
+    gates = {}
+    for phase in ("explore", "journey", "adversarial"):
+        blocked = _phase_none_blocked(phase, history, role, journeys, roles, covered=covered)
+        gates[phase] = {"ready": not blocked, "missing": blocked}
+    visited = sorted({
+        row["observation"]["url"] for row in history
+        if str((row.get("observation") or {}).get("url") or "").startswith(("http://", "https://"))
+    })
+    unopened = _unopened_pages(history, origin)
+    discovered = sorted(set(visited) | {urllib.parse.urljoin(origin, path) for path in unopened})
+    return {
+        "gates": gates,
+        "covered_journeys": covered,
+        "journeys": list(journeys),
+        "pages_visited": visited,
+        "pages_discovered": discovered,
+        "unopened": unopened,
+        "role": role,
+    }
 
 
 def _repeat_failure(action, history, role):
@@ -738,6 +951,8 @@ def _apply_response(
     journeys=(),
     phase_gates: bool = True,
     roles=_KNOWN_ROLES,
+    covered=(),
+    min_none_steps: int = 0,
 ):
     model_call = {
         "model": response.model,
@@ -779,7 +994,14 @@ def _apply_response(
     new_findings, finding_ids, finding_error = _take_findings(payload)
     reported_next = _take_next(payload)
     if action["type"] == "none":
-        blocked = phase_gates and _phase_none_blocked(phase, history, role, journeys, roles)
+        blocked = phase_gates and _phase_none_blocked(
+            phase, history, role, journeys, roles, covered=covered
+        )
+        if not blocked and min_none_steps and len(history) < min_none_steps:
+            blocked = (
+                f"Keep testing. Type none only after {min_none_steps} steps so this run "
+                "uses the same budget as the other configurations."
+            )
         if blocked:
             observation = dict((history[-1]["observation"] if history else blank_observation()),
                                journey_events=[],
@@ -1007,6 +1229,122 @@ def _propose_unlabeled_required(history, limit: int = 3) -> list:
     return proposals
 
 
+def _finding_from_observation(row, history, *, finding_id, title, category, expected, actual,
+                              field, contains, confidence=0.8, severity="minor", extra_replay=None):
+    role = str(row.get("role") or "member") or "member"
+    email = _signin_email(history, role)
+    url = str((row.get("observation") or {}).get("url") or "")
+    shot = (row.get("observation") or {}).get("screenshot")
+    plan = {"steps": [row["step"]], "field": field, "contains": contains}
+    if extra_replay:
+        plan.update(extra_replay)
+    return Finding.from_dict({
+        "id": finding_id,
+        "title": title,
+        "severity": severity,
+        "category": category,
+        "role": role,
+        "account_email": email,
+        "steps": [
+            "1. Open a fresh session and sign in as " + (email or role) + ".",
+            "2. Open " + (url or "the page") + ".",
+            "3. Repeat the recorded navigation.",
+        ],
+        "expected": expected,
+        "actual": actual,
+        "evidence": {
+            "screenshot_paths": [shot] if shot else [],
+            "console": [],
+            "network": [],
+            "trace_step_ids": [row["step"]],
+        },
+        "replay_script": json.dumps(plan),
+        "confidence": confidence,
+    })
+
+
+def _propose_slow_pages(history, limit: int = 3) -> list:
+    proposals = []
+    seen = set()
+    for row in history:
+        if row.get("outcome") != "ok" or not isinstance(row.get("step"), int):
+            continue
+        duration = (row.get("observation") or {}).get("duration_ms")
+        if not isinstance(duration, (int, float)) or isinstance(duration, bool):
+            continue
+        if duration < SLOW_PAGE_MS:
+            continue
+        url = str((row.get("observation") or {}).get("url") or "")
+        path = urllib.parse.urlsplit(url).path or url
+        if path in seen or len(proposals) >= limit:
+            continue
+        seen.add(path)
+        proposals.append(_finding_from_observation(
+            row, history,
+            finding_id="slow-page-" + re.sub(r"[^a-z0-9]+", "-", path.casefold()).strip("-")[:40],
+            title=f"Page took {int(duration)} ms to load: {path}",
+            category="performance",
+            expected=f"A same-origin navigation finishes in under {SLOW_PAGE_MS} ms.",
+            actual=f"duration_ms was {int(duration)} on {url}.",
+            field="duration_ms",
+            contains=str(int(duration)),
+            extra_replay={"min_ms": SLOW_PAGE_MS},
+        ))
+    return proposals
+
+
+def _propose_security_gaps(history, limit: int = 3) -> list:
+    proposals = []
+    seen = set()
+    for row in history:
+        if row.get("outcome") != "ok" or not isinstance(row.get("step"), int):
+            continue
+        gaps = list((row.get("observation") or {}).get("security_gaps") or [])
+        if not gaps:
+            continue
+        key = tuple(gaps)
+        if key in seen or len(proposals) >= limit:
+            continue
+        seen.add(key)
+        proposals.append(_finding_from_observation(
+            row, history,
+            finding_id="missing-security-headers",
+            title="Document response is missing security headers",
+            category="security",
+            expected="The document includes Content-Security-Policy, X-Content-Type-Options, "
+                     "X-Frame-Options, and Referrer-Policy.",
+            actual="Missing: " + ", ".join(gaps) + ".",
+            field="security_gaps",
+            contains=gaps[0],
+        ))
+    return proposals
+
+
+def _propose_layout_issues(history, limit: int = 3) -> list:
+    proposals = []
+    seen = set()
+    for row in history:
+        if row.get("outcome") != "ok" or not isinstance(row.get("step"), int):
+            continue
+        issues = list((row.get("observation") or {}).get("layout_issues") or [])
+        for issue in issues:
+            if issue in seen or len(proposals) >= limit:
+                continue
+            seen.add(issue)
+            slug = re.sub(r"[^a-z0-9]+", "-", issue.casefold()).strip("-")[:40]
+            proposals.append(_finding_from_observation(
+                row, history,
+                finding_id="layout-" + slug,
+                title="Layout or copy issue: " + issue[:80],
+                category="ui",
+                expected="Visible text is not clipped, and the document has a title.",
+                actual=issue,
+                field="layout_issues",
+                contains=issue,
+            ))
+    return proposals
+
+
 def _repeated_post_path(observation) -> str:
     """Path that received two or more successful POSTs within one observation."""
     paths = []
@@ -1020,6 +1358,17 @@ def _repeated_post_path(observation) -> str:
         if status in (200, 201):
             paths.append(urllib.parse.urlsplit(str(item.get("url") or "")).path)
     return next((path for path in paths if paths.count(path) >= 2), "")
+
+
+def automatic_proposals(history) -> list:
+    """Findings review can add from observations, without a model."""
+    return (
+        _propose_double_submit(history)
+        + _propose_unlabeled_required(history)
+        + _propose_slow_pages(history)
+        + _propose_security_gaps(history)
+        + _propose_layout_issues(history)
+    )
 
 
 def _propose_double_submit(history) -> list:
