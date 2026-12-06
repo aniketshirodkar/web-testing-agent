@@ -186,7 +186,7 @@ class ModelClient:
         )
 
 
-_CAPACITY_CODES = {429, 503}
+_CAPACITY_CODES = {429, 500, 502, 503}
 _CAPACITY_BACKOFF_S = (20, 40, 80, 120, 180)
 
 

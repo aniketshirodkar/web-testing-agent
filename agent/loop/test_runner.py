@@ -191,6 +191,9 @@ def _script(fail_replay=None, pass_replay=None):
 
 class LoopTests(unittest.TestCase):
     def setUp(self):
+        explore_gate = patch("agent.loop.runner.EXPLORE_MIN_PAGES", 0)
+        explore_gate.start()
+        self.addCleanup(explore_gate.stop)
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
         self.trace_path = os.path.join(self.tmpdir.name, "trace.jsonl")
@@ -1061,6 +1064,61 @@ class LoopTests(unittest.TestCase):
         self.assertIn("/api/orders/", finding.actual)
         plan = json.loads(finding.replay_script)
         self.assertEqual(plan, {"steps": [2], "field": "network_posts", "contains": "/api/orders/", "min_count": 2})
+
+    def test_explore_none_blocked_until_enough_distinct_pages(self):
+        from agent.loop import runner
+
+        def row(path, step):
+            return {"phase": "explore", "outcome": "ok", "step": step,
+                    "action": {"type": "click", "target": "Nav", "value": ""},
+                    "observation": {"url": "http://localhost:8080" + path}}
+
+        with patch("agent.loop.runner.EXPLORE_MIN_PAGES", 3):
+            two = [row("/a", 1), row("/a/", 2), row("/b", 3)]
+            self.assertIn("distinct pages", runner._phase_none_blocked("explore", two, "member", []))
+            three = two + [row("/c", 4)]
+            self.assertEqual(runner._phase_none_blocked("explore", three, "member", []), "")
+            stuck = [row("/a", n) for n in range(1, runner.EXPLORE_GATE_STEPS + 1)]
+            self.assertEqual(runner._phase_none_blocked("explore", stuck, "member", []), "")
+
+    def test_required_unlabeled_field_is_proposed_once(self):
+        from agent.loop.runner import _propose_unlabeled_required
+
+        control = 'input[type=text] required placeholder="Name"'
+        rows = [
+            _save_history_row(1, [], action={"type": "type", "target": "Email", "value": "m@example.com"}),
+            _save_history_row(2, [], action={"type": "click", "target": "New", "value": ""},
+                              extra={"unlabeled_controls": [control, 'input[type=text] placeholder="Search"']}),
+            _save_history_row(3, [], extra={"unlabeled_controls": [control]}),
+        ]
+        findings = _propose_unlabeled_required(rows)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].category, "accessibility")
+        self.assertEqual(findings[0].account_email, "m@example.com")
+        self.assertEqual(json.loads(findings[0].replay_script),
+                         {"steps": [2], "field": "unlabeled_controls", "contains": control})
+
+    @patch("agent.loop.runner.replay_diagnostic", return_value=("reproduced", "exit_42"))
+    def test_automatic_proposal_yields_to_a_review_finding_on_the_same_step(self, replay):
+        class PostingBrowser(FakeBrowser):
+            def do(self, action):
+                obs = super().do(action)
+                if action.get("type") == "double_click":
+                    post = {"url": "http://localhost:8080/api/orders/", "status": 201, "method": "POST"}
+                    obs = dict(obs, network_posts=[post, dict(post)])
+                return obs
+
+        script = _review_script([])
+        double_step = 4 + next(i for i, item in enumerate(ADVERSARIAL_GATES) if item["type"] == "double_click")
+        review = _finding("dup-rows", "Two rows from one save",
+                          json.dumps({"steps": [double_step], "field": "network_posts", "contains": "/api/orders/"}),
+                          category="data integrity")
+        review["evidence"]["trace_step_ids"] = [double_step]
+        script[-2]["findings"] = [review]
+        run(BRIEF, [], browser=PostingBrowser(), model=FakeModel(script),
+            trace_path=self.trace_path, summary_path=self.summary_path)
+        proposed = json.loads(self._text(os.path.join(self.tmpdir.name, "proposed-findings.json")))
+        self.assertEqual([item["id"] for item in proposed], ["dup-rows"])
 
     def test_double_submit_needs_one_double_click_gesture_with_duplicate_posts(self):
         from agent.loop.runner import _propose_double_submit

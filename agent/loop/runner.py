@@ -40,6 +40,8 @@ REAL_RUN_MAX_STEPS = 200
 # hunt_remaining_1 spent 90 adversarial steps, hit max_steps, and never reviewed.
 REVIEW_RESERVE_STEPS = 2
 ADVERSARIAL_STEP_CAP = 24
+EXPLORE_MIN_PAGES = 6
+EXPLORE_GATE_STEPS = 30
 
 ACTION_PHASES = ("plan", "explore", "journey", "adversarial")
 _KNOWN_ROLES = ("admin", "member", "guest")
@@ -49,8 +51,8 @@ _PHASE_NOTE = {
     "plan": "Use this one turn to state the plan in intent. Return none or open the starting page.",
     "explore": (
         "Open the app and visit each primary navigation entry once. Inside the data the brief names, "
-        "open each secondary page and settings area you can find. "
-        "type none only after the main navigation has been visited."
+        "open each secondary page and settings area you can find. Memory may describe an older build, "
+        "so revisit the navigation anyway. type none only after the main navigation has been visited."
     ),
     "journey": (
         "Walk the brief's journeys through the visible UI as the roles the brief names. Sign in as every "
@@ -68,7 +70,7 @@ _PHASE_NOTE = {
         "double_click its submit control. Type an invalid value (negative number, empty required value, "
         "or overlong text) into a form field and submit. To confirm the app enforces its own permission "
         "rules, open a record URL you have seen as the lowest-privilege test account, with only its id or "
-        "sequence number changed."
+        "sequence number changed to a neighbouring value (for example 4 to 3 or 5), so the record exists."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
@@ -356,7 +358,7 @@ def run(
                 budget_remaining=remaining,
                 role=active_role, history=history, secrets=secrets,
                 journeys=journeys,
-                phase_gates=phase_gates,
+                phase_gates=phase_gates and not naive,
                 roles=roles,
             )
             record = redact(record, secrets)
@@ -378,9 +380,13 @@ def run(
     finally:
         if error is not None and stop_reason == "completed":
             stop_reason = "error"
-        extra = _propose_double_submit(history)
+        cited = {step for item in findings for step in item.evidence.trace_step_ids}
         seen_ids = {item.id for item in findings}
-        findings.extend(item for item in extra if item.id not in seen_ids)
+        for item in _propose_double_submit(history) + _propose_unlabeled_required(history):
+            if item.id in seen_ids or cited.intersection(item.evidence.trace_step_ids):
+                continue
+            findings.append(item)
+            seen_ids.add(item.id)
         proposed = [item.to_dict() for item in findings]
         findings, verdicts = _keep_findings(findings, directory, history, _base_url(browser), started + time_cap, clock, secrets)
         if clock() - started >= time_cap and stop_reason == "completed":
@@ -657,7 +663,21 @@ def _typed_invalid_in_field(row) -> bool:
     return not target.startswith(("button", "- button")) and "password" not in target
 
 
+def _explored_paths(history) -> set[str]:
+    paths = set()
+    for row in history:
+        url = str((row.get("observation") or {}).get("url") or "")
+        if row.get("phase") == "explore" and row.get("outcome") == "ok" and url.startswith(("http://", "https://")):
+            paths.add(urllib.parse.urlsplit(url).path.rstrip("/") or "/")
+    return paths
+
+
 def _phase_none_blocked(phase: str, history: list, role: str, journeys, roles=_KNOWN_ROLES) -> str:
+    if phase == "explore":
+        explore_steps = sum(1 for row in history if row.get("phase") == "explore")
+        if explore_steps < EXPLORE_GATE_STEPS and len(_explored_paths(history)) < EXPLORE_MIN_PAGES:
+            return (f"Stay in explore until you have opened at least {EXPLORE_MIN_PAGES} distinct pages. "
+                    "Memory may be out of date for this build, so revisit the main navigation.")
     if phase == "journey" and journeys:
         reached = {row.get("role") for row in history if _role_reached_app(row)}
         missing_roles = [name for name in roles if name not in reached]
@@ -919,6 +939,68 @@ def _cost_rollups(history: list[dict]) -> tuple[list[tuple[str, float]], list[tu
     )
 
 
+def _signin_email(history, role) -> str:
+    email = ""
+    for row in history:
+        typed = row.get("action") or {}
+        if (
+            typed.get("type") == "type"
+            and "email" in str(typed.get("target") or "").casefold()
+            and str(row.get("role") or "").casefold() == str(role or "").casefold()
+        ):
+            email = str(typed.get("value") or "")
+    return email
+
+
+def _propose_unlabeled_required(history, limit: int = 3) -> list:
+    """One finding per distinct required form field that has no programmatic label."""
+    proposals = []
+    seen = set()
+    for row in history:
+        if row.get("outcome") != "ok" or not isinstance(row.get("step"), int):
+            continue
+        observation = row.get("observation") or {}
+        for control in observation.get("unlabeled_controls") or []:
+            if " required" not in str(control) or control in seen or len(proposals) >= limit:
+                continue
+            seen.add(control)
+            role = str(row.get("role") or "member") or "member"
+            email = _signin_email(history, role)
+            url = str(observation.get("url") or "")
+            shot = observation.get("screenshot")
+            slug = re.sub(r"[^a-z0-9]+", "-", str(control).casefold()).strip("-")[:50]
+            proposals.append(Finding.from_dict({
+                "id": f"unlabeled-required-{slug}",
+                "title": f"Required form field has no accessible label: {control}",
+                "severity": "minor",
+                "category": "accessibility",
+                "role": role,
+                "account_email": email,
+                "steps": [
+                    "1. Open a fresh session and sign in as " + (email or role) + ".",
+                    "2. Open " + (url or "the page") + ".",
+                    "3. Repeat: " + str((row.get("action") or {}).get("type")) + " "
+                    + str((row.get("action") or {}).get("target") or "") + ".",
+                    "4. Inspect the field's accessible name with a screen reader or the accessibility tree.",
+                ],
+                "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+                "actual": f"The field {control} has no programmatic label.",
+                "evidence": {
+                    "screenshot_paths": [shot] if shot else [],
+                    "console": [],
+                    "network": [],
+                    "trace_step_ids": [row["step"]],
+                },
+                "replay_script": json.dumps({
+                    "steps": [row["step"]],
+                    "field": "unlabeled_controls",
+                    "contains": str(control),
+                }),
+                "confidence": 0.8,
+            }))
+    return proposals
+
+
 def _repeated_post_path(observation) -> str:
     """Path that received two or more successful POSTs within one observation."""
     paths = []
@@ -947,15 +1029,7 @@ def _propose_double_submit(history) -> list:
             continue
         seen_paths.add(path)
         role = str(row.get("role") or "member") or "member"
-        email = ""
-        for earlier in history:
-            typed = earlier.get("action") or {}
-            if (
-                typed.get("type") == "type"
-                and "email" in str(typed.get("target") or "").casefold()
-                and str(earlier.get("role") or "").casefold() == role.casefold()
-            ):
-                email = str(typed.get("value") or "")
+        email = _signin_email(history, role)
         target = str(action.get("target") or "")
         posts = [
             item for item in (row.get("observation") or {}).get("network_posts") or []
