@@ -1,0 +1,33 @@
+[
+  {
+    "id": "create-success-view-link-goes-to-settings",
+    "title": "Create-success View link points at workspace settings instead of the new work item",
+    "severity": "minor",
+    "category": "ux",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Enter email admin@example.com and click Continue.",
+      "3. Enter the admin password and click Go to workspace.",
+      "4. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "5. Click Add work item, enter title QA test item 1, and click Save."
+    ],
+    "expected": "The success toast View action opens the work item that was just created.",
+    "actual": "The Success dialog reported Work item created successfully and showed APOLLO-4, but the View link href was /qa/settings.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/027.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        33
+      ]
+    },
+    "replay_script": "replays/create-success-view-link-goes-to-settings.py",
+    "confidence": 0.86
+  }
+]

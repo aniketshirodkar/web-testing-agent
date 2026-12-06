@@ -1,0 +1,42 @@
+{
+  "run_id": "twenty_warm_1",
+  "journeys_defined": [
+    "Sign in",
+    "Create a company",
+    "Create a person and link it",
+    "Create an opportunity"
+  ],
+  "journeys_completed": [
+    "Sign in",
+    "Create a company",
+    "Create a person and link it"
+  ],
+  "seconds": 574.3570370420348,
+  "cost": 1.9642690000000003,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2F81a38fae-e52a-413c-8d4d-796058a16822",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2Fcc316baf-67b0-48ff-a79f-0ecd82ad6a0b",
+    "http://localhost:3000/objects/dashboards?viewId=06dd2a7b-4625-4e47-92f5-8eab1a741218",
+    "http://localhost:3000/objects/notes?viewId=61d62c2a-53ca-4403-8afd-aa013926f20e",
+    "http://localhost:3000/objects/opportunities",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2F95361d77-cb3e-4423-82d3-303f32031f7c",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2Fb8fc1b9c-ddf6-4fca-a80b-9327ebdea3c9",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2F092b8035-093b-493a-bd0b-a03179904cd9",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2Ff4e8a585-ac1b-45d8-b244-9d3dc43cec5a",
+    "http://localhost:3000/objects/tasks?viewId=811ad2c0-b8f7-4bb2-9ee9-b90ba47b5e92",
+    "http://localhost:3000/settings/profile",
+    "http://localhost:3000/welcome"
+  ],
+  "mode": "warm",
+  "target": "twenty",
+  "git_commit": "39d1e11350f5f714dc9ebfb6689ab00b38fa2ba4",
+  "phases": "all",
+  "memory_dir": "runs/twenty_memory"
+}

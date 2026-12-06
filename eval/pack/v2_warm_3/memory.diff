@@ -1,0 +1,51 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -6,3 +6,7 @@
+ - [Observed pages and completed journeys](observed-pages-and-completed-journeys-2.md)
+ - [Create success View link opens workspace settings](create-success-view-link-opens-workspace-settings.md)
+ - [Module chip can render a raw id after refresh](module-chip-can-render-a-raw-id-after-refresh.md)
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys-3.md)
++- [Guest full-record edits persist despite disabled list controls](guest-full-record-edits-persist-despite-disabled-list-controls.md)
++- [One comment click can create two comments](one-comment-click-can-create-two-comments.md)
++- [Project pages list can 500 while an empty state still renders](project-pages-list-can-500-while-an-empty-state-still-renders.md)
+--- a/app/guest-full-record-edits-persist-despite-disabled-list-controls.md
++++ b/app/guest-full-record-edits-persist-despite-disabled-list-controls.md
+@@ -0,0 +1,3 @@
++# Guest full-record edits persist despite disabled list controls
++
++On the work-item list, state and property controls are disabled for a workspace guest, and New work item is disabled. The full record still presents an editable title and an enabled state control. A title change and a state change both survived reload, with a Saved badge and activity lines naming the guest. Do not treat disabled list controls as proof the guest cannot change a work item.
+--- a/app/observed-pages-and-completed-journeys-3.md
++++ b/app/observed-pages-and-completed-journeys-3.md
+@@ -0,0 +1,20 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-1/
++- /qa/browse/APOLLO-2/
++- /qa/browse/APOLLO-4/
++- /qa/drafts/
++- /qa/notifications/
++- /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/
++- /qa/projects/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/6553aaa4-102d-4cd9-bf43-34d812914208/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/modules/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/views/
++- /qa/stickies/
++Verified journeys: Sign in, Create a project, Create and update a work item, Comment, Add a work item to a cycle
+--- a/app/one-comment-click-can-create-two-comments.md
++++ b/app/one-comment-click-can-create-two-comments.md
+@@ -0,0 +1,3 @@
++# One comment click can create two comments
++
++Submitting a comment once can be followed by two successful comment writes and two identical comments after refresh, plus a success toast. Count comments and write requests after reload before treating the comment journey as a single persisted write.
+--- a/app/project-pages-list-can-500-while-an-empty-state-still-renders.md
++++ b/app/project-pages-list-can-500-while-an-empty-state-still-renders.md
+@@ -0,0 +1,3 @@
++# Project pages list can 500 while an empty state still renders
++
++Opening a project's Pages screen can show the empty-state copy while the pages list request fails with a server error. Do not treat the empty state as proof there are no pages or that the pages API succeeded.

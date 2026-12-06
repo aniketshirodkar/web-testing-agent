@@ -1,0 +1,163 @@
+[
+  {
+    "id": "guest-can-save-work-item-edits",
+    "title": "Project guest can save title and state changes on work items they did not create",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as guest@example.com with the guest password and click Go to workspace",
+      "3. Open http://localhost:8080/qa/browse/APOLLO-3/",
+      "4. Click State, Backlog and choose Todo",
+      "5. Refresh the page",
+      "6. Change Work item title to Guest changed title",
+      "7. Refresh the page"
+    ],
+    "expected": "A workspace/project guest can open Apollo work items but cannot save a title, description, or state change.",
+    "actual": "The guest UI left title and state editable. After refresh, APOLLO-3 stayed in Todo with title Guest changed title, and activity showed QA Guest set the state to Todo and set the name to Guest changed title. Later the same guest also persisted In Progress and another title change.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/070.png",
+        "shots/072.png",
+        "shots/082.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        83,
+        84
+      ]
+    },
+    "replay_script": "replays/guest-can-save-work-item-edits.py",
+    "confidence": 0.96
+  },
+  {
+    "id": "your-work-nav-error-page",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com",
+      "3. In the main sidebar, click Your work"
+    ],
+    "expected": "The app's own Your work navigation should open the signed-in user's work page.",
+    "actual": "Clicking Your work went to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and showed Oops! Something went wrong. Sorry, the page you are looking for cannot be found, with only a Go to Home action.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/016.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        17
+      ]
+    },
+    "replay_script": "replays/your-work-nav-error-page.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "comment-created-again-on-refresh",
+    "title": "Refreshing a work item after commenting creates another comment",
+    "severity": "major",
+    "category": "data",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com",
+      "3. Open http://localhost:8080/qa/browse/APOLLO-3/",
+      "4. Type a comment and click Comment so the success toast appears",
+      "5. Refresh the page"
+    ],
+    "expected": "Reload should keep the existing comments and not POST another comment.",
+    "actual": "Refresh of APOLLO-3 issued POST .../comments/ 201, kept the Comment created successfully dialog, and showed an extra Test comment from member in activity.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/075.png",
+        "shots/078.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/16509e38-6ce8-4dad-8e29-8bbe00f1d2e3/comments/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        77,
+        80
+      ]
+    },
+    "replay_script": "replays/comment-created-again-on-refresh.py",
+    "confidence": 0.72
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Work item list logs a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as admin@example.com and click Go to workspace",
+      "3. Open a project work items list such as http://localhost:8080/qa/projects/49c2c241-fd28-4a13-97be-5e5b1476a7bf/issues"
+    ],
+    "expected": "Loading a work item list should not throw console errors after a normal navigation.",
+    "actual": "The list rendered, but the console reported Unable to read work item display properties SyntaxError: Unexpected end of JSON input. The same error also appeared on the Apollo issues list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/042.png",
+        "shots/024.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        44,
+        25,
+        47
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-json-parse.py",
+    "confidence": 0.86
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as admin@example.com.",
+      "2. Open http://localhost:8080/qa/projects/.",
+      "3. Repeat: click Add Project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/034.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        36
+      ]
+    },
+    "replay_script": "replays/unlabeled-required-input-type-text-required-placeholder-project-name.py",
+    "confidence": 0.8
+  }
+]

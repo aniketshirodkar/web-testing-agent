@@ -1,0 +1,38 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -0,0 +1,3 @@
++# app
++
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys.md)
+--- a/app/observed-pages-and-completed-journeys.md
++++ b/app/observed-pages-and-completed-journeys.md
+@@ -0,0 +1,17 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/analytics/overview/
++- /qa/browse/APOLLO-2/
++- /qa/browse/APOLLO-4/
++- /qa/drafts/
++- /qa/notifications/
++- /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b6/issues/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/projects/archives/
++- /qa/stickies/
++- /qa/workspace-views/all-issues/
++Verified journeys: Sign in
+--- a/policy/INDEX.md
++++ b/policy/INDEX.md
+@@ -0,0 +1,3 @@
++# policy
++
++- [Disabled list controls do not prove the detail form is read-only](disabled-list-controls-do-not-prove-the-detail-form-is-read-only.md)
+--- a/policy/disabled-list-controls-do-not-prove-the-detail-form-is-read-only.md
++++ b/policy/disabled-list-controls-do-not-prove-the-detail-form-is-read-only.md
+@@ -0,0 +1,3 @@
++# Disabled list controls do not prove the detail form is read-only
++
++A lower-privilege role can have disabled property buttons on a list row and still get an editable title and property controls on the detail page. Treat denial as confirmed only after a save attempt and a reload, not from the list state alone.

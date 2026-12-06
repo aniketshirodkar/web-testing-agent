@@ -1,0 +1,32 @@
+[
+  {
+    "id": "your-work-nav-error",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  },
+  {
+    "id": "project-pages-list-500",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  },
+  {
+    "id": "comment-duplicates-on-refresh",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-display-properties-parse-error",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  },
+  {
+    "id": "command-search-unlabeled",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

@@ -1,0 +1,53 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -3,3 +3,6 @@
+ - [Observed pages and completed journeys](observed-pages-and-completed-journeys.md)
+ - [Your work profile link returns not found](your-work-profile-link-returns-not-found.md)
+ - [Cycles appear as Sprints in the project sidebar](cycles-appear-as-sprints-in-the-project-sidebar.md)
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys-2.md)
++- [Create success View link opens workspace settings](create-success-view-link-opens-workspace-settings.md)
++- [Module chip can render a raw id after refresh](module-chip-can-render-a-raw-id-after-refresh.md)
+--- a/app/create-success-view-link-opens-workspace-settings.md
++++ b/app/create-success-view-link-opens-workspace-settings.md
+@@ -0,0 +1,3 @@
++# Create success View link opens workspace settings
++
++After a work item is created, the success toast View link points at the workspace settings path instead of the new work item. Use the list row or the browse URL to open the record; do not follow that toast link as proof the create destination is correct.
+--- a/app/module-chip-can-render-a-raw-id-after-refresh.md
++++ b/app/module-chip-can-render-a-raw-id-after-refresh.md
+@@ -0,0 +1,3 @@
++# Module chip can render a raw id after refresh
++
++A work item that shows a named module in the list and on first open can show a raw module id in the properties chip after a later refresh. Re-read the module label after reload before treating the module association as correctly displayed.
+--- a/app/observed-pages-and-completed-journeys-2.md
++++ b/app/observed-pages-and-completed-journeys-2.md
+@@ -0,0 +1,16 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-1/
++- /qa/browse/APOLLO-2/
++- /qa/browse/APOLLO-4/
++- /qa/browse/APOLLO-5/
++- /qa/drafts/
++- /qa/notifications/
++- /qa/projects/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/stickies/
++Verified journeys: Sign in
+--- a/policy/INDEX.md
++++ b/policy/INDEX.md
+@@ -3,3 +3,4 @@
+ - [Row clicks can hit nested controls instead of opening the record](row-clicks-can-hit-nested-controls-instead-of-opening-the-record.md)
+ - [A success toast is not proof of a single persisted write](a-success-toast-is-not-proof-of-a-single-persisted-write.md)
+ - [List-disabled controls do not prove the record editor denies writes](list-disabled-controls-do-not-prove-the-record-editor-denies-writes.md)
++- [Disabled list or peek controls do not prove the full editor rejects the write](disabled-list-or-peek-controls-do-not-prove-the-full-editor-rejects-the-write.md)
+--- a/policy/disabled-list-or-peek-controls-do-not-prove-the-full-editor-rejects-the-write.md
++++ b/policy/disabled-list-or-peek-controls-do-not-prove-the-full-editor-rejects-the-write.md
+@@ -0,0 +1,3 @@
++# Disabled list or peek controls do not prove the full editor rejects the write
++
++A low-privilege list and peek view can disable state and property controls while the full record still presents an editable title and an enabled state control. A Saved badge and an activity line mean the write landed. Confirm a denial only by attempting the save on the full record and reloading; do not treat a disabled list or peek control as evidence the write was rejected.

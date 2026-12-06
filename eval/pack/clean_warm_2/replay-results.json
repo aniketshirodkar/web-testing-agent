@@ -1,0 +1,27 @@
+[
+  {
+    "id": "your-work-error-page",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "guest-detail-allows-edits",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-row-click-does-not-open-detail",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-display-properties-json-error",
+    "verdict": "absent",
+    "reason": "exit_0"
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

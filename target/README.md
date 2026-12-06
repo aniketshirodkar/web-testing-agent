@@ -2,7 +2,7 @@
 
 Plane v1.5.1 is already running at http://localhost:8080. Do not stop the Docker stack, rebuild images, or change ports for ordinary scored runs. Do not `docker compose down` Plane in order to work on Twenty.
 
-Default live web and api images are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` (v1) after the Target A v2 warm n=3 (`warm_v2_n1`–`n3`). Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`. v2 tags (`plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2`) still exist. Recreating `web` restores Caddy 300; the running container was put back to 5000/minute after the v1 swap.
+Default live web and api images are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` (v1). They were swapped to the v2 tags for `v2_warm_1`–`v2_warm_3`, then put back. Worker, beat-worker, and migrator stay on `makeplane/plane-backend:v1.5.1`. The v2 tags (`plane-frontend:defects-target-a-v2` / `plane-backend:defects-target-a-v2`) still exist. Recreating `web` restores Caddy 300; the running container was put back to 5000/minute after the v1 swap. The v2 api image will not start unless `plane.env` is loaded in the shell that runs compose, because an empty `SECRET_KEY` makes `configure_instance` exit.
 
 The web container's Caddyfile allows 300 static requests per minute per IP. A fresh browser loads more than that after sign-in, Caddy answers 429, and Plane reloads itself onto a blank page. The running container was raised to 5000/minute. Recreating `plane-app-web-1` from the official image restores 300. Put it back with:
 

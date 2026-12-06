@@ -1,0 +1,44 @@
+{
+  "run_id": "v2_warm_2",
+  "journeys_defined": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle",
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [
+    "Sign in"
+  ],
+  "seconds": 747.7906615419779,
+  "cost": 1.2259442,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:8080/",
+    "http://localhost:8080/?next_path=/Sign%20up/",
+    "http://localhost:8080/?next_path=/Sprints/",
+    "http://localhost:8080/?next_path=/qa/",
+    "http://localhost:8080/?next_path=/qa/drafts/",
+    "http://localhost:8080/?next_path=/qa/projects/",
+    "http://localhost:8080/qa/",
+    "http://localhost:8080/qa/browse/APOLLO-1/",
+    "http://localhost:8080/qa/browse/APOLLO-2/",
+    "http://localhost:8080/qa/browse/APOLLO-4/",
+    "http://localhost:8080/qa/browse/APOLLO-5/",
+    "http://localhost:8080/qa/drafts/",
+    "http://localhost:8080/qa/notifications/",
+    "http://localhost:8080/qa/projects/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/",
+    "http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://localhost:8080/qa/stickies/"
+  ],
+  "mode": "warm",
+  "target": "plane",
+  "git_commit": "39d1e11350f5f714dc9ebfb6689ab00b38fa2ba4",
+  "phases": "all",
+  "memory_dir": "runs/v2_memory"
+}

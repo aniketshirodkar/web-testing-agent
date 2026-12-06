@@ -1,0 +1,137 @@
+[
+  {
+    "id": "your-work-nav-error",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Type admin@example.com into Email.",
+      "3. Click Continue.",
+      "4. Type the workspace admin password into Password.",
+      "5. Click Go to workspace.",
+      "6. Click Your work in the main sidebar."
+    ],
+    "expected": "Your work, a primary sidebar destination, should open the signed-in user's work page.",
+    "actual": "The app navigates to /qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/ and shows \u201cOops! Something went wrong.\u201d with copy that the page cannot be found. The sidebar is gone, leaving only Go to Home. The same error returned on later Your work clicks.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/008.png",
+        "shots/013.png",
+        "shots/023.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        5,
+        8,
+        13,
+        24
+      ]
+    },
+    "replay_script": "replays/your-work-nav-error.py",
+    "confidence": 0.95
+  },
+  {
+    "id": "work-item-row-opens-state",
+    "title": "Clicking a work item row opens the state menu instead of the record",
+    "severity": "major",
+    "category": "usability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Type admin@example.com into Email.",
+      "3. Click Continue.",
+      "4. Type the workspace admin password into Password.",
+      "5. Click Go to workspace.",
+      "6. Click Apollo in the sidebar.",
+      "7. Click Work items.",
+      "8. Click New work item.",
+      "9. Type Test work item into Title.",
+      "10. Click Save.",
+      "11. Refresh the work items list.",
+      "12. Click the APOLLO-4 Test work item row."
+    ],
+    "expected": "Clicking a work item row should open that work item (browse URL or peek) so title, description, and comments are available.",
+    "actual": "The issues URL does not change. The nested State control expands to \u201cSearch states...\u201d over the row, so the record is not opened. Repeating the row click later had the same result and blocked adding a comment.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/039.png",
+        "shots/045.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        40,
+        41,
+        47
+      ]
+    },
+    "replay_script": "replays/work-item-row-opens-state.py",
+    "confidence": 0.93
+  },
+  {
+    "id": "guest-detail-controls-enabled",
+    "title": "Guest work item detail shows enabled title and state controls",
+    "severity": "major",
+    "category": "permissions",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/?next_path=/qa/browse/APOLLO-5/.",
+      "2. Type guest@example.com into Email.",
+      "3. Click Continue.",
+      "4. Type the workspace guest password into Password.",
+      "5. Click Go to workspace.",
+      "6. Open /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues.",
+      "7. Open /qa/browse/APOLLO-4/."
+    ],
+    "expected": "Guests may open Apollo work items but must not be able to change title, description, or state. Those controls should be read-only or disabled, matching the list view.",
+    "actual": "On the list, guest state/priority/assignee/date controls are disabled and New work item is disabled. On APOLLO-4 detail, title is an enabled textbox, State/Priority/Assignees/dates are not disabled, and description shows \u201cClick to add description.\u201d Comment and Subscribe are disabled.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/059.png",
+        "shots/060.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        64,
+        65
+      ]
+    },
+    "replay_script": "replays/guest-detail-controls-enabled.py",
+    "confidence": 0.78
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as admin@example.com.",
+      "2. Open http://localhost:8080/qa/.",
+      "3. Repeat: click Create new project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/027.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        29
+      ]
+    },
+    "replay_script": "replays/unlabeled-required-input-type-text-required-placeholder-project-name.py",
+    "confidence": 0.8
+  }
+]

@@ -1,0 +1,41 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -0,0 +1,5 @@
++# app
++
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys.md)
++- [Cycle add opens create, not an existing-item picker](cycle-add-opens-create-not-an-existing-item-picker.md)
++- [Double-click Save creates duplicate work items](double-click-save-creates-duplicate-work-items.md)
+--- a/app/cycle-add-opens-create-not-an-existing-item-picker.md
++++ b/app/cycle-add-opens-create-not-an-existing-item-picker.md
+@@ -0,0 +1,3 @@
++# Cycle add opens create, not an existing-item picker
++
++From a cycle, Add work item opens Create new work item with that cycle preselected. Saving creates a new item on the cycle and does not attach an item that already exists.
+--- a/app/double-click-save-creates-duplicate-work-items.md
++++ b/app/double-click-save-creates-duplicate-work-items.md
+@@ -0,0 +1,3 @@
++# Double-click Save creates duplicate work items
++
++Double-clicking Save on create work item posted twice and created two items with the same title. Submit should be idempotent while the first request is in flight.
+--- a/app/observed-pages-and-completed-journeys.md
++++ b/app/observed-pages-and-completed-journeys.md
+@@ -0,0 +1,18 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-1/
++- /qa/browse/APOLLO-5/
++- /qa/browse/APOLLO-6/
++- /qa/drafts/
++- /qa/notifications/
++- /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/6553aaa4-102d-4cd9-bf43-34d812914208/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/modules/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/views/
++Verified journeys: Sign in, Create a project, Create and update a work item, Comment, Add a work item to a cycle

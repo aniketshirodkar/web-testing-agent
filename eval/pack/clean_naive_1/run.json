@@ -1,0 +1,18 @@
+{
+  "run_id": "clean_naive_1",
+  "journeys_defined": [],
+  "journeys_completed": [],
+  "seconds": 42.02520612499211,
+  "cost": 0.006333450000000001,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:8080/"
+  ],
+  "mode": "naive",
+  "target": "plane",
+  "git_commit": "c7a914b3220d60fbcfc08ec597437def3b849e96",
+  "memory_dir": ""
+}

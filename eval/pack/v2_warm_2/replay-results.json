@@ -1,0 +1,22 @@
+[
+  {
+    "id": "guest-can-save-title-and-state",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  },
+  {
+    "id": "create-success-view-link-goes-to-settings",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-row-click-opens-state-menu",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  },
+  {
+    "id": "module-name-renders-as-uuid-after-refresh",
+    "verdict": "absent",
+    "reason": "exit_0"
+  }
+]

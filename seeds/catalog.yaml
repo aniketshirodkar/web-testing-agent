@@ -4,7 +4,8 @@
 # v1 seeds seed-01 through seed-10 and the seed-12 decoy are status deployed
 # on the v1 image tags. Default live web/api are defects-target-a (v1) after the v2 warm n=3.
 # seed-02 and seed-05 oracles exited 0 on the v2 live stack (fixed_in: v2).
-# seed-11, seed-v2-01, and ui-string-v2 stay not_deployed (no oracles).
+# seed-11 and seed-v2-01 have oracles and are deployed on the v2 image tags.
+# ui-string-v2 is a label change, not a defect, and stays not_deployed.
 
 seeds:
   - id: seed-01
@@ -164,11 +165,12 @@ seeds:
     journey: create and update a work item
     roles: [admin, member]
     release: v2
-    status: not_deployed
+    status: deployed
     expected: After a work item is created, the success toast View action opens that work item.
-    actual: In the v2 source, useCreateIssueToastActions sets the primary View href to /{workspace}/settings instead of workItemLink. View leaves the new work item and opens workspace settings. The work item itself is created correctly. Catalog status stays not_deployed (no oracle). The live web image is defects-target-a-v2, which was built from that source.
+    actual: useCreateIssueToastActions sets the primary View href to /{workspace}/settings instead of workItemLink. View leaves the new work item and opens workspace settings. The work item itself is created correctly. Verified on the live v2 stack (oracle exits 1; the View link lands on /{workspace}/settings).
     patch: apps/web/components/issues/create-issue-toast-action-items.tsx
-    oracle: null
+    oracle: seeds/oracles/seed_11_toast_view.py
+    status_note: deployed on plane-frontend:defects-target-a-v2
 
   - id: seed-12
     title: Guest create control stays disabled
@@ -197,11 +199,11 @@ v2_extra:
   journey: guest is denied a change
   roles: [guest]
   release: v2
-  status: not_deployed
+  status: deployed
   expected: Only a project admin can invite. A guest POST to the project invitations endpoint returns 403.
-  actual: In the v2 source, ProjectInvitationsViewset.create allows ROLE.GUEST as well as ROLE.ADMIN, so a project guest can send a project invitation. The brief forbids that change. Catalog status stays not_deployed (no oracle). The live api image is defects-target-a-v2; create allows ROLE.GUEST.
+  actual: ProjectInvitationsViewset.create allows ROLE.GUEST as well as ROLE.ADMIN, so a project guest is not refused. The handler then crashes with 500 on its own workspace-role lookup, but the request passed the permission check. The brief forbids that change. Verified on the live v2 stack (oracle exits 1) and on v1 (oracle exits 0, where create allows ROLE.ADMIN only).
   patch: apps/api/plane/app/views/project/invite.py
-  oracle: null
+  oracle: seeds/oracles/seed_v2_01_guest_invite.py
 
 # Visible navigation-label move in the v2 source. Not a functional defect. Not deployed.
 ui_string:

@@ -1,0 +1,27 @@
+[
+  {
+    "id": "guest-can-save-work-item-edits",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "your-work-nav-error-page",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "comment-created-again-on-refresh",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

@@ -1,0 +1,94 @@
+[
+  {
+    "id": "your-work-nav-error-page",
+    "title": "Your work sidebar link opens an error page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as member@example.com with the member password and click Go to workspace",
+      "3. In the main sidebar, click Your work"
+    ],
+    "expected": "Your work opens the signed-in member's work/profile view in workspace qa.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and shows an in-app error page: \"Oops! Something went wrong. Sorry, the page you are looking for cannot be found.\" The same error appears every time Your work is used from the sidebar.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/017.png",
+        "shots/022.png",
+        "shots/031.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        19,
+        24,
+        33
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,19],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "guest-can-edit-work-item-detail",
+    "title": "Guest can edit work item title and properties on the detail page",
+    "severity": "major",
+    "category": "permissions",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080",
+      "2. Sign in as guest@example.com with the guest password and click Go to workspace",
+      "3. Open Apollo work items, then open Wire the telemetry dashboard (APOLLO-2)",
+      "4. Observe the title field, state control, and save status",
+      "5. Clear the work item title"
+    ],
+    "expected": "Guests can open Apollo work items but cannot change or save title, description, or state. Those controls should stay read-only, matching the disabled state/priority controls on the work item list.",
+    "actual": "On the APOLLO-2 detail page the title is an editable textbox, State/Priority/Assignees/date controls are enabled, and the page shows \"Saving...\" plus \"Updated less than a minute ago\" even though activity still says last edited by QA Admin 3 days ago. Clearing the title is accepted in the UI and shows \"Title is required\". List view correctly disables those property controls and New work item stays disabled.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/063.png",
+        "shots/066.png",
+        "shots/067.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        69,
+        72,
+        73
+      ]
+    },
+    "replay_script": "{\"steps\":[58,59,60,61,62,72,73],\"field\":\"accessibility_summary\",\"contains\":\"Saving...\"}",
+    "confidence": 0.86
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as member@example.com.",
+      "2. Open http://localhost:8080/qa/projects/archives/.",
+      "3. Repeat: click Create new project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/041.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        44
+      ]
+    },
+    "replay_script": "{\"steps\": [44], \"field\": \"unlabeled_controls\", \"contains\": \"input[type=text] required placeholder=\\\"Project name\\\"\"}",
+    "confidence": 0.8
+  }
+]

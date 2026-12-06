@@ -429,6 +429,8 @@ def run(
             worst_case_usd=last_projection,
             cost_by_phase=phase_costs,
             cost_by_model=model_costs,
+            history=history,
+            base_url=_base_url(browser),
         )
         if memory_started:
             _retain(memory, history, covered, _base_url(browser), brief)

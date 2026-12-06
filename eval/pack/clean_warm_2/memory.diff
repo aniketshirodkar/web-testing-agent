@@ -1,0 +1,42 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -8,3 +8,5 @@
+ - [Project pages list returns 500 under an empty state](project-pages-list-returns-500-under-an-empty-state.md)
+ - [Your work sidebar link can open an error page](your-work-sidebar-link-can-open-an-error-page.md)
+ - [Create accepts a title past the detail 255-character counter](create-accepts-a-title-past-the-detail-255-character-counter.md)
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys-3.md)
++- [Detail title past 255 shows Saving then a 400 with no inline error](detail-title-past-255-shows-saving-then-a-400-with-no-inline-error.md)
+--- a/app/detail-title-past-255-shows-saving-then-a-400-with-no-inline-error.md
++++ b/app/detail-title-past-255-shows-saving-then-a-400-with-no-inline-error.md
+@@ -0,0 +1,3 @@
++# Detail title past 255 shows Saving then a 400 with no inline error
++
++On the detail page the title counter can pass 255/255 and the header shows Saving... The update then fails with 400 and no validation message. Saving... is not proof the value was stored or rejected; reload the record and check the request.
+--- a/app/observed-pages-and-completed-journeys-3.md
++++ b/app/observed-pages-and-completed-journeys-3.md
+@@ -0,0 +1,13 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-2/
++- /qa/browse/APOLLO-3/
++- /qa/drafts/
++- /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/
++- /qa/projects/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/stickies/
++Verified journeys: Sign in, Create a project
+--- a/policy/INDEX.md
++++ b/policy/INDEX.md
+@@ -0,0 +1,3 @@
++# policy
++
++- [Row clicks can hit nested controls instead of opening the record](row-clicks-can-hit-nested-controls-instead-of-opening-the-record.md)
+--- a/policy/row-clicks-can-hit-nested-controls-instead-of-opening-the-record.md
++++ b/policy/row-clicks-can-hit-nested-controls-instead-of-opening-the-record.md
+@@ -0,0 +1,3 @@
++# Row clicks can hit nested controls instead of opening the record
++
++A work-item row is a link, but state and other controls sit inside it. Clicking the row can open the state menu or leave the URL unchanged. Do not treat the record as opened until the browse URL loads; use a direct record URL when the row click is swallowed.

@@ -1,0 +1,181 @@
+[
+  {
+    "id": "duplicate-comments-on-submit-or-refresh",
+    "title": "A single comment is persisted more than once after submit and refresh",
+    "severity": "major",
+    "category": "data_integrity",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080 and sign in as admin@example.com.",
+      "2. Open http://host.docker.internal:8080/qa/browse/APOLLO-5/.",
+      "3. Type \"Test comment from admin QA\" in Add comment and click Comment.",
+      "4. Refresh the work item page."
+    ],
+    "expected": "One Comment action stores exactly one comment that still appears once after reload.",
+    "actual": "After refresh, two identical \"Test comment from admin QA\" comments appear, a Success toast says the comment was created, and two POST /comments/ requests return 201. A later refresh of the same work item posted a third copy of the same comment.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/064.png",
+        "shots/065.png",
+        "shots/066.png",
+        "shots/103.png"
+      ],
+      "console": [],
+      "network": [
+        "POST http://host.docker.internal:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/4b450b44-114a-4c0b-afea-148186b02c40/comments/ 201",
+        "POST http://host.docker.internal:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/4b450b44-114a-4c0b-afea-148186b02c40/comments/ 201"
+      ],
+      "trace_step_ids": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        108,
+        109
+      ]
+    },
+    "replay_script": "replays/duplicate-comments-on-submit-or-refresh.py",
+    "confidence": 0.93
+  },
+  {
+    "id": "double-click-save-creates-two-work-items",
+    "title": "Double-clicking Save on create work item creates two records",
+    "severity": "major",
+    "category": "data_integrity",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080 and sign in as admin@example.com.",
+      "2. From a work item page, click New work item.",
+      "3. Enter a title and double-click Save."
+    ],
+    "expected": "Save creates a single work item even if the control is activated twice.",
+    "actual": "One double-click produced two Success toasts (APOLLO-7 and APOLLO-8) and two POST /issues/ responses with 201.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/099.png",
+        "shots/100.png",
+        "shots/101.png"
+      ],
+      "console": [],
+      "network": [
+        "POST http://host.docker.internal:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ 201",
+        "POST http://host.docker.internal:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/ 201"
+      ],
+      "trace_step_ids": [
+        105,
+        106,
+        107
+      ]
+    },
+    "replay_script": "replays/double-click-save-creates-two-work-items.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "sign-in-go-to-workspace-chrome-error",
+    "title": "Go to workspace after sign-in lands on a Chrome error page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080.",
+      "2. Enter guest@example.com, continue, enter the guest password.",
+      "3. Click Go to workspace."
+    ],
+    "expected": "Sign-in finishes in workspace qa.",
+    "actual": "The same Go to workspace click for guest, admin, and member navigates to chrome-error://chromewebdata/ instead of the workspace. The session is created; opening http://host.docker.internal:8080 afterward reaches /qa/.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/005.png",
+        "shots/022.png",
+        "shots/072.png"
+      ],
+      "console": [
+        "The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was untrustworthy. It was defined either in the final response or a redirect. Please deliver the response using the HTTPS protocol. You can also use the 'localhost' origin instead. See https://www.w3.org/TR/powerful-features/#potentially-trustworthy-origin and https://html.spec.whatwg.org/#the-cross-origin-opener-policy-header."
+      ],
+      "network": [],
+      "trace_step_ids": [
+        6,
+        24,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75
+      ]
+    },
+    "replay_script": "replays/sign-in-go-to-workspace-chrome-error.py",
+    "confidence": 0.78
+  },
+  {
+    "id": "work-item-row-click-opens-state-menu",
+    "title": "Clicking a work item row opens the state menu instead of the record",
+    "severity": "minor",
+    "category": "ux",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080 and sign in as admin@example.com.",
+      "2. Open Apollo work items.",
+      "3. Click the APOLLO-5 row (Test work item QA)."
+    ],
+    "expected": "Activating the work item row opens that work item.",
+    "actual": "The URL stays on the issues list and the nested State combobox opens (Search states\u2026). A later click on the same row was intercepted by the peek overlay and timed out, so the browse URL never loaded from the row click.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/055.png",
+        "shots/056.png",
+        "shots/040.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        57,
+        58,
+        42
+      ]
+    },
+    "replay_script": "replays/work-item-row-click-opens-state-menu.py",
+    "confidence": 0.86
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "title": "Issues list logs SyntaxError reading work item display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://host.docker.internal:8080 and sign in.",
+      "2. Open a project work items list (Apollo or another project)."
+    ],
+    "expected": "The issues list loads without console errors.",
+    "actual": "Loading the issues list repeatedly logs \"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\" for admin and guest. The list still renders.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/055.png",
+        "shots/074.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        36,
+        39,
+        45,
+        53,
+        57,
+        61,
+        76,
+        99
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-json-parse.py",
+    "confidence": 0.88
+  }
+]

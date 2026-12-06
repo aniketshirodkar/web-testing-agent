@@ -1,0 +1,62 @@
+[
+  {
+    "id": "comment-duplicates-on-refresh",
+    "title": "Refreshing a work item after adding a comment creates a second identical comment",
+    "severity": "major",
+    "category": "duplicate-write",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open Apollo work items, create a work item, and open it (APOLLO-4).",
+      "3. Type a comment and click Comment; confirm one comment is shown.",
+      "4. Refresh the work item page."
+    ],
+    "expected": "Reload keeps a single stored comment and does not POST again.",
+    "actual": "After refresh the Success dialog returns, the same comment body is listed twice, and another POST to the comments endpoint returns 201.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/046.png",
+        "shots/047.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/d2d94232-6f70-4bef-9ff1-99f98b717ce4/comments/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        48,
+        49
+      ]
+    },
+    "replay_script": "replays/comment-duplicates-on-refresh.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as admin@example.com.",
+      "2. Open http://localhost:8080/qa/projects/.",
+      "3. Repeat: click Add Project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/033.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        35
+      ]
+    },
+    "replay_script": "replays/unlabeled-required-input-type-text-required-placeholder-project-name.py",
+    "confidence": 0.8
+  }
+]

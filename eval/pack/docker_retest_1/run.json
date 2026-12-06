@@ -1,0 +1,49 @@
+{
+  "run_id": "docker_retest_1",
+  "journeys_defined": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle",
+    "Guest is denied a change"
+  ],
+  "journeys_completed": [
+    "Sign in",
+    "Create a project",
+    "Create and update a work item",
+    "Comment",
+    "Add a work item to a cycle"
+  ],
+  "seconds": 1307.1915203919998,
+  "cost": 1.89508035,
+  "stop_reason": "completed",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://host.docker.internal:8080/",
+    "http://host.docker.internal:8080/qa/",
+    "http://host.docker.internal:8080/qa/browse/APOLLO-1/",
+    "http://host.docker.internal:8080/qa/browse/APOLLO-2/",
+    "http://host.docker.internal:8080/qa/browse/APOLLO-5/",
+    "http://host.docker.internal:8080/qa/browse/APOLLO-6/",
+    "http://host.docker.internal:8080/qa/browse/APOLLO-7/",
+    "http://host.docker.internal:8080/qa/drafts/",
+    "http://host.docker.internal:8080/qa/notifications/",
+    "http://host.docker.internal:8080/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/",
+    "http://host.docker.internal:8080/qa/projects/",
+    "http://host.docker.internal:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/",
+    "http://host.docker.internal:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/6553aaa4-102d-4cd9-bf43-34d812914208/",
+    "http://host.docker.internal:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/",
+    "http://host.docker.internal:8080/qa/projects/3667ba30-e112-4e3d-94eb-441b0ea67d05/issues/",
+    "http://host.docker.internal:8080/qa/stickies/",
+    "http://host.docker.internal:8080/workspace/qa/",
+    "http://host.docker.internal:8080/workspace/qa/projects/"
+  ],
+  "mode": "warm",
+  "target": "plane",
+  "git_commit": "39d1e11350f5f714dc9ebfb6689ab00b38fa2ba4",
+  "phases": "all",
+  "memory_dir": "/app/runs/docker_memory"
+}

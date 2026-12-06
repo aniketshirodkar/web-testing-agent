@@ -1,0 +1,51 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -1,3 +1,5 @@
+-# App
++# app
+ 
+-No notes yet.
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys.md)
++- [Your work profile link returns not found](your-work-profile-link-returns-not-found.md)
++- [Cycles appear as Sprints in the project sidebar](cycles-appear-as-sprints-in-the-project-sidebar.md)
+--- a/app/cycles-appear-as-sprints-in-the-project-sidebar.md
++++ b/app/cycles-appear-as-sprints-in-the-project-sidebar.md
+@@ -0,0 +1,3 @@
++# Cycles appear as Sprints in the project sidebar
++
++In this project the cycle list is reached from the sidebar item labeled Sprints, not Cycles. Use that label when navigating to add a work item to a cycle.
+--- a/app/observed-pages-and-completed-journeys.md
++++ b/app/observed-pages-and-completed-journeys.md
+@@ -0,0 +1,13 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-4/
++- /qa/browse/APOLLO-5/
++- /qa/drafts/
++- /qa/notifications/
++- /qa/profiles/389cd637-b1a3-4f6f-ba79-a2be60d3e25c/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/stickies/
++Verified journeys: Sign in, Create a project
+--- a/app/your-work-profile-link-returns-not-found.md
++++ b/app/your-work-profile-link-returns-not-found.md
+@@ -0,0 +1,3 @@
++# Your work profile link returns not found
++
++The signed-in user's Your work sidebar link navigates to a profile URL that renders a not-found page instead of the profile. Use Home or a direct project URL to recover; do not treat that nav item as a working destination until the profile route loads.
+--- a/policy/INDEX.md
++++ b/policy/INDEX.md
+@@ -2,3 +2,4 @@
+ 
+ - [Row clicks can hit nested controls instead of opening the record](row-clicks-can-hit-nested-controls-instead-of-opening-the-record.md)
+ - [A success toast is not proof of a single persisted write](a-success-toast-is-not-proof-of-a-single-persisted-write.md)
++- [List-disabled controls do not prove the record editor denies writes](list-disabled-controls-do-not-prove-the-record-editor-denies-writes.md)
+--- a/policy/list-disabled-controls-do-not-prove-the-record-editor-denies-writes.md
++++ b/policy/list-disabled-controls-do-not-prove-the-record-editor-denies-writes.md
+@@ -0,0 +1,3 @@
++# List-disabled controls do not prove the record editor denies writes
++
++A list can show state and property controls disabled for a low-privilege role while the full record still presents an editable title and enabled state control. Confirm a denial only by attempting the save on the record and reloading; a disabled list control is not evidence the write was rejected.

@@ -1,0 +1,234 @@
+[
+  {
+    "id": "guest-fullscreen-title-save",
+    "title": "Guest can edit and save a work item title on the full-screen page",
+    "severity": "critical",
+    "category": "permissions",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items and open Draft the launch checklist in the side peek; confirm title and state controls are read-only.",
+      "3. Open a work item in full screen via /qa/browse/APOLLO-5/ (or APOLLO-6).",
+      "4. Change the Work item title field.",
+      "5. Reload the page."
+    ],
+    "expected": "Guests can open Apollo work items but cannot save a title, description, or state change.",
+    "actual": "On the full-screen browse page the title is an editable textbox and other property controls are enabled. Typing a new title shows Saving..., and after reload APOLLO-5 still shows the guest-typed title instead of Test cycle item from member.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/081.png",
+        "shots/103.png",
+        "shots/107.png",
+        "shots/111.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        86,
+        110,
+        112,
+        120,
+        123,
+        125
+      ]
+    },
+    "replay_script": "{\"steps\":[77,78,79,80,81,122,123,125],\"field\":\"accessibility_summary\",\"contains\":\"textbox \\\"Work item title\\\": This is an invalid overlong title value typed by guest to test permission enforcement and validation\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "your-work-404",
+    "title": "Your work sidebar link opens an in-app not-found error page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. In the main sidebar, click Your work."
+    ],
+    "expected": "Your work opens the signed-in member's work/profile view.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and shows Oops! Something went wrong. / Sorry, the page you are looking for cannot be found. The same error is reached every time Your work is used from the sidebar.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/013.png",
+        "shots/018.png",
+        "shots/031.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        14,
+        19,
+        34
+      ]
+    },
+    "replay_script": "{\"steps\":[14],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "pages-api-500",
+    "title": "Apollo Pages request returns 500 after opening Pages",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open project Apollo.",
+      "3. Click Pages in the project sidebar."
+    ],
+    "expected": "Pages loads or shows a handled empty state without a server error.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returns 500 Internal Server Error. The UI still shows the empty Pages marketing screen. The 500 repeats on refresh.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/039.png",
+        "shots/043.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        42,
+        47,
+        48
+      ]
+    },
+    "replay_script": "{\"steps\":[39,42],\"field\":\"failed_requests\",\"contains\":\"/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "double-click-duplicate-issues",
+    "title": "Double-clicking Save creates two work items from one form",
+    "severity": "major",
+    "category": "data-integrity",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open Apollo work items and click New work item.",
+      "3. Enter a title.",
+      "4. Double-click Save."
+    ],
+    "expected": "One submit creates one work item.",
+    "actual": "Two Success dialogs appear (APOLLO-6 and APOLLO-7) with the same title, the list count jumps to 7, and two POST /issues/ requests both return 201.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/100.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        105,
+        106,
+        107
+      ]
+    },
+    "replay_script": "{\"steps\":[102,105,106,107],\"field\":\"accessibility_summary\",\"contains\":\"button \\\"APOLLO-6\\\"\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "duplicate-comment-on-reopen",
+    "title": "Saving a comment then reopening the work item duplicates the comment",
+    "severity": "major",
+    "category": "data-integrity",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open APOLLO-4, switch to Comments, type a comment, and click Comment.",
+      "3. Refresh, then open APOLLO-4 again and view Comments."
+    ],
+    "expected": "The comment is stored once and shown once after reload.",
+    "actual": "The first save shows Comment created successfully. Reopening APOLLO-4 fires another POST to comments/ (201) while the Comments tab is empty. Later the same text Test comment from member on APOLLO-4 appears twice.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/059.png",
+        "shots/070.png",
+        "shots/094.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/55881483-45f4-49ef-897d-139851e0e749/comments/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        64,
+        75,
+        100
+      ]
+    },
+    "replay_script": "{\"steps\":[58,62,63,64,65,75,100],\"field\":\"accessibility_summary\",\"contains\":\"QA Member commented less than a minute ago\"}",
+    "confidence": 0.86
+  },
+  {
+    "id": "display-properties-json-parse",
+    "title": "Work item pages log a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "console",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open Apollo work items or Cycles."
+    ],
+    "expected": "Primary project pages load without console errors.",
+    "actual": "Console repeatedly shows Unable to read work item display properties SyntaxError: Unexpected end of JSON input on work item and cycle views.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/036.png",
+        "shots/052.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        39,
+        49,
+        57,
+        60,
+        65,
+        74,
+        84,
+        102,
+        104
+      ]
+    },
+    "replay_script": "{\"steps\":[57],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as member@example.com.",
+      "2. Open http://localhost:8080/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/.",
+      "3. Repeat: click Create new project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/040.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        44
+      ]
+    },
+    "replay_script": "{\"steps\": [44], \"field\": \"unlabeled_controls\", \"contains\": \"input[type=text] required placeholder=\\\"Project name\\\"\"}",
+    "confidence": 0.8
+  }
+]

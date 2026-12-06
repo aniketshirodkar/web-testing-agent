@@ -1,0 +1,37 @@
+[
+  {
+    "id": "guest-can-save-work-item-edits",
+    "verdict": "inconclusive",
+    "reason": "symptom_missing_from_final_observation"
+  },
+  {
+    "id": "duplicate-comments-on-submit-or-refresh",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "double-click-save-creates-two-work-items",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "sign-in-go-to-workspace-chrome-error",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-row-click-opens-state-menu",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-display-properties-json-parse",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "verdict": "inconclusive",
+    "reason": "browser_action_4 LookupError"
+  }
+]

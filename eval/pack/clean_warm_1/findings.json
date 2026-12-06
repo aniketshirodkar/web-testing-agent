@@ -1,0 +1,125 @@
+[
+  {
+    "id": "your-work-nav-error",
+    "title": "Your work sidebar link opens a not-found error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/?next_path=/qa/ and sign in as member@example.com.",
+      "2. Open Your work from the main sidebar (/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/)."
+    ],
+    "expected": "Your work opens the signed-in member\u2019s work page.",
+    "actual": "The app\u2019s own Your work link shows \u201cOops! Something went wrong.\u201d and \u201cthe page you are looking for cannot be found.\u201d",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/010.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7,
+        12
+      ]
+    },
+    "replay_script": "replays/your-work-nav-error.py",
+    "confidence": 0.95
+  },
+  {
+    "id": "pages-api-500",
+    "title": "Apollo Pages navigation hits a 500 from the pages API",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/?next_path=/qa/ and sign in as member@example.com.",
+      "2. Open Apollo, then open Pages from project navigation."
+    ],
+    "expected": "Pages loads without server errors.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returns 500 Internal Server Error. The same 500 repeats when the Pages route is revisited.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/015.png",
+        "shots/034.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        17,
+        38
+      ]
+    },
+    "replay_script": "replays/pages-api-500.py",
+    "confidence": 0.93
+  },
+  {
+    "id": "double-click-save-duplicates",
+    "title": "Double-clicking Save creates two work items",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/?next_path=/qa/ and sign in as member@example.com.",
+      "2. Click New work item.",
+      "3. Enter title Test adversarial item.",
+      "4. Double-click Save."
+    ],
+    "expected": "One work item is created; Save is idempotent while the first request is in flight.",
+    "actual": "Two successful POSTs (201) created APOLLO-4 and APOLLO-5, and two Success toasts appeared for the same title.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/051.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        55,
+        56,
+        57
+      ]
+    },
+    "replay_script": "replays/double-click-save-duplicates.py",
+    "confidence": 0.97
+  },
+  {
+    "id": "work-item-display-properties-json",
+    "title": "Work items list throws a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/?next_path=/qa/ and sign in as member@example.com.",
+      "2. Open Apollo work items."
+    ],
+    "expected": "The work items page loads with no console errors.",
+    "actual": "Console reports \u201cUnable to read work item display properties SyntaxError: Unexpected end of JSON input\u201d. The same error appears for guest on the same page.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png",
+        "shots/024.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        13,
+        27,
+        53
+      ]
+    },
+    "replay_script": "replays/work-item-display-properties-json.py",
+    "confidence": 0.86
+  }
+]

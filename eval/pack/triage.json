@@ -1,0 +1,52 @@
+{
+  "note": "Hand triage of the clean Target A v1 runs (commit c7a914b). A finding is seeded only when its reported symptom is the planted defect, not merely the same page. The scripted crawl's unlabeled inputs are hidden combobox nodes, not the create-project name field, so they are not seed-04. React error #418 is hydration noise, not a planted defect.",
+  "runs": {
+    "clean_cold_1": {
+      "guest-fullscreen-title-save": "seed-09",
+      "your-work-404": "seed-01",
+      "pages-api-500": "seed-03"
+    },
+    "clean_cold_2": {
+      "guest-can-save-work-item-edits": "seed-09",
+      "your-work-nav-error-page": "seed-01",
+      "comment-created-again-on-refresh": "seed-07",
+      "work-item-display-properties-json-parse": "seed-02",
+      "unlabeled-required-input-type-text-required-placeholder-project-name": "seed-04"
+    },
+    "clean_cold_3": {
+      "your-work-nav-error-page": "seed-01",
+      "guest-can-edit-work-item-detail": "seed-09"
+    },
+    "clean_warm_1": {
+      "your-work-nav-error": "seed-01",
+      "pages-api-500": "seed-03",
+      "double-click-save-duplicates": "seed-06",
+      "work-item-display-properties-json": "seed-02"
+    },
+    "clean_warm_2": {
+      "your-work-error-page": "seed-01",
+      "guest-detail-allows-edits": "seed-09",
+      "work-item-row-click-does-not-open-detail": null,
+      "unlabeled-required-input-type-text-required-placeholder-project-name": "seed-04"
+    },
+    "clean_warm_3": {
+      "comment-duplicates-on-refresh": "seed-07",
+      "unlabeled-required-input-type-text-required-placeholder-project-name": "seed-04"
+    },
+    "clean_naive_1": {},
+    "clean_naive_2": {},
+    "clean_naive_3": {},
+    "clean_scripted_1": "auto",
+    "clean_scripted_2": "auto",
+    "clean_scripted_3": "auto"
+  },
+  "scripted_rules": [
+    {"match": "Unable to read work item display properties", "seed": "seed-02"},
+    {"match": "/pages/ returned 500", "seed": "seed-03"}
+  ],
+  "false_positives": {
+    "clean_warm_2": {
+      "work-item-row-click-does-not-open-detail": "The row is one link wrapping the state and priority buttons, so a click lands on a nested control. That is how the row is built, not a defect, and it matches no planted seed."
+    }
+  }
+}

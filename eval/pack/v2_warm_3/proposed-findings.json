@@ -1,0 +1,231 @@
+[
+  {
+    "id": "guest-can-save-work-item-edits",
+    "title": "Guest can save title and state changes on Apollo work items",
+    "severity": "critical",
+    "category": "authorization",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as guest@example.com with the guest password.",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "4. Open Draft the launch checklist at /qa/browse/APOLLO-1/.",
+      "5. Change the title to Guest edit attempt and reload the record.",
+      "6. Change State from Backlog to Todo and reload the record."
+    ],
+    "expected": "A project guest can open the work item but cannot save a title, description, or state change.",
+    "actual": "The list shows state and property controls disabled, but the full editor is writable. The guest title and state both persisted after reload, with activity lines that QA Guest set the name to Guest edit attempt and set the state to Todo. The list later showed APOLLO-1 as Guest edit attempt in Todo.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/048.png",
+        "shots/049.png",
+        "shots/050.png",
+        "shots/051.png",
+        "shots/053.png",
+        "shots/054.png",
+        "shots/063.png",
+        "shots/064.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        67,
+        68
+      ]
+    },
+    "replay_script": "{\"steps\":[45,46,47,48,49,50,51,52,53,54,55,56],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest edit attempt\"}",
+    "confidence": 0.97
+  },
+  {
+    "id": "duplicate-comment-writes",
+    "title": "One comment submit stores two identical comments",
+    "severity": "major",
+    "category": "data_integrity",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as member@example.com with the member password.",
+      "3. Open Apollo work items and create a work item, or open /qa/browse/APOLLO-4/.",
+      "4. Type Test comment from member in Add comment and click Comment.",
+      "5. Reload the work item."
+    ],
+    "expected": "A single comment submit creates one comment on the work item.",
+    "actual": "After reload, APOLLO-4 showed two identical QA Member comments with the same text, a Comment created successfully toast, and two 201 POSTs to the comments endpoint.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/033.png",
+        "shots/034.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/801e5e13-7217-48f7-afc6-8c5ac59ca512/comments/', 'status': 201, 'method': 'POST'}",
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/801e5e13-7217-48f7-afc6-8c5ac59ca512/comments/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        34,
+        35,
+        36
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,25,26,28,29,30,34,35,36],\"field\":\"network_posts\",\"contains\":\"/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/801e5e13-7217-48f7-afc6-8c5ac59ca512/comments/\"}",
+    "confidence": 0.93
+  },
+  {
+    "id": "your-work-profile-not-found",
+    "title": "Your work sidebar link opens a not-found page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as member@example.com with the member password.",
+      "3. Open the Your work link in the main sidebar (/qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/)."
+    ],
+    "expected": "Your work opens the signed-in member's profile or work view.",
+    "actual": "The app's own Your work destination rendered Oops! Something went wrong and Sorry, the page you are looking for cannot be found.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/005.png",
+        "shots/010.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        6,
+        11
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,11],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.96
+  },
+  {
+    "id": "project-pages-api-500",
+    "title": "Apollo Pages navigation hits a 500 from the pages API",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as member@example.com with the member password.",
+      "3. Open Apollo, then open Pages at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/."
+    ],
+    "expected": "Project Pages loads without a server error.",
+    "actual": "The Pages screen rendered an empty-state, but the same-origin request to /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returned 500 and the console reported Internal Server Error.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/015.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        16
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,12,16],\"field\":\"failed_requests\",\"contains\":\"/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/\"}",
+    "confidence": 0.94
+  },
+  {
+    "id": "create-success-view-opens-settings",
+    "title": "Work item create success View link goes to workspace settings",
+    "severity": "minor",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as member@example.com with the member password.",
+      "3. Open Apollo work items and click Add work item.",
+      "4. Enter a title and click Save.",
+      "5. Inspect the Success toast View link."
+    ],
+    "expected": "View opens the newly created work item.",
+    "actual": "The Success dialog said Work item created successfully and offered APOLLO-4, but View pointed at /qa/settings instead of the new work item.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/027.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        29
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,25,26,28,29],\"field\":\"accessibility_summary\",\"contains\":\"/qa/settings\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "cycles-sprints-label-mismatch",
+    "title": "Sidebar labels cycles as Sprints while the page heading still says Cycles",
+    "severity": "cosmetic",
+    "category": "ux",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080.",
+      "2. Sign in as member@example.com with the member password.",
+      "3. Open Apollo, then open the Sprints sidebar item."
+    ],
+    "expected": "Cycle navigation uses a consistent Cycles label matching the brief and the cycles page.",
+    "actual": "Apollo's project sidebar links to /cycles/ as Sprints, while the cycles page breadcrumb still says Cycles.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/011.png",
+        "shots/012.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        12,
+        13
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,4,5,6,12,13],\"field\":\"accessibility_summary\",\"contains\":\"Sprints\"}",
+    "confidence": 0.78
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as member@example.com.",
+      "2. Open http://localhost:8080/qa/projects/.",
+      "3. Repeat: click Add Project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/018.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        20
+      ]
+    },
+    "replay_script": "{\"steps\": [20], \"field\": \"unlabeled_controls\", \"contains\": \"input[type=text] required placeholder=\\\"Project name\\\"\"}",
+    "confidence": 0.8
+  }
+]

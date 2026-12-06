@@ -1,0 +1,22 @@
+[
+  {
+    "id": "your-work-nav-error",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "work-item-row-opens-state",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "guest-detail-controls-enabled",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  }
+]

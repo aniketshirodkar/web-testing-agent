@@ -1,0 +1,180 @@
+[
+  {
+    "id": "your-work-nav-error",
+    "title": "Your work sidebar link opens an error page",
+    "severity": "major",
+    "category": "broken-navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. After landing in workspace qa, open Your work from the main sidebar (link target /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/)."
+    ],
+    "expected": "The signed-in member's Your work / profile view loads.",
+    "actual": "The app's own sidebar destination renders heading \"Oops! Something went wrong.\" and copy that the page cannot be found, with a Go to Home button.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/007.png",
+        "shots/009.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        8,
+        10
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,6,7,8,10],\"field\":\"accessibility_summary\",\"contains\":\"Oops! Something went wrong.\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "project-pages-list-500",
+    "title": "Apollo Pages shows empty state while the list request returns 500",
+    "severity": "major",
+    "category": "network-error",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open project Apollo, then open Pages from the project sidebar (/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/)."
+    ],
+    "expected": "Pages either lists documents or a true empty state after a successful list response, with no 5xx.",
+    "actual": "The screen shows empty-state copy and Create your first Page while GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returns 500 (repeated on later visits).",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/016.png",
+        "shots/023.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        17,
+        25
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,6,7,8,17],\"field\":\"failed_requests\",\"contains\":\"/pages/\"}",
+    "confidence": 0.95
+  },
+  {
+    "id": "comment-duplicates-on-refresh",
+    "title": "Refreshing a work item after adding a comment creates a second identical comment",
+    "severity": "major",
+    "category": "duplicate-write",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open Apollo work items, create a work item, and open it (APOLLO-4).",
+      "3. Type a comment and click Comment; confirm one comment is shown.",
+      "4. Refresh the work item page."
+    ],
+    "expected": "Reload keeps a single stored comment and does not POST again.",
+    "actual": "After refresh the Success dialog returns, the same comment body is listed twice, and another POST to the comments endpoint returns 201.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/046.png",
+        "shots/047.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/d2d94232-6f70-4bef-9ff1-99f98b717ce4/comments/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        48,
+        49
+      ]
+    },
+    "replay_script": "{\"steps\":[20,21,22,23,24,39,40,41,42,44,47,48,49],\"field\":\"accessibility_summary\",\"contains\":\"QA Admin commented less than a minute ago\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-display-properties-parse-error",
+    "title": "Work items list logs a JSON parse error for display properties",
+    "severity": "minor",
+    "category": "console-error",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open Apollo Work items (/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/)."
+    ],
+    "expected": "The work items list loads without console exceptions.",
+    "actual": "Console reports \"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\" on the issues list (also seen for admin and guest on the same page). The list still renders.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/012.png"
+      ],
+      "console": [
+        "Unable to read work item display properties SyntaxError: Unexpected end of JSON input"
+      ],
+      "network": [],
+      "trace_step_ids": [
+        13,
+        39,
+        55,
+        60,
+        64
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,6,7,8,13],\"field\":\"console_errors\",\"contains\":\"Unable to read work item display properties SyntaxError: Unexpected end of JSON input\"}",
+    "confidence": 0.88
+  },
+  {
+    "id": "command-search-unlabeled",
+    "title": "Command search field has no programmatic label",
+    "severity": "cosmetic",
+    "category": "accessibility",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Land on workspace Home (/qa/)."
+    ],
+    "expected": "Visible form fields have a programmatic label; a placeholder alone is not enough.",
+    "actual": "The header command field is only identified by placeholder \"Search commands...\" and is listed as unlabeled on Home and later workspace pages.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/007.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        8
+      ]
+    },
+    "replay_script": "{\"steps\":[2,3,6,7,8],\"field\":\"unlabeled_controls\",\"contains\":\"placeholder=\\\"Search commands...\\\"\"}",
+    "confidence": 0.8
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as admin@example.com.",
+      "2. Open http://localhost:8080/qa/projects/.",
+      "3. Repeat: click Add Project.",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/033.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        35
+      ]
+    },
+    "replay_script": "{\"steps\": [35], \"field\": \"unlabeled_controls\", \"contains\": \"input[type=text] required placeholder=\\\"Project name\\\"\"}",
+    "confidence": 0.8
+  }
+]

@@ -1,0 +1,137 @@
+[
+  {
+    "id": "guest-can-save-title-and-state",
+    "title": "Guest can save title and state changes on work items they did not create",
+    "severity": "critical",
+    "category": "security",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Enter email guest@example.com and click Continue.",
+      "3. Enter the guest password and click Go to workspace.",
+      "4. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "5. Open the full record at /qa/browse/APOLLO-1/ (Draft the launch checklist), not the list peek.",
+      "6. Change Work item title to Guest edit attempt.",
+      "7. Reload the page.",
+      "8. Open State and choose Todo.",
+      "9. Reload the page."
+    ],
+    "expected": "A workspace guest can open Apollo work items but cannot save a title, description, or state change.",
+    "actual": "The list and peek views disable state and property controls, but the full record shows an editable title and an enabled State control. After reload the title remained Guest edit attempt and activity showed QA Guest set the name to Guest edit attempt. After the state change and another reload, State was Todo and activity showed QA Guest set the state to Todo. A later title edit also persisted.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/040.png",
+        "shots/041.png",
+        "shots/042.png",
+        "shots/043.png",
+        "shots/044.png",
+        "shots/046.png",
+        "shots/047.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        47,
+        48,
+        49,
+        50,
+        51,
+        53,
+        54
+      ]
+    },
+    "replay_script": "{\"steps\":[42,43,44,45,46,47,49,50,51,52,53,54],\"field\":\"accessibility_summary\",\"contains\":\"set the name to Guest edit attempt\"}",
+    "confidence": 0.98
+  },
+  {
+    "id": "create-success-view-link-goes-to-settings",
+    "title": "Create-success View link points at workspace settings instead of the new work item",
+    "severity": "minor",
+    "category": "ux",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Enter email admin@example.com and click Continue.",
+      "3. Enter the admin password and click Go to workspace.",
+      "4. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "5. Click Add work item, enter title QA test item 1, and click Save."
+    ],
+    "expected": "The success toast View action opens the work item that was just created.",
+    "actual": "The Success dialog reported Work item created successfully and showed APOLLO-4, but the View link href was /qa/settings.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/027.png"
+      ],
+      "console": [],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/', 'status': 201, 'method': 'POST'}"
+      ],
+      "trace_step_ids": [
+        33
+      ]
+    },
+    "replay_script": "{\"steps\":[25,26,27,28,29,30,31,32,33],\"field\":\"accessibility_summary\",\"contains\":\"/qa/settings\"}",
+    "confidence": 0.86
+  },
+  {
+    "id": "work-item-row-click-opens-state-menu",
+    "title": "Clicking a work-item row opens the nested state menu instead of the record",
+    "severity": "minor",
+    "category": "ux",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as admin@example.com.",
+      "3. Open Apollo work items at /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/.",
+      "4. Click the APOLLO-4 row (QA test item 1)."
+    ],
+    "expected": "Clicking a work-item row opens that work item.",
+    "actual": "The URL stayed on the issues list and the in-row State control expanded to Search states... instead of navigating to /qa/browse/APOLLO-4/.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/029.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        35
+      ]
+    },
+    "replay_script": "{\"steps\":[25,26,27,28,29,30,34,35],\"field\":\"accessibility_summary\",\"contains\":\"Search states...\"}",
+    "confidence": 0.9
+  },
+  {
+    "id": "module-name-renders-as-uuid-after-refresh",
+    "title": "APOLLO-2 module name renders as a UUID after refresh",
+    "severity": "minor",
+    "category": "functional",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 in a fresh session.",
+      "2. Sign in as guest@example.com.",
+      "3. Open /qa/browse/APOLLO-2/.",
+      "4. Confirm Modules shows Core.",
+      "5. Refresh the page."
+    ],
+    "expected": "The module continues to display as Core after reload.",
+    "actual": "Before refresh Modules showed Core. After refresh it showed a8217347-627d-4f75-9303-7d48c7cd424b.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/056.png",
+        "shots/057.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        67,
+        73
+      ]
+    },
+    "replay_script": "{\"steps\":[42,43,44,45,46,67,73],\"field\":\"accessibility_summary\",\"contains\":\"a8217347-627d-4f75-9303-7d48c7cd424b\"}",
+    "confidence": 0.78
+  }
+]

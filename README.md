@@ -1,70 +1,52 @@
 # Web testing agent
 
-## What this repo is
+A black-box agent that tests a web app the way a person would, keeps only the defects it can reproduce, and gets cheaper on later runs by reading notes it wrote itself. This repo is the tester. It does not contain the app under test.
 
-Autonomous black-box tester for the work trial. This repo holds the agent, the baselines, and the evaluation harness. It does not hold the app under test. The agent receives a URL and the one-page product brief only — not `seeds/`, Plane source, or server logs.
+The agent is given a URL and a one-page product brief. It never sees the app's source, the planted-defect catalog in `seeds/`, or the server logs.
 
-### Two repos
+## Results
 
-| Repo | What it is |
-| --- | --- |
-| [aniketshirodkar/plane](https://github.com/aniketshirodkar/plane) | Private snapshot of Plane v1.5.1. The target app (Target A). |
-| this repo | The tester. It may only receive a URL and a one-page product brief. |
+Clean Target A v1 runs, all from commit `c7a914b`, three runs per configuration. Mean, with the min and max in parentheses. Recall is planted seeds matched out of the 10 deployed in v1. A seed no run attempted still counts as unmatched.
 
-Plane's running data and `plane.env` live in `~/plane-selfhost` and stay out of both git repos. That folder is runtime, not git. Account passwords stay in `brief/product-brief.md`. `memory/` and `runs/` are gitignored. `eval/pack/` is the redacted deliverable 3.
+| metric | cold | warm | naive | scripted |
+| --- | --- | --- | --- | --- |
+| recall | 0.33 (0.20–0.50) | 0.30 (0.20–0.40) | 0.00 (0.00–0.00) | 0.20 (0.20–0.20) |
+| precision | 1.00 (1.00–1.00) | 0.92 (0.75–1.00) | n/a | 0.09 (0.09–0.09) |
+| replay rate | 1.00 (1.00–1.00) | 1.00 (1.00–1.00) | n/a | 0.00 (0.00–0.00) |
+| journey coverage | 0.61 (0.17–0.83) | 0.44 (0.17–0.83) | n/a | 0.17 (0.17–0.17) |
+| cost/run ($) | 1.50 (0.72–2.11) | 0.99 (0.85–1.16) | 0.02 (0.01–0.03) | 0.00 (0.00–0.00) |
+| cost/valid ($) | 0.47 (0.34–0.70) | 0.37 (0.21–0.58) | n/a | 0.00 (0.00–0.00) |
+| seconds | 844 (579–1006) | 693 (599–839) | 124 (42–245) | 144 (142–146) |
 
-### Layout
+Naive and scripted report nothing worth replaying, so precision, replay rate, and cost per valid finding are not applicable for the naive runs. The scripted crawler reports 45 findings a run and two of them are real, which is why its precision is 0.09.
 
-```
-agent/                 loop, browser, findings, memory, JSONL trace, smoke.py
-  browser/             Playwright session
-  findings/            replay gate
-  loop/                phases and runner
-  memory/              Markdown store (code only; notes are not kept here)
-  trace/               step model, budget, cost
-  smoke.py             no-model sign-in check
-baselines/
-  naive/               one-prompt runner
-  scripted/            no-model crawler and HTML fixtures
-eval/                  metric definitions, harness, fixture charts, results.md
-  pack/                redacted traces for deliverable 3
-  live_results.md      live Plane numbers
-  results.md           fixture table from eval/fixtures/sample_runs.json
-brief/                 product-brief.md, the only product page the agent may read
-seeds/                 catalog.yaml and oracle scripts (not for the agent; dockerignored)
-schema/                step.schema.json
-viewer/                index.html trace browser and sample.jsonl
-target/                reset.sh and notes for the running Plane
-targets/twenty/        Twenty CRM transfer target
-docs/                  how-it-works.md walkthrough
-Dockerfile             one-command image
-CONTRACT.md            shared build contract
-requirements.txt
-```
+![Seeded recall against cost per run](eval/recall_vs_cost.png)
 
-Tests sit next to the code as `test_*.py`, except `agent/memory/tests/`.
+Where it wins: every finding the agent kept was reproduced by a generated replay script, and on the cold runs every one of them was a planted defect. The warm runs cost about two thirds of the cold runs. The scripted crawler is free but buries its two real findings under repeated console noise.
+
+Where it loses: recall stays near a third. Seeds 05 (a negative number accepted in an archive setting), 08 (a guest reaching someone else's record by editing an id), and 10 (a cycle's completed count) were never found. The warm runs did not recall more than the cold runs per run. Journey coverage swings from one journey to five of six, and one warm run kept a false positive about a row click.
+
+The learning chain is `cold_1`, then `warm_1` to `warm_3` continuing on the memory `cold_1` wrote. Unique seeds found grew 3, 5, 6, 7. That is memory adding coverage across runs, not any single run getting better.
+
+![Cumulative unique seeds across the learning chain](eval/learning_curve.png)
+
+`python -m eval.score` recomputes the table and both charts from `eval/pack/triage.json`.
+
+Every run behind a number in this file is in `eval/pack/`, redacted: the trace, the findings, the summary, the replay scripts, the screenshots, and the memory before and after the run. `eval/pack/README.md` is the index. `eval/pack/archive/` holds earlier runs that are not part of these numbers.
 
 ## Architecture
 
-The agent is a black-box loop. It does not read the app source. Phases, in order: plan, explore, journey, adversarial, review, report.
+The loop runs six phases in order: plan, explore, journey, adversarial, review, report. `grok-4.3` chooses browser actions, `grok-4.6` reviews the trace for defects, and `grok-4.7` writes the closing summary. The budget is $4, 40 minutes, and 200 steps. A run that stops early still writes its summary.
 
-Each run writes one JSONL trace, one JSON object per line. Screenshots are files the trace points at. `docs/how-it-works.md` is the plain-language walkthrough. `viewer/index.html` is the run UI the assignment asked for: a static page that loads a run folder and shows each step's screenshot.
+The browser hands the model a bounded accessibility snapshot and resolves controls by their accessible name. Actions are click, double click, type, select, navigate, back, refresh, new tab, switch tab, switch role, and wait.
 
-The browser sends bounded accessibility snapshots to the model and resolves controls by accessible name.
+Each run writes one JSONL trace, one step per line, with the action, the observation, the model call and its cost, and the outcome. `viewer/index.html` loads a run folder and shows each step next to its screenshot. `docs/how-it-works.md` walks through a run in plain language.
 
-Memory is two Markdown layers, `app` and `policy`, 32 KB each. Cold runs use a fresh run-local store. Warm runs load the shared store. The run folder holds before and after copies in `memory-start/` and `memory/`.
+A finding is kept only when a generated Playwright script reproduces it. The script exits 42 when the symptom is present, 0 when it is absent, and 2 when setup fails. Anything else is dropped, so the report contains only defects a person can replay.
 
-Each run writes complete reports to `findings.json` and candidate verdicts to `replay-results.json`. Replays start a fresh browser session and return 42 on the recorded symptom, 0 on absence, and 2 on setup failure. The gate also classifies crashes and timeouts as inconclusive.
-
-The budget is $4 and 40 minutes. If a run stops early, it still writes a partial summary.
-
-Baselines are the one-prompt naive runner and a no-model crawler.
-
-The eval harness scores recall, precision, replay rate, journey coverage, page coverage, cost, and wall-clock. Fixture charts from `eval/fixtures/sample_runs.json` live next to `eval/results.md`. Live Plane numbers and charts are `eval/live_results.md`, `eval/live_coverage_vs_cost.png`, and `eval/live_learning_curve.png`.
+Memory is two Markdown layers, `app` for things noticed about this product and `policy` for general testing lessons, capped at 32 KB. A cold run starts from an empty store. A warm run reads the shared store and writes back to it. The run folder keeps both copies, so the diff shows what the run learned.
 
 ## Setup
-
-Setup assumes a separately running Plane instance at http://localhost:8080. Default live web and api images are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` (v1). Worker and beat-worker stay on the official v1.5.1 backend image.
 
 ```bash
 python3 -m venv .venv
@@ -72,89 +54,99 @@ python3 -m venv .venv
 .venv/bin/playwright install chromium
 ```
 
-Restore the database before a scored run:
+The target is a Plane v1.5.1 instance already running at http://localhost:8080. The default images are `plane-frontend:defects-target-a` and `plane-backend:defects-target-a`. Restore the database before a scored run:
 
 ```bash
 ./target/reset.sh restore
 ```
 
-Journeys and accounts are in `brief/product-brief.md`.
+Accounts, journeys, and the workspace are in `brief/product-brief.md`. `target/README.md` covers the Caddy rate limit, which has to be raised to 5000 requests a minute or the app blanks itself after sign-in.
 
 ## One-command run
 
-Set `XAI_API_KEY` in the runtime environment and choose a mode: `warm`, `cold`, or `naive`.
-
 ```bash
+export XAI_API_KEY=...
 python -m agent.run --mode warm --url http://localhost:8080 --live
 ```
 
-`warm` loads memory. `cold` loads empty memory (cold vs warm is agent memory, not app load). `naive` is the one-prompt baseline: no brief, no passwords, no memory.
-
-Docker, from the repo root:
+`warm` loads the shared memory, `cold` starts empty, and `naive` is the baseline: one sentence and no brief, no accounts, and no memory. `--phases explore,review` runs part of the loop, which is useful for iterating on one phase.
 
 ```bash
 docker build -t web-testing-agent .
 docker run --rm \
   -e XAI_API_KEY \
+  -e WTA_GIT_COMMIT=$(git rev-parse HEAD) \
   --shm-size=1g \
   -v "$PWD/runs:/app/runs" \
-  -v "$PWD/memory:/app/memory" \
   web-testing-agent \
   python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
 ```
 
-The image build does not need `XAI_API_KEY`. Pass the key at run time. `seeds/` is dockerignored and is not copied into the image. `docker_warm_1` already completed this path.
+The image has no `.git` directory, so pass `WTA_GIT_COMMIT` to stamp the run. `seeds/` is excluded by `.dockerignore` and is not in the image.
 
-`python -m agent.smoke` remains the no-model sign-in check. It signs in as the member, writes `runs/smoke/trace.jsonl` and `runs/smoke/summary.md`, and does not call a model.
+The image was rebuilt and run once against the v1 stack, warm, from the policy notes only. It finished in 1307 seconds at $1.90, covered 5 of 6 journeys, and kept 5 findings. Three of those are planted defects (seed-02, seed-06, seed-07). One is the same row-click false positive the host runs kept. The fifth is the container itself: "Go to workspace" navigates to a host name the container cannot resolve, and the run recovers by opening `host.docker.internal`. An earlier attempt was stopped because it was driving the same database as a v2 run.
 
-Models: `grok-4.3` chooses actions, `grok-4.6` reviews, `grok-4.7` writes the closing report.
+`python -m agent.smoke` signs in as the member without calling a model, and is the quickest check that the target is reachable.
+
+## Target A v2
+
+v2 adds two defects and fixes two. `seeds/oracles/seed_11_toast_view.py` checks that the "view" action on a new work item opens the item, and `seeds/oracles/seed_v2_01_guest_invite.py` checks that a guest cannot send a project invitation. Both exit 1 on the v2 images and the invite oracle exits 0 on v1. The seed-02 and seed-05 oracles exit 0 on v2, confirming those two are fixed.
+
+Swap the running images with the compose override in `~/plane-selfhost/plane-app`, then put the Caddy limit back to 5000. Load `plane.env` in that shell first. The v2 api image exits on startup when `SECRET_KEY` is empty. The stack was put back on the v1 images after these runs.
+
+The three warm runs started from the `policy` layer only, so notes about Plane's own screens did not hide the renamed navigation. All three finished, at $0.97, $1.23, and $1.22.
+
+| run | journeys | kept | planted defects |
+| --- | --- | --- | --- |
+| v2_warm_1 | 2 of 6 | 4 | seed-01, seed-04, seed-09, plus a false positive about a row click |
+| v2_warm_2 | 1 of 6 | 1 | seed-11, the new toast link |
+| v2_warm_3 | 5 of 6 | 5 | seed-01, seed-03, seed-07, seed-09, seed-11 |
+
+Across the three, the distinct defects were seed-01, 03, 04, 07, 09, and 11. Not found: seed-06, seed-08, seed-10, and seed-v2-01, the guest invitation. seed-02 and seed-05 were not reported, which agrees with the oracles: both are fixed on v2. v2 still has 10 defects (the eight v1 seeds that were not fixed, plus the two new ones), so this is 6 of 10, found across runs rather than in any one run.
+
+## Twenty
+
+Twenty CRM at http://localhost:3000 is a second app with no planted defects, used to see whether the testing lessons transfer. It runs in its own compose project, so Plane stays up.
+
+```bash
+python -m agent.run --target twenty --url http://localhost:3000 --mode cold --live
+```
+
+Journeys come from `targets/twenty/product-brief.md`: sign in, create a company, create a person and link it, create an opportunity. There are no planted defects, so the result is whether the journeys transfer.
+
+The cold run started from empty memory and stopped on the budget at $3.55 after 1057 seconds. It completed 3 of 4 journeys and kept nothing. The warm run read only the `policy` notes learned on Plane, finished the loop at $1.96 in 574 seconds, and completed the same 3 journeys. Create an opportunity was missed both times. The warm run cost about half and stayed inside the budget, which is the transfer the policy layer is for. Both summaries list the pages that were linked and never opened: 42 on the cold run, 49 on the warm run.
 
 ## Browse a run
-
-The assignment asked for a way to browse a run and view screenshots. A static HTML page is enough. That page is `viewer/index.html`.
 
 ```bash
 python3 -m http.server 8765
 ```
 
-Open http://localhost:8765/viewer/. Under **Run folder with screenshots**, choose `runs/<run_id>` (the folder that contains `trace.jsonl` and `shots/`). Click a step to see intent, action, cost, console, and the PNG. Details are in `viewer/README.md`.
+Open http://localhost:8765/viewer/ and choose a `runs/<run_id>` folder. `viewer/README.md` has the details.
 
 ```bash
-.venv/bin/python -m agent.smoke
 .venv/bin/python -m unittest discover -s . -p 'test_*.py'
 ```
 
-## Target A v2 and Twenty
-
-Default live stack is v1 `defects-target-a` after the v2 warm n=3 (`warm_v2_n1`–`n3`). v2 images exist and can be swapped. An earlier `warm_v2` pilot (Cycles nav reads Sprints; two project-ID collision findings) is extra n=1. Catalog flags for v2 extras stay `not_deployed`.
-
-Twenty CRM is a second target at http://localhost:3000. Do not `docker compose down` Plane.
-
-```bash
-python -m agent.run --target twenty --brief targets/twenty/product-brief.md --url http://localhost:3000 --mode cold --live
-```
-
-`twenty_policy_3` (policy memory from Plane `live_warm_7`, empty `app/`) completed with **3/4 journeys**: Sign in, Create a company, Create a person and link it. Create an opportunity fired GraphQL `createOpportunity` but was not credited (row had no `companyId`). Earlier `twenty_cold_2` / `twenty_policy_2` signed in with 0 credit before capture was fixed.
-
 ## Design decisions
 
-- Traces are JSONL, one file per run, so a person can read a step and the viewer can load it without a server.
-- Plane v1.5.1 is Target A. The tester is a separate repo from the app. The agent is not given the app source.
-- `grok-4.3` chooses actions. `grok-4.6` reviews the run. `grok-4.7` writes the closing report.
-- Replays use recorded browser actions and a symptom observed in the trace. The runner generates the Python script from those data.
-- Memory is Markdown, not a database, so a person can diff it.
-- Defects live on the Plane branch `defects/target-a`. That branch is not visible to the agent.
-- Guest write persist is **seed-09**, a finding. The coverage cell **Guest is denied a change** stays uncovered on purpose. seed-12 (guest cannot create) is a decoy.
+- The trace is JSONL so a person can read one step, and the viewer needs no server.
+- Findings survive only when a replay reproduces them. That is why precision stays high while the scripted crawler, which keeps every console error, falls to 0.09.
+- Memory is Markdown rather than a database, so a person can read and diff what a run learned. Splitting it into `app` and `policy` lets a later run on a different app keep the general lessons and drop the product-specific ones.
+- The phase gates push the agent to cover ground (six pages before leaving explore, every role signed in before leaving the journey phase, a refresh, a double click, an invalid value, and an edited id before leaving the adversarial phase) without naming any defect.
+- The agent and the app are separate repos. The defects live on Plane's `defects/target-a` branch, which the agent cannot read.
+
+## How the numbers were kept honest
+
+An earlier version of the agent had seed-specific hints in its prompts, its phase gates, and its replay construction, and the eval folder held hand-written notes naming individual seeds. Those runs are in `eval/pack/archive/` with a note, and none of them are in the numbers above.
+
+Commit `43f7e54` removed that. The prompts now describe testing behaviour in general, the gates check for kinds of action rather than named defects, and the replay scripts are built only from what the trace recorded. The twelve reported runs all come from `c7a914b`, after that cleanup, which is why they are the ones scored.
 
 ## Known limits
 
-- Seeded recall is not a clean 10/10. Demonstrated kept and replayed: seed-01, 02, 03, 07, 09 (`hunt_v1` plus warm runs). Remaining unkept / unattempted: seed-04, 05, 06, 08, 10. seed-12 is a decoy.
-- Spec-named `eval/recall_vs_cost.png` and `eval/learning_curve.png` stay fixtures from `eval/fixtures/sample_runs.json`. Live spec-axis plots are `eval/live_recall_vs_cost.png` and `eval/live_recall_learning_curve.png` (matched/10; unattempted seeds stay 0). Journey coverage and kept-count live charts remain.
-- Target A v2 warm n=3 is `warm_v2_n1`–`n3` (not folded into the v1 warm mean). seed-02 was not kept on v2 (fixed). `warm_v2` remains an extra n=1 pilot.
-- Twenty `twenty_policy_3` credited 3/4 journeys. Opportunity association still does not count.
-- Scored scripted cells are logged-in `scripted_logged_in_r1`–`r3` (seed-02 at $0, precision 0.077). Logged-out `scripted_r1`–`r3` are extras (401s are not bugs).
-- `python -m eval.matrix --execute` returns `NOT_RUN` by design. The scoring path accepts recorded, triaged runs.
-- The 3×4 matrix is on disk with documented exclusions. Warm n=3: `live_warm_7`, `warm_complete_1`, `warm_complete_3`. Naive n=3 kept 0. See `eval/live_results.md`.
-- Coverage uses authenticated, same-origin Plane traffic. Unobserved postconditions receive no credit.
-- The scripted crawler folder mode does not execute JavaScript. Browser mode is the live check.
-- The web container allows 5000 static requests per minute so a fresh browser can sign in. Recreating `plane-app-web-1` from the official image restores 300. `target/README.md` has the command.
+- Recall is about a third. Seeds 05, 08, and 10 were never found, and no single run covered all six journeys.
+- Warm runs cost less than cold runs but do not recall more per run. The gain from memory shows up only as new seeds across the chain.
+- Page coverage is scored as seen-only, so the metric reads 1.0. The summary instead lists the pages a run saw linked and never opened, which is the useful number.
+- The journey coverage measurement reads Plane's API traffic, so that part is specific to Plane. Twenty uses its own measurement.
+- There is no check for slow pages or for security headers.
+- The naive baseline is told to stop when it believes it is done, and it stops within a few cents. That is reported as is.

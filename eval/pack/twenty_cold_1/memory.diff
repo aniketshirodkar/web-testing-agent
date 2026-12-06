@@ -1,0 +1,21 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -0,0 +1,3 @@
++# app
++
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys.md)
+--- a/app/observed-pages-and-completed-journeys.md
++++ b/app/observed-pages-and-completed-journeys.md
+@@ -0,0 +1,12 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /object/company/2f28ea01-c7b5-4fdc-83c7-a8065e5440a2
++- /objects/companies
++- /objects/dashboards
++- /objects/notes
++- /objects/opportunities
++- /objects/people
++- /objects/tasks
++- /welcome
++Verified journeys: Sign in, Create a company, Create a person and link it

@@ -21,43 +21,28 @@ _TRIAL_PATTERNS = tuple("".join(parts) for parts in _TRIAL_FRAGMENTS)
 _PLACEHOLDER_PREFIX = "${WTA_PASSWORD"
 _REDACTED = "REDACTED"
 
+# Reported runs. The twelve clean_* runs are the scored Target A v1 set, all
+# from commit c7a914b. The v2, Twenty, and Docker runs are the later checks
+# the README reports. Earlier runs stay in archive/ and are not scored.
 RUN_IDS = (
-    "live_warm_5",
-    "live_warm_6",
-    "live_warm_7",
-    "cold_r1",
-    "cold_r2",
-    "cold_r3",
-    "warm_r1",
-    "warm_r2",
-    "warm_r3",
-    "warm_complete_1",
-    "hunt_v1",
-    "hunt_surfaces_2",
-    "hunt_remaining_1",
-    "hunt_remaining_2",
-    "naive_r1",
-    "naive_r2",
-    "naive_r3",
-    "scripted_r1",
-    "scripted_r2",
-    "scripted_r3",
-    "warm_complete_3",
-    "twenty_cold_2",
-    "twenty_policy_2",
-    "twenty_policy_3",
-    "warm_v2_n1",
-    "warm_v2_n2",
-    "warm_v2_n3",
-    "probe_04",
-    "probe_05",
-    "probe_06",
-    "probe_06b",
-    "probe_08",
-    "probe_10",
-    "warm_learn_1",
-    "warm_learn_2",
-    "warm_learn_3",
+    "clean_cold_1",
+    "clean_cold_2",
+    "clean_cold_3",
+    "clean_warm_1",
+    "clean_warm_2",
+    "clean_warm_3",
+    "clean_naive_1",
+    "clean_naive_2",
+    "clean_naive_3",
+    "clean_scripted_1",
+    "clean_scripted_2",
+    "clean_scripted_3",
+    "v2_warm_1",
+    "v2_warm_2",
+    "v2_warm_3",
+    "twenty_cold_1",
+    "twenty_warm_1",
+    "docker_retest_1",
 )
 RUN_TEXT_FILES = (
     "trace.jsonl",
@@ -67,13 +52,11 @@ RUN_TEXT_FILES = (
     "proposed-findings.json",
     "replay-results.json",
     "issues.json",
+    "memory.diff",
 )
-NOTE_FILES = (
-    "eval_matrix_notes.md",
-    "naive_notes.md",
-    "scripted_triage.md",
-    "twenty_notes.md",
-)
+# Notes about the archived runs stay in archive/. The clean pack is the twelve
+# runs plus triage.json, results.md, and scores.json.
+NOTE_FILES = ()
 
 
 def redact_text(text: str) -> str:
@@ -138,44 +121,6 @@ def _copy_markdown_tree(src: Path, dest: Path) -> None:
         copy_redacted_text(path, dest / path.relative_to(src))
 
 
-def _load_findings(run_dir: Path) -> list:
-    path = run_dir / "findings.json"
-    if not path.is_file():
-        return []
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return []
-    return data if isinstance(data, list) else []
-
-
-def _shot_names_to_keep(run_dir: Path, findings: list) -> list[str]:
-    if not findings:
-        return []
-    names: list[str] = []
-    seen: set[str] = set()
-
-    def add(name: str) -> None:
-        if name and name not in seen:
-            seen.add(name)
-            names.append(name)
-
-    for item in findings:
-        evidence = item.get("evidence") if isinstance(item, dict) else None
-        paths = evidence.get("screenshot_paths") if isinstance(evidence, dict) else None
-        if not isinstance(paths, list):
-            continue
-        for shot in paths:
-            add(Path(str(shot)).name)
-    shots_dir = run_dir / "shots"
-    if shots_dir.is_dir():
-        existing = sorted(p.name for p in shots_dir.glob("*.png"))
-        if existing:
-            add(existing[0])
-            add(existing[-1])
-    return names
-
-
 def _copy_shots(run_dir: Path, dest_run: Path, names: list[str]) -> None:
     shots = run_dir / "shots"
     if not names or not shots.is_dir():
@@ -200,8 +145,10 @@ def pack_run(src_run: Path, dest_run: Path) -> None:
     if replays.is_dir():
         for path in sorted(replays.glob("*.py")):
             copy_redacted_text(path, dest_run / "replays" / path.name)
-    findings = _load_findings(src_run)
-    _copy_shots(src_run, dest_run, _shot_names_to_keep(src_run, findings))
+    shots = src_run / "shots"
+    if shots.is_dir():
+        names = sorted(path.name for path in shots.glob("*.png"))
+        _copy_shots(src_run, dest_run, names)
 
 
 def pack(source: Path, dest: Path) -> list[str]:

@@ -1,6 +1,8 @@
 """One-page QA summary. Written at the end of every run, including a budget stop."""
 
 import os
+import re
+import urllib.parse
 
 SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2, "cosmetic": 3}
 
@@ -36,6 +38,8 @@ def write_summary(
     worst_case_usd: float | None,
     cost_by_phase: list | None = None,
     cost_by_model: list | None = None,
+    history: list | None = None,
+    base_url: str = "",
 ) -> str:
     parent = os.path.dirname(path)
     if parent:
@@ -60,6 +64,8 @@ def write_summary(
         partial=partial,
         cost_by_phase=cost_by_phase,
         cost_by_model=cost_by_model,
+        history=history,
+        base_url=base_url,
     )
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
@@ -86,6 +92,8 @@ def _render(
     partial: bool,
     cost_by_phase: list | None = None,
     cost_by_model: list | None = None,
+    history: list | None = None,
+    base_url: str = "",
 ) -> str:
     covered = set(covered_journeys)
     missed = [journey for journey in journeys if journey not in covered]
@@ -109,9 +117,24 @@ def _render(
         f"- Journeys covered: {_csv(covered_journeys) or 'none'}",
         f"- Journeys not covered: {_csv(missed) or 'none'}",
         "",
-        "## Top findings",
+        "## Pages seen but not opened",
         "",
     ]
+    unopened = _unopened_pages(history or [], base_url)
+    if not unopened:
+        lines.append("None. Every same-origin link in the snapshots was opened, or no links were seen.")
+    else:
+        lines.append(f"{len(unopened)} same-origin links appeared in snapshots and were never opened:")
+        lines.append("")
+        for path in unopened[:30]:
+            lines.append(f"- `{path}`")
+        if len(unopened) > 30:
+            lines.append(f"- … and {len(unopened) - 30} more")
+    lines.extend([
+        "",
+        "## Top findings",
+        "",
+    ])
     top = sorted(
         findings,
         key=lambda item: (
@@ -166,6 +189,35 @@ def _render(
             lines.append(f"- {_clip(str(item), 200)}")
     lines.append("")
     return "\n".join(lines)
+
+
+_LINK = re.compile(r"/url:\s*(\S+)")
+
+
+def _path_of(url: str) -> str:
+    parsed = urllib.parse.urlsplit(url)
+    return urllib.parse.unquote(parsed.path).rstrip("/") or "/"
+
+
+def _unopened_pages(history: list, base_url: str) -> list[str]:
+    """Same-origin paths linked from a snapshot that no step ever opened."""
+    base = urllib.parse.urlsplit(base_url or "")
+    if not base.scheme or not base.netloc:
+        return []
+    opened = set()
+    seen = set()
+    for row in history:
+        observation = row.get("observation") or {}
+        url = str(observation.get("url") or "")
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme and (parsed.scheme, parsed.netloc) == (base.scheme, base.netloc):
+            opened.add(_path_of(url))
+        for raw in _LINK.findall(str(observation.get("accessibility_summary") or "")):
+            absolute = urllib.parse.urljoin(url or base_url, raw)
+            target = urllib.parse.urlsplit(absolute)
+            if (target.scheme, target.netloc) == (base.scheme, base.netloc):
+                seen.add(_path_of(absolute))
+    return sorted(seen - opened)
 
 
 def _cost_section(title: str, rows: list | None) -> list[str]:

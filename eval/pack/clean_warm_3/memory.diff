@@ -1,0 +1,40 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -10,3 +10,4 @@
+ - [Create accepts a title past the detail 255-character counter](create-accepts-a-title-past-the-detail-255-character-counter.md)
+ - [Observed pages and completed journeys](observed-pages-and-completed-journeys-3.md)
+ - [Detail title past 255 shows Saving then a 400 with no inline error](detail-title-past-255-shows-saving-then-a-400-with-no-inline-error.md)
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys-4.md)
+--- a/app/observed-pages-and-completed-journeys-4.md
++++ b/app/observed-pages-and-completed-journeys-4.md
+@@ -0,0 +1,17 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-4/
++- /qa/browse/APOLLO-5/
++- /qa/drafts/
++- /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/
++- /qa/projects/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/modules/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/views/
++- /qa/stickies/
++Verified journeys: Sign in, Create a project, Create and update a work item, Comment, Add a work item to a cycle
+--- a/policy/INDEX.md
++++ b/policy/INDEX.md
+@@ -1,3 +1,4 @@
+ # policy
+ 
+ - [Row clicks can hit nested controls instead of opening the record](row-clicks-can-hit-nested-controls-instead-of-opening-the-record.md)
++- [A success toast is not proof of a single persisted write](a-success-toast-is-not-proof-of-a-single-persisted-write.md)
+--- a/policy/a-success-toast-is-not-proof-of-a-single-persisted-write.md
++++ b/policy/a-success-toast-is-not-proof-of-a-single-persisted-write.md
+@@ -0,0 +1,3 @@
++# A success toast is not proof of a single persisted write
++
++A success toast and one visible comment can still be followed by a duplicate after reload. Count matching records and write requests after refresh before treating a create or comment journey as passed.

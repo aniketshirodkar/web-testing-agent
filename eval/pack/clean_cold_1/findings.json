@@ -1,0 +1,103 @@
+[
+  {
+    "id": "guest-fullscreen-title-save",
+    "title": "Guest can edit and save a work item title on the full-screen page",
+    "severity": "critical",
+    "category": "permissions",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items and open Draft the launch checklist in the side peek; confirm title and state controls are read-only.",
+      "3. Open a work item in full screen via /qa/browse/APOLLO-5/ (or APOLLO-6).",
+      "4. Change the Work item title field.",
+      "5. Reload the page."
+    ],
+    "expected": "Guests can open Apollo work items but cannot save a title, description, or state change.",
+    "actual": "On the full-screen browse page the title is an editable textbox and other property controls are enabled. Typing a new title shows Saving..., and after reload APOLLO-5 still shows the guest-typed title instead of Test cycle item from member.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/081.png",
+        "shots/103.png",
+        "shots/107.png",
+        "shots/111.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        86,
+        110,
+        112,
+        120,
+        123,
+        125
+      ]
+    },
+    "replay_script": "replays/guest-fullscreen-title-save.py",
+    "confidence": 0.95
+  },
+  {
+    "id": "your-work-404",
+    "title": "Your work sidebar link opens an in-app not-found error page",
+    "severity": "major",
+    "category": "navigation",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. In the main sidebar, click Your work."
+    ],
+    "expected": "Your work opens the signed-in member's work/profile view.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and shows Oops! Something went wrong. / Sorry, the page you are looking for cannot be found. The same error is reached every time Your work is used from the sidebar.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/013.png",
+        "shots/018.png",
+        "shots/031.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        14,
+        19,
+        34
+      ]
+    },
+    "replay_script": "replays/your-work-404.py",
+    "confidence": 0.95
+  },
+  {
+    "id": "pages-api-500",
+    "title": "Apollo Pages request returns 500 after opening Pages",
+    "severity": "major",
+    "category": "reliability",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as member@example.com.",
+      "2. Open project Apollo.",
+      "3. Click Pages in the project sidebar."
+    ],
+    "expected": "Pages loads or shows a handled empty state without a server error.",
+    "actual": "GET /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/ returns 500 Internal Server Error. The UI still shows the empty Pages marketing screen. The 500 repeats on refresh.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/039.png",
+        "shots/043.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/pages/', 'status': 500}"
+      ],
+      "trace_step_ids": [
+        42,
+        47,
+        48
+      ]
+    },
+    "replay_script": "replays/pages-api-500.py",
+    "confidence": 0.95
+  }
+]

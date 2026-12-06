@@ -1,0 +1,126 @@
+[
+  {
+    "id": "your-work-error-page",
+    "title": "Your work sidebar link opens an error page",
+    "severity": "major",
+    "category": "functional",
+    "role": "member",
+    "account_email": "member@example.com",
+    "steps": [
+      "1. Open http://localhost:8080/qa/ and complete member sign-in with member@example.com.",
+      "2. From workspace qa, click the sidebar link Your work."
+    ],
+    "expected": "The signed-in member lands on their Your work / profile view.",
+    "actual": "The app navigates to /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/ and renders an in-app error page: \u201cOops! Something went wrong.\u201d / \u201cSorry, the page you are looking for cannot be found.\u201d Sidebar links such as Stickies and Projects are gone until returning Home.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/008.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        7,
+        9
+      ]
+    },
+    "replay_script": "replays/your-work-error-page.py",
+    "confidence": 0.96
+  },
+  {
+    "id": "guest-detail-allows-edits",
+    "title": "Guest can edit work item fields on the detail page and trigger saves",
+    "severity": "critical",
+    "category": "permission",
+    "role": "guest",
+    "account_email": "guest@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as guest@example.com.",
+      "2. Open Apollo work items and confirm list row state, priority, dates, and assignees are disabled.",
+      "3. Open a work item the guest did not create (for example /qa/browse/APOLLO-2/).",
+      "4. Inspect title, state, and related controls; leave the title focused or change it."
+    ],
+    "expected": "Guests can open Apollo work items but cannot save a title, description, or state change. Detail controls should match the disabled list controls.",
+    "actual": "List row state/priority/date/assignee controls are disabled, but the detail page enables the title textbox, State, Priority, Assignees, dates, labels, cycle, and modules. Opening APOLLO-2 showed \u201cSaving\u2026\u201d then \u201cSaved\u201d and \u201cUpdated less than a minute ago.\u201d The guest typed a 265-character title (counter 265/255). Navigating away produced a 400 on PATCH /api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/4d071881-a6f6-4048-80c8-a5f8212cb78d/ rather than a permission denial.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/047.png",
+        "shots/058.png",
+        "shots/060.png",
+        "shots/061.png"
+      ],
+      "console": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      ],
+      "network": [
+        "{'url': 'http://localhost:8080/api/workspaces/qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/4d071881-a6f6-4048-80c8-a5f8212cb78d/', 'status': 400}"
+      ],
+      "trace_step_ids": [
+        49,
+        61,
+        62,
+        63,
+        65
+      ]
+    },
+    "replay_script": "replays/guest-detail-allows-edits.py",
+    "confidence": 0.9
+  },
+  {
+    "id": "work-item-row-click-does-not-open-detail",
+    "title": "Clicking a work item row opens nested controls instead of the detail page",
+    "severity": "major",
+    "category": "ux",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open http://localhost:8080 and sign in as admin@example.com.",
+      "2. Open Apollo work items (create a work item if needed so a row is visible).",
+      "3. Click the work item row / link (for example APOLLO-4 Test Work Item)."
+    ],
+    "expected": "Activating the work item link opens that item\u2019s detail page so title, description, comments, and state can be reviewed.",
+    "actual": "The whole row is a single link that wraps State, Priority, and other buttons. Clicking the APOLLO-4 link kept the issues list and opened the nested \u201cSearch states\u2026\u201d dialog instead of /qa/browse/APOLLO-4/. Guest clicks on APOLLO-1 likewise never left the list.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/040.png",
+        "shots/047.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        42,
+        45,
+        49
+      ]
+    },
+    "replay_script": "replays/work-item-row-click-does-not-open-detail.py",
+    "confidence": 0.86
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "title": "Required form field has no accessible label: input[type=text] required placeholder=\"Project name\"",
+    "severity": "minor",
+    "category": "accessibility",
+    "role": "admin",
+    "account_email": "admin@example.com",
+    "steps": [
+      "1. Open a fresh session and sign in as admin@example.com.",
+      "2. Open http://localhost:8080/qa/projects/.",
+      "3. Repeat: click button \"Add Project\".",
+      "4. Inspect the field's accessible name with a screen reader or the accessibility tree."
+    ],
+    "expected": "A required field has a label, aria-label, or aria-labelledby. A placeholder is not a label.",
+    "actual": "The field input[type=text] required placeholder=\"Project name\" has no programmatic label.",
+    "evidence": {
+      "screenshot_paths": [
+        "shots/030.png"
+      ],
+      "console": [],
+      "network": [],
+      "trace_step_ids": [
+        32
+      ]
+    },
+    "replay_script": "replays/unlabeled-required-input-type-text-required-placeholder-project-name.py",
+    "confidence": 0.8
+  }
+]

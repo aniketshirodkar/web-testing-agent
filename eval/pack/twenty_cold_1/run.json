@@ -1,0 +1,47 @@
+{
+  "run_id": "twenty_cold_1",
+  "journeys_defined": [
+    "Sign in",
+    "Create a company",
+    "Create a person and link it",
+    "Create an opportunity"
+  ],
+  "journeys_completed": [
+    "Sign in",
+    "Create a company",
+    "Create a person and link it"
+  ],
+  "seconds": 1057.1274294169853,
+  "cost": 3.5514888499999984,
+  "stop_reason": "budget",
+  "budget_usd": 4.0,
+  "time_cap_s": 2400.0,
+  "step_cap": 200,
+  "pages_visited": [
+    "http://localhost:3000/object/company/2f28ea01-c7b5-4fdc-83c7-a8065e5440a2",
+    "http://localhost:3000/objects/companies",
+    "http://localhost:3000/objects/companies?panel=%2Fobject%2Fcompany%2F2f28ea01-c7b5-4fdc-83c7-a8065e5440a2",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6",
+    "http://localhost:3000/objects/companies?viewId=3b46d576-5592-4b8c-a059-c9dfdfd2aee6&panel=%2Fobject%2Fcompany%2F14b4a876-0342-47e9-8ee1-a9b0e69745df",
+    "http://localhost:3000/objects/dashboards",
+    "http://localhost:3000/objects/notes",
+    "http://localhost:3000/objects/opportunities",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2F34032660-6c4d-4cd2-933f-6e9f647ab0f4",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2F5a8a18b0-df09-4851-b3e9-285ba054c60d",
+    "http://localhost:3000/objects/opportunities?viewId=75214ebe-6b7d-40cc-a8d8-83b22868e885&panel=%2Fobject%2Fopportunity%2Ff033848a-3718-422f-bbe5-c06408a40f39",
+    "http://localhost:3000/objects/people",
+    "http://localhost:3000/objects/people?panel=%2Fobject%2Fperson%2F63a90911-67c8-49aa-8c65-d1d4c19db871",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2F765f3c49-837e-4729-9f61-0655afd3e944",
+    "http://localhost:3000/objects/people?viewId=46c27500-2251-4f18-8dfa-8200e2e41cf0&panel=%2Fobject%2Fperson%2F9664d36d-99ce-457c-a357-bcaebf37e9d8",
+    "http://localhost:3000/objects/tasks",
+    "http://localhost:3000/settings/app-preferences/accounts/new",
+    "http://localhost:3000/welcome"
+  ],
+  "mode": "cold",
+  "target": "twenty",
+  "git_commit": "39d1e11350f5f714dc9ebfb6689ab00b38fa2ba4",
+  "phases": "all",
+  "memory_dir": "runs/twenty_cold_1/cold-store"
+}

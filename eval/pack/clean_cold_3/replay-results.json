@@ -1,0 +1,17 @@
+[
+  {
+    "id": "your-work-nav-error-page",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "guest-can-edit-work-item-detail",
+    "verdict": "reproduced",
+    "reason": "exit_42"
+  },
+  {
+    "id": "unlabeled-required-input-type-text-required-placeholder-project-name",
+    "verdict": "inconclusive",
+    "reason": "browser_action_7 LookupError"
+  }
+]

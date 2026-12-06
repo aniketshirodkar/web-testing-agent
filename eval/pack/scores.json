@@ -1,0 +1,275 @@
+{
+  "rows": [
+    {
+      "id": "clean_cold_1",
+      "config": "cold",
+      "chain": 1,
+      "cost": 2.10528855,
+      "seconds": 1006.3125475830166,
+      "kept": 3,
+      "matched": [
+        "seed-09",
+        "seed-01",
+        "seed-03"
+      ],
+      "recall": 0.3,
+      "precision": 1.0,
+      "replay_rate": 1.0,
+      "journey_coverage": 0.8333333333333334,
+      "journeys_completed": [
+        "Sign in",
+        "Create a project",
+        "Create and update a work item",
+        "Comment",
+        "Add a work item to a cycle"
+      ],
+      "cost_per_valid": 0.70176285
+    },
+    {
+      "id": "clean_warm_1",
+      "config": "warm",
+      "chain": 2,
+      "cost": 0.8466336499999998,
+      "seconds": 598.7019803749863,
+      "kept": 4,
+      "matched": [
+        "seed-01",
+        "seed-03",
+        "seed-06",
+        "seed-02"
+      ],
+      "recall": 0.4,
+      "precision": 1.0,
+      "replay_rate": 1.0,
+      "journey_coverage": 0.16666666666666666,
+      "journeys_completed": [
+        "Sign in"
+      ],
+      "cost_per_valid": 0.21165841249999995
+    },
+    {
+      "id": "clean_warm_2",
+      "config": "warm",
+      "chain": 3,
+      "cost": 0.9514746000000001,
+      "seconds": 641.7043862919672,
+      "kept": 4,
+      "matched": [
+        "seed-01",
+        "seed-09",
+        "seed-04"
+      ],
+      "recall": 0.3,
+      "precision": 0.75,
+      "replay_rate": 1.0,
+      "journey_coverage": 0.3333333333333333,
+      "journeys_completed": [
+        "Sign in",
+        "Create a project"
+      ],
+      "cost_per_valid": 0.3171582
+    },
+    {
+      "id": "clean_warm_3",
+      "config": "warm",
+      "chain": 4,
+      "cost": 1.1597037000000001,
+      "seconds": 838.8196949170087,
+      "kept": 2,
+      "matched": [
+        "seed-07",
+        "seed-04"
+      ],
+      "recall": 0.2,
+      "precision": 1.0,
+      "replay_rate": 1.0,
+      "journey_coverage": 0.8333333333333334,
+      "journeys_completed": [
+        "Sign in",
+        "Create a project",
+        "Create and update a work item",
+        "Comment",
+        "Add a work item to a cycle"
+      ],
+      "cost_per_valid": 0.5798518500000001
+    },
+    {
+      "id": "clean_cold_2",
+      "config": "cold",
+      "chain": null,
+      "cost": 1.6809213,
+      "seconds": 946.4763977919938,
+      "kept": 5,
+      "matched": [
+        "seed-09",
+        "seed-01",
+        "seed-07",
+        "seed-02",
+        "seed-04"
+      ],
+      "recall": 0.5,
+      "precision": 1.0,
+      "replay_rate": 1.0,
+      "journey_coverage": 0.8333333333333334,
+      "journeys_completed": [
+        "Sign in",
+        "Create a project",
+        "Create and update a work item",
+        "Comment",
+        "Add a work item to a cycle"
+      ],
+      "cost_per_valid": 0.33618426
+    },
+    {
+      "id": "clean_cold_3",
+      "config": "cold",
+      "chain": null,
+      "cost": 0.72074935,
+      "seconds": 578.7431236249977,
+      "kept": 2,
+      "matched": [
+        "seed-01",
+        "seed-09"
+      ],
+      "recall": 0.2,
+      "precision": 1.0,
+      "replay_rate": 1.0,
+      "journey_coverage": 0.16666666666666666,
+      "journeys_completed": [
+        "Sign in"
+      ],
+      "cost_per_valid": 0.360374675
+    },
+    {
+      "id": "clean_naive_1",
+      "config": "naive",
+      "chain": null,
+      "cost": 0.006333450000000001,
+      "seconds": 42.02520612499211,
+      "kept": 0,
+      "matched": [],
+      "recall": 0.0,
+      "precision": null,
+      "replay_rate": null,
+      "journey_coverage": null,
+      "journeys_completed": [],
+      "cost_per_valid": null
+    },
+    {
+      "id": "clean_naive_2",
+      "config": "naive",
+      "chain": null,
+      "cost": 0.0333591,
+      "seconds": 244.71854187501594,
+      "kept": 0,
+      "matched": [],
+      "recall": 0.0,
+      "precision": null,
+      "replay_rate": null,
+      "journey_coverage": null,
+      "journeys_completed": [],
+      "cost_per_valid": null
+    },
+    {
+      "id": "clean_naive_3",
+      "config": "naive",
+      "chain": null,
+      "cost": 0.0072870500000000015,
+      "seconds": 85.56029079196742,
+      "kept": 0,
+      "matched": [],
+      "recall": 0.0,
+      "precision": null,
+      "replay_rate": null,
+      "journey_coverage": null,
+      "journeys_completed": [],
+      "cost_per_valid": null
+    },
+    {
+      "id": "clean_scripted_1",
+      "config": "scripted",
+      "chain": null,
+      "cost": 0.0,
+      "seconds": 142.40608837502077,
+      "kept": 45,
+      "matched": [
+        "seed-02",
+        "seed-03"
+      ],
+      "recall": 0.2,
+      "precision": 0.08888888888888889,
+      "replay_rate": 0.0,
+      "journey_coverage": 0.16666666666666666,
+      "journeys_completed": [
+        "Sign in"
+      ],
+      "cost_per_valid": 0.0
+    },
+    {
+      "id": "clean_scripted_2",
+      "config": "scripted",
+      "chain": null,
+      "cost": 0.0,
+      "seconds": 144.34320441598538,
+      "kept": 45,
+      "matched": [
+        "seed-02",
+        "seed-03"
+      ],
+      "recall": 0.2,
+      "precision": 0.08888888888888889,
+      "replay_rate": 0.0,
+      "journey_coverage": 0.16666666666666666,
+      "journeys_completed": [
+        "Sign in"
+      ],
+      "cost_per_valid": 0.0
+    },
+    {
+      "id": "clean_scripted_3",
+      "config": "scripted",
+      "chain": null,
+      "cost": 0.0,
+      "seconds": 146.34365916595561,
+      "kept": 45,
+      "matched": [
+        "seed-02",
+        "seed-03"
+      ],
+      "recall": 0.2,
+      "precision": 0.08888888888888889,
+      "replay_rate": 0.0,
+      "journey_coverage": 0.16666666666666666,
+      "journeys_completed": [
+        "Sign in"
+      ],
+      "cost_per_valid": 0.0
+    }
+  ],
+  "chain": [
+    {
+      "id": "clean_cold_1",
+      "order": 1,
+      "unique": 3,
+      "cost": 2.10528855
+    },
+    {
+      "id": "clean_warm_1",
+      "order": 2,
+      "unique": 5,
+      "cost": 0.8466336499999998
+    },
+    {
+      "id": "clean_warm_2",
+      "order": 3,
+      "unique": 6,
+      "cost": 0.9514746000000001
+    },
+    {
+      "id": "clean_warm_3",
+      "order": 4,
+      "unique": 7,
+      "cost": 1.1597037000000001
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+--- a/app/INDEX.md
++++ b/app/INDEX.md
+@@ -0,0 +1,4 @@
++# app
++
++- [Observed pages and completed journeys](observed-pages-and-completed-journeys.md)
++- [Container Add may create instead of attach](container-add-may-create-instead-of-attach.md)
+--- a/app/container-add-may-create-instead-of-attach.md
++++ b/app/container-add-may-create-instead-of-attach.md
+@@ -0,0 +1,3 @@
++# Container Add may create instead of attach
++
++On a cycle, Add work item opens a create dialog already set to that cycle. Attaching an existing work item is done from the work item Cycle property. Confirm the cycle page lists the item after the property save, not only the property label.
+--- a/app/observed-pages-and-completed-journeys.md
++++ b/app/observed-pages-and-completed-journeys.md
+@@ -0,0 +1,17 @@
++# Observed pages and completed journeys
++
++Observed UI paths:
++- /
++- /qa/
++- /qa/browse/APOLLO-3/
++- /qa/browse/APOLLO-4/
++- /qa/drafts/
++- /qa/notifications/
++- /qa/profiles/a71ae9b7-9885-4e95-ae6c-46f8e5df2682/
++- /qa/projects/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/cycles/6553aaa4-102d-4cd9-bf43-34d812914208/
++- /qa/projects/1749c25e-a8c7-436d-b7f0-484a7e8447b7/issues/
++- /qa/projects/49c2c241-fd28-4a13-97be-5e5b1476a7bf/issues/
++- /qa/stickies/
++Verified journeys: Sign in, Create a project, Create and update a work item, Comment, Add a work item to a cycle
+--- a/policy/INDEX.md
++++ b/policy/INDEX.md
+@@ -0,0 +1,3 @@
++# policy
++
++- [Permission denial is a failed save, not disabled chrome](permission-denial-is-a-failed-save-not-disabled-chrome.md)
+--- a/policy/permission-denial-is-a-failed-save-not-disabled-chrome.md
++++ b/policy/permission-denial-is-a-failed-save-not-disabled-chrome.md
+@@ -0,0 +1,3 @@
++# Permission denial is a failed save, not disabled chrome
++
++A disabled create or comment control does not prove edits are blocked. Open the record, change title and state, refresh, and confirm the old values remain. If the new values stick or the activity log records the low-privilege user, the denial failed.
