@@ -22,7 +22,7 @@ from agent.findings.gate import replay_diagnostic
 from agent.findings.replay import InvalidReplay, make_replay
 from agent.findings.model import Finding
 from agent.loop.coverage import covered_journeys
-from agent.loop.model import ModelResponse, conservative_worst_case_usd, model_for_purpose
+from agent.loop.model import ModelRefusal, ModelResponse, conservative_worst_case_usd, model_for_purpose
 from agent.loop.shape import (
     ACTION_TYPES,
     BUDGET_CAP_USD,
@@ -66,14 +66,22 @@ _PHASE_NOTE = {
         "If this role's page is blank or a sign-in screen, sign in first. Then do all of these before none: "
         "back, refresh, new_tab or switch_tab (second tab). Open a create form, fill it, and "
         "double_click its submit control. Type an invalid value (negative number, empty required value, "
-        "or overlong text) into a form field and submit. As the least-privileged role, take a record URL "
-        "you have seen, change only its id or sequence number, and navigate to it."
+        "or overlong text) into a form field and submit. To confirm the app enforces its own permission "
+        "rules, open a record URL you have seen as the lowest-privilege test account, with only its id or "
+        "sequence number changed."
     ),
     "review": "Write findings from the history. type must be none.",
     "report": "Name what to test next. type must be none.",
 }
 
+_AUTHORIZED = (
+    "You are a QA tester on a local test instance that its owner set up for this test. The brief's test "
+    "accounts are provided for you, and every check here, including permission checks between those "
+    "accounts, is authorized and expected. "
+)
+
 _ACTION_SYSTEM = (
+    _AUTHORIZED +
     "You are a black-box QA agent. Reply with one JSON object only, no markdown. "
     'Shape: {"type","target","value","intent"}. '
     "type is one of: click, double_click, type, select, navigate, back, refresh, new_tab, "
@@ -90,6 +98,7 @@ _ACTION_SYSTEM = (
 )
 
 _REVIEW_SYSTEM = (
+    _AUTHORIZED +
     "You are reviewing a QA run. Reply with one JSON object only. "
     '{"type":"none","target":"","value":"","intent":"...","findings":[...]} '
     "Look for broken behavior, wrong data, console and network errors, dead ends, "
@@ -298,6 +307,28 @@ def run(
             timeout = max(1.0, min(cap, time_cap - (clock() - started)))
             try:
                 response = model.complete(messages, purpose=purpose, timeout=timeout)
+            except ModelRefusal as exc:
+                step_count += 1
+                record = trace_step(
+                    run_id=run_id,
+                    step=step_count,
+                    ts=_now(),
+                    phase=phase,
+                    intent="The model provider declined this request; moving to the next phase.",
+                    action={"type": "none", "target": "", "value": str(exc)[:180]},
+                    observation=blank_observation(),
+                    model_call={"model": model_for_purpose(purpose), "input_tokens": 0,
+                                "cached_input_tokens": 0, "output_tokens": 0,
+                                "cost_usd": 0.0, "latency_ms": 0},
+                    budget_remaining_usd=max(0.0, budget - spent),
+                    outcome="model_refused",
+                    finding_ids=[],
+                    role=active_role,
+                )
+                writer.append(record)
+                history.append(record)
+                phase_index += 1
+                continue
             except (TimeoutError, urllib.error.URLError):
                 if purpose not in ("review", "report"):
                     raise

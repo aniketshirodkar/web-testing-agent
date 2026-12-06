@@ -881,7 +881,9 @@ def _sign_in(page, email: str, password: str) -> None:
         wait(_not_sign_in_url, timeout=_LOGIN_TIMEOUT_MS)
 
 
-def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int, email=None, password=None) -> list[dict]:
+def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int, email=None, password=None,
+                    record=None) -> list[dict]:
+    """record, when set, is called once per rendered page so a caller can trace the crawl."""
     console_buf = []
     failed_buf = []
     exceptions = []
@@ -958,6 +960,9 @@ def _crawl_rendered(page, start: str, page_limit: int, depth_limit: int, email=N
         messages = console_buf + [error for error in exceptions if error not in attributed]
         findings.extend(_rendered_findings(label, _dedupe(messages), _dedupe(failed_buf), dom))
         findings.extend(field_findings)
+        if record is not None:
+            record(page, "navigate", label, "", "Crawl a same-origin page and fuzz its text fields",
+                   status, _dedupe(messages), _dedupe(failed_buf))
         # Probe every same-origin link. page_limit only caps rendered pages.
         links = list(_same_origin_links(label, _dom_list(dom, "links"), origin=origin))
         for link in links:

@@ -76,6 +76,10 @@ class MissingApiKeyError(RuntimeError):
     """XAI_API_KEY is missing, so the client will not call the network."""
 
 
+class ModelRefusal(RuntimeError):
+    """The provider declined this request (HTTP 403 permission-denied)."""
+
+
 @dataclass
 class ModelResponse:
     content: str
@@ -196,6 +200,8 @@ def _post_chat(request, timeout, sleep):
         except urllib.error.HTTPError as exc:
             last_code = exc.code
             last_detail = exc.read().decode("utf-8", "replace")[:500]
+            if exc.code == 403 and "permission-denied" in last_detail:
+                raise ModelRefusal(f"xAI declined the request: {last_detail}") from None
             if exc.code not in _CAPACITY_CODES or wait is None:
                 raise RuntimeError(
                     f"xAI chat completions failed with HTTP {exc.code}: {last_detail}"
