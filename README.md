@@ -50,12 +50,6 @@ Memory is two Markdown layers, capped at 32 KB: `app` (this product) and `policy
 
 ## Setup
 
-Open the local links in this README (Plane, viewer, pack, Twenty):
-
-```bash
-./scripts/present.sh
-```
-
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt

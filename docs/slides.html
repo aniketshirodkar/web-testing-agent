@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web testing agent</title>
+  <style>
+    :root {
+      --bg: #111114;
+      --fg: #f4f4f5;
+      --muted: #a1a1aa;
+      --line: #27272a;
+      --accent: #e4c26b;
+      --win: #86efac;
+      --lose: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font: 22px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    .deck { height: 100%; }
+    .slide {
+      display: none;
+      height: 100%;
+      padding: 6vh 8vw 8vh;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .slide.on { display: flex; }
+    h1 { font-size: 2.2rem; font-weight: 650; margin: 0 0 0.4em; letter-spacing: -0.02em; }
+    h2 { font-size: 1.7rem; font-weight: 650; margin: 0 0 0.6em; letter-spacing: -0.02em; }
+    p, li { color: var(--fg); }
+    .kicker {
+      color: var(--accent);
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin: 0 0 0.6em;
+    }
+    .sub { color: var(--muted); font-size: 1.05rem; margin: 0; }
+    ul { margin: 0.2em 0 0; padding-left: 1.1em; }
+    li { margin: 0.35em 0; }
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.5rem;
+      align-items: start;
+    }
+    .col h3 {
+      margin: 0 0 0.4em;
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.4em 0.7em 0.4em 0;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    td.n { font-variant-numeric: tabular-nums; }
+    .win { color: var(--win); }
+    .lose { color: var(--lose); }
+    .big { font-size: 1.35rem; }
+    .num { color: var(--accent); font-variant-numeric: tabular-nums; }
+    img.chart {
+      max-width: 100%;
+      max-height: 62vh;
+      object-fit: contain;
+      background: #fff;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86em;
+      color: var(--accent);
+    }
+    .bar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0.6rem 1.2rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+      pointer-events: none;
+    }
+    .finding dt { color: var(--muted); font-size: 0.85rem; margin-top: 0.7em; }
+    .finding dd { margin: 0.15em 0 0; }
+    @media print {
+      body { height: auto; background: #fff; color: #111; }
+      .slide { display: flex; height: auto; page-break-after: always; padding: 1.5cm; }
+      .bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<section class="slide on">
+  <p class="kicker">Work trial</p>
+  <h1>Autonomous web testing agent</h1>
+  <p class="sub">Black-box QA of Plane. Keep only defects a replay can reproduce.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">12–15 minutes</p>
+  <h2>What we will cover</h2>
+  <ul>
+    <li>Architecture and black-box guardrails</li>
+    <li>Journeys, chaos, and one replayed finding</li>
+    <li>Benchmarks: wins, losses, trade-offs</li>
+    <li>Learning, Target A v2, and a second app</li>
+    <li>Limits and where the artifacts live</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">1 · Architecture</p>
+  <h2>Black-box boundary</h2>
+  <div class="two">
+    <div class="col">
+      <h3>Sees</h3>
+      <ul>
+        <li>One-page product brief</li>
+        <li>Browser DOM / accessible names</li>
+        <li>Screenshots</li>
+        <li>Console and network</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Never sees</h3>
+      <ul>
+        <li>App source</li>
+        <li>Database</li>
+        <li>Server logs</li>
+        <li>Planted-defect catalog</li>
+      </ul>
+    </div>
+  </div>
+  <p class="sub" style="margin-top:1.4em">Tester repo and app repo are separate. <code>seeds/</code> is dockerignored.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">1 · Architecture</p>
+  <h2>One command, hard cap</h2>
+  <p><code>python -m agent.run --mode warm --url http://localhost:8080 --live</code></p>
+  <ul>
+    <li>Budget: <span class="num">$4</span> · <span class="num">40 min</span> · <span class="num">200</span> steps</li>
+    <li>Each step records <code>budget_remaining_usd</code></li>
+    <li>Early stop still writes <code>summary.md</code> and <code>findings.json</code></li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">1 · Architecture</p>
+  <h2>Queryable traces, static viewer</h2>
+  <ul>
+    <li>One JSONL line per step: intent, action, observation, tokens, cost, latency, budget left, outcome</li>
+    <li><code>viewer/index.html</code> — no server. Click a step: screenshot, cost, uncovered journeys</li>
+    <li>Finding kept only if a generated Playwright script exits <span class="num">42</span></li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">2 · Target</p>
+  <h2>Plane v1.5.1 — work tracker</h2>
+  <div class="two">
+    <div class="col">
+      <h3>Roles</h3>
+      <ul>
+        <li>Admin</li>
+        <li>Member</li>
+        <li>Guest</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Six journeys</h3>
+      <ul>
+        <li>Sign in as each role</li>
+        <li>Create a project</li>
+        <li>Create and update a work item</li>
+        <li>Comment</li>
+        <li>Add a work item to a cycle</li>
+        <li>Guest is denied a change</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">2 · Chaos</p>
+  <h2>Past the happy path</h2>
+  <ul>
+    <li>Bad inputs, negative numbers, neighbouring record ids</li>
+    <li>Back, refresh mid-flow, double submit</li>
+    <li>Two tabs, switch role, list reopen after a write</li>
+    <li>Gates require kinds of testing — they do not name defects</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">2 · One finding · clean_cold_2</p>
+  <h2>Guest can save title and state</h2>
+  <dl class="finding">
+    <dt>Expected</dt>
+    <dd>Guest can open a work item. Guest cannot save title, description, or state.</dd>
+    <dt>Actual</dt>
+    <dd>Title and state stayed editable. After refresh, APOLLO-3 was Todo, titled “Guest changed title.”</dd>
+    <dt>Evidence</dt>
+    <dd>Screenshots, activity log, steps from a fresh session, replay <code>guest-can-save-work-item-edits.py</code> → exit 42</dd>
+  </dl>
+</section>
+
+<section class="slide">
+  <p class="kicker">3 · Method</p>
+  <h2>Same exam, four configurations</h2>
+  <ul>
+    <li>n = 3 · commit <code>c7a914b</code> · restored DB each run</li>
+    <li>Same model stack, $4, 40 min, 200 steps</li>
+    <li><strong>Cold</strong> empty memory · <strong>Warm</strong> prior notes</li>
+    <li><strong>Naive</strong> one sentence, no brief · <strong>Scripted</strong> crawler, no model</li>
+    <li>Recall = planted seeds matched of 10. Unattempted still counts as a miss.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">3 · Results · mean (min–max)</p>
+  <h2>Core metrics</h2>
+  <table>
+    <thead>
+      <tr><th></th><th>cold</th><th>warm</th><th>naive</th><th>scripted</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>recall</td><td class="n">0.33 (0.20–0.50)</td><td class="n">0.30 (0.20–0.40)</td><td class="n">0.00</td><td class="n">0.20</td></tr>
+      <tr><td>precision</td><td class="n">1.00</td><td class="n">0.92 (0.75–1.00)</td><td class="n">n/a</td><td class="n">0.09</td></tr>
+      <tr><td>replay rate</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">n/a</td><td class="n">0.00</td></tr>
+      <tr><td>journeys</td><td class="n">0.61 (0.17–0.83)</td><td class="n">0.44 (0.17–0.83)</td><td class="n">n/a</td><td class="n">0.17</td></tr>
+      <tr><td>cost / run</td><td class="n">$1.50</td><td class="n">$0.99</td><td class="n">$0.02</td><td class="n">$0</td></tr>
+      <tr><td>cost / valid</td><td class="n">$0.47</td><td class="n">$0.37</td><td class="n">n/a</td><td class="n">$0</td></tr>
+      <tr><td>seconds</td><td class="n">844</td><td class="n">693</td><td class="n">124</td><td class="n">144</td></tr>
+    </tbody>
+  </table>
+  <p class="sub" style="margin-top:0.8em">Naive n/a is 0/0 (kept nothing). Scripted: 45 findings a run, two real.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">3 · Trade-offs</p>
+  <h2>Who wins where</h2>
+  <div class="two">
+    <div class="col">
+      <h3 class="lose">Baselines</h3>
+      <ul>
+        <li>Scripted is free and fast</li>
+        <li>Catches console / 500 / broken-link noise</li>
+        <li>Naive is cents — and finds 0 planted seeds</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3 class="win">This agent</h3>
+      <ul>
+        <li>Cold precision 1.00, replay 1.00</li>
+        <li>Guest write, refresh-duplicate comment, unlabeled required field</li>
+        <li>Warm ~⅔ the cost of cold</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">4 · Charts</p>
+  <h2>Recall vs cost per run</h2>
+  <img class="chart" src="../eval/recall_vs_cost.png" alt="Seeded recall against cost per run">
+</section>
+
+<section class="slide">
+  <p class="kicker">4 · Charts</p>
+  <h2>Learning chain — unique seeds 3 → 5 → 6 → 7</h2>
+  <img class="chart" src="../eval/learning_curve.png" alt="Cumulative unique seeds across the learning chain">
+</section>
+
+<section class="slide">
+  <p class="kicker">4 · Memory</p>
+  <h2>Readable, diffable, bounded</h2>
+  <ul>
+    <li>Markdown, not a database. Cap <span class="num">32 KB</span></li>
+    <li><code>app/</code> — this product (screens, quirks)</li>
+    <li><code>policy/</code> — portable lessons (toast ≠ persist, list-disabled ≠ record-readonly)</li>
+    <li>Each run keeps start copy, end copy, and <code>memory.diff</code></li>
+    <li>Warm did not beat cold per run. Coverage grew across the chain.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">4 · Drift and transfer</p>
+  <h2>Target A v2 and Twenty</h2>
+  <div class="two">
+    <div class="col">
+      <h3>Plane v2 · policy-only warm</h3>
+      <ul>
+        <li>UI moved. 02, 05 fixed. Toast View + guest invite added</li>
+        <li>Recall 0.30 — same as v1 warm</li>
+        <li>Found new toast View → settings</li>
+        <li>Did not report the two fixed defects</li>
+        <li>Still missed 08, 10, guest invite</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Twenty CRM · no planted bugs</h3>
+      <ul>
+        <li>Cold 3/4 journeys, $3.55, stopped on budget</li>
+        <li>Warm on Plane <code>policy/</code> only: same 3/4, $1.96</li>
+        <li>Both missed create-opportunity</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">5 · Limits</p>
+  <h2>What it still misses</h2>
+  <ul>
+    <li>Recall ~⅓. Never kept 05 (buried negative number), 08 (neighbouring id), 10 (cycle count)</li>
+    <li>No scored run covered all six journeys</li>
+    <li>One warm false positive: row click opens the state menu</li>
+    <li>Dedup: keep only replay exit 42; proposed-but-dropped stays in <code>proposed-findings.json</code></li>
+  </ul>
+</section>
+
+<section class="slide">
+  <p class="kicker">5 · Artifacts</p>
+  <h2>Every number has a folder</h2>
+  <ul>
+    <li><code>python -m agent.run</code> — one-command runner</li>
+    <li><code>python -m eval.score</code> — rebuilds the table and both charts</li>
+    <li><code>eval/pack/&lt;run&gt;/</code> — trace, shots, findings, replays, summary, memory</li>
+    <li>Repo: <code>github.com/aniketshirodkar/web-testing-agent</code></li>
+  </ul>
+  <p class="sub" style="margin-top:1.2em">Questions.</p>
+</section>
+
+</div>
+<div class="bar">
+  <span>Web testing agent</span>
+  <span id="pos"></span>
+</div>
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  let i = 0;
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle("on", k === i));
+    document.getElementById("pos").textContent = (i + 1) + " / " + slides.length;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === "Home") show(0);
+    if (e.key === "End") show(slides.length - 1);
+  });
+  document.body.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    show(e.clientX > innerWidth / 2 ? i + 1 : i - 1);
+  });
+  show(0);
+</script>
+</body>
+</html>
