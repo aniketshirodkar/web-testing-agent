@@ -4,9 +4,9 @@ These cells are harness output from `eval/fixtures/sample_runs.json`.
 They are synthetic sample numbers used to exercise the table and charts.
 They are **not** scores from `runs/` against Plane.
 
-Live numbers from on-disk runs are in `eval/live_results.md`. Live charts are `eval/live_coverage_vs_cost.png` and `eval/live_learning_curve.png`.
+The scored Plane trial is in [pack/results.md](pack/results.md).
 The sample table's journey coverage includes a synthetic `guest_denied` cell; that is not a live Plane score. Live runs left **Guest is denied a change** uncovered on purpose — see `eval/live_results.md`.
-The PNG/CSV charts next to this file (`recall_vs_cost.png`, `learning_curve.png`) still come from the sample fixture. Do not treat them as trial measurements.
+The two CSV files next to this page contain sample data. The two PNG files of the same names show the scored Plane trial.
 
 # Evaluation results
 
@@ -23,9 +23,7 @@ Precision includes real unseeded bugs the human accepts. A duplicate left in the
 
 ## Charts
 
-These charts are fixture output from `eval/fixtures/sample_runs.json`, not live Plane runs.
+These CSVs come from `eval/fixtures/sample_runs.json`.
 
 - `recall_vs_cost.csv` — config, run, recall, cost
 - `learning_curve.csv` — run_index, recall, cost
-- `recall_vs_cost.png`
-- `learning_curve.png`

@@ -18,10 +18,10 @@ From the repo root, `python3 -m http.server 8765`, then open:
 
 http://localhost:8765/viewer/?run=live_warm_7
 
-The **Saved run** menu lists folders under `runs/`. Pick one. Screenshots load from `runs/<id>/shots/`.
+The **Saved run** menu lists reported pack folders first (`clean_cold_2`, `v2_warm_3`, …). Earlier local runs sit under an `archive/` prefix so they stay available without looking like the set to open in a demo. Screenshots load from `runs/<id>/shots/` when that copy exists.
 
 Or choose the run folder on disk (the folder that contains `trace.jsonl` and `shots/`). Picking only the JSONL file has no pictures.
 
-Redacted copies of scored runs live under `eval/pack/`. Full screenshot sets stay in gitignored `runs/`.
+Redacted copies of scored runs live under `eval/pack/`. Leftover traces are in `eval/pack/archive/`. Full screenshot sets stay in gitignored `runs/`.
 
 `sample.jsonl` is a tiny fake run for the layout.

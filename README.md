@@ -11,28 +11,28 @@ Target A v1, commit `c7a914b`, three runs per config. Mean (min–max). Recall i
 | metric | cold | warm | naive | scripted |
 | --- | --- | --- | --- | --- |
 | recall | 0.33 (0.20–0.50) | 0.30 (0.20–0.40) | 0.00 (0.00–0.00) | 0.20 (0.20–0.20) |
-| precision | 1.00 (1.00–1.00) | 0.92 (0.75–1.00) | n/a | 0.09 (0.09–0.09) |
+| precision | 1.00 (1.00–1.00) | 0.92 (0.75–1.00) | n/a | 0.04 (0.04–0.04) |
 | replay rate | 1.00 (1.00–1.00) | 1.00 (1.00–1.00) | n/a | 0.00 (0.00–0.00) |
 | journey coverage | 0.61 (0.17–0.83) | 0.44 (0.17–0.83) | n/a | 0.17 (0.17–0.17) |
 | cost/run ($) | 1.50 (0.72–2.11) | 0.99 (0.85–1.16) | 0.02 (0.01–0.03) | 0.00 (0.00–0.00) |
 | cost/valid ($) | 0.47 (0.34–0.70) | 0.37 (0.21–0.58) | n/a | 0.00 (0.00–0.00) |
 | seconds | 844 (579–1006) | 693 (599–839) | 124 (42–245) | 144 (142–146) |
 
-Naive **n/a** is 0/0: those runs kept nothing, so precision, replay, and cost/valid have no denominator. Journey coverage is n/a because naive has no brief. Scripted reports 45 findings a run, two real — hence precision 0.09 and replay 0.00, not n/a.
+Naive kept nothing, so precision, replay, and cost/valid are n/a (0/0). Journey coverage is n/a because naive has no brief. The naive protocol still receives test accounts. The crawler reported 45 findings a run, two distinct valid defects (4.4% precision), and no replays.
 
 `runs/gate_naive_1` (later, n=1) pushed naive past login: 63 steps, $0.38, two minors, still 0 seeds. Not in the mean.
 
 ![Seeded recall against cost per run](eval/recall_vs_cost.png)
 
-Where it wins: every kept finding has a replay. Cold precision is 1.00. Warm costs about two thirds of cold. The crawler is free but buries two real findings in console noise.
+Every kept agent finding has a replay, and cold precision is 1.00. Warm runs used about two thirds of the model spend of cold runs. The crawler finished in about 2.4 minutes with zero model spend.
 
-Where it loses: recall stays near a third. Seeds 05 (negative number in an archive setting), 08 (guest editing a neighbouring id), and 10 (cycle completed count) were never found. Warm did not beat cold per run. Journey coverage swings from one to five of six. One warm run kept a row-click false positive.
+Recall stays near a third. Seeds 05 (negative number in an archive setting), 08 (guest editing a neighbouring id), and 10 (cycle completed count) were never found. Warm did not beat cold per run. Journey coverage swings from one to five of six. One warm run kept a row-click false positive.
 
-Learning chain `cold_1` → `warm_1`–`warm_3` on the memory `cold_1` wrote. Unique seeds 3, 5, 6, 7. Memory adds coverage across runs; no single run got better.
+The `cold_1` → `warm_1`–`warm_3` chain reached 3, 5, 6, and 7 distinct seeds cumulatively. Individual runs found 3, 4, 3, and 2 seeds. The chain measures what repeated runs uncovered. Estimating the effect of memory on recall would require a matched cold sequence.
 
-![Cumulative unique seeds across the learning chain](eval/learning_curve.png)
+![Per-run and cumulative seed discovery across the learning chain](eval/learning_curve.png)
 
-`python -m eval.score` rebuilds the table and charts from `eval/pack/triage.json`.
+After installing the Python requirements, run `python -m eval.score` to rebuild the table and charts from the committed traces and triage. Scoring uses local files and makes zero browser or model calls.
 
 Every number here has a redacted run in `eval/pack/` (trace, findings, summary, replays, screenshots, memory before/after). Index: `eval/pack/README.md`. Earlier runs: `eval/pack/archive/`.
 
@@ -56,7 +56,7 @@ python3 -m venv .venv
 .venv/bin/playwright install chromium
 ```
 
-Plane v1.5.1 at http://localhost:8080. Images: `plane-frontend:defects-target-a`, `plane-backend:defects-target-a`. Restore before a scored run:
+Live runs assume the seeded Plane v1.5.1 stack is available at http://localhost:8080. The custom images `plane-frontend:defects-target-a` and `plane-backend:defects-target-a` and the clean database snapshot are provisioned separately from this checkout. Restore before a scored run using the provisioned stack:
 
 ```bash
 ./target/reset.sh restore
@@ -75,7 +75,7 @@ export XAI_API_KEY=...
 python -m agent.run --mode warm --url http://localhost:8080 --live
 ```
 
-`warm` loads shared memory, `cold` starts empty, `naive` is one sentence with no brief, accounts, or memory. `--phases explore,review` runs part of the loop.
+`warm` loads shared memory and `cold` starts empty. `naive` gets a one-sentence task and the test accounts, using the same main model and browser. It runs without the product brief or retained memory. `--phases explore,review` runs part of the loop.
 
 ```bash
 docker build -t web-testing-agent .
@@ -84,6 +84,7 @@ docker run --rm \
   -e WTA_GIT_COMMIT=$(git rev-parse HEAD) \
   --shm-size=1g \
   -v "$PWD/runs:/app/runs" \
+  -v "$PWD/memory:/app/memory" \
   web-testing-agent \
   python -m agent.run --url http://host.docker.internal:8080 --mode warm --live
 ```
@@ -135,7 +136,7 @@ Journeys in `targets/twenty/product-brief.md`: sign in, create a company, create
 | cost ($) | 3.55 | 1.96 |
 | seconds | 1057 | 574 |
 
-Both missed create-opportunity. Warm cost about half and finished inside the budget — that is the policy transfer. Linked but unopened pages: 42 cold, 49 warm.
+Both missed the opportunity journey. In this pair, the transferred Plane policy reached the same journey coverage at $1.59 less model spend. Cold left 42 linked pages unopened and warm left 49.
 
 ## Browse a run
 
@@ -148,7 +149,7 @@ http://localhost:8765/viewer/ then pick a `runs/<run_id>` folder. Details: `view
 ## Design decisions
 
 - JSONL traces so a person can read one step; the viewer needs no server.
-- Keep only replayed findings. That is why precision stays high while the crawler, which keeps every console error, is at 0.09.
+- Require a replay for retained agent findings. Manual triage still decides whether the reproduced behavior is a defect.
 - Markdown memory, split `app` / `policy`, so a later app can keep general lessons and drop product notes.
 - Phase gates require kinds of testing (pages, roles, refresh, double click, invalid value, negative number, neighbouring id, list reopen) without naming defects.
 - Agent and app are separate repos. Defects live on Plane's `defects/target-a` branch.
@@ -156,8 +157,8 @@ http://localhost:8765/viewer/ then pick a `runs/<run_id>` folder. Details: `view
 ## Known limits
 
 - Scored recall is about a third. Seeds 05, 08, and 10 were never kept. No scored run covered all six journeys. Guest write persisting is a finding, not journey credit.
-- Warm costs less than cold but does not recall more per run. Memory shows up as new seeds across the chain.
-- Scored page coverage used visited-only pages, so it reads 1.0. Summaries list linked-but-unopened pages; scoring now treats those as discovered.
+- Warm averaged 30% recall at $0.99, and cold averaged 33% at $1.50. The warm chain reached seven distinct seeds across four runs.
+- Historical v1 run metadata lacks a discovery denominator for page coverage. Summaries list linked pages that were left unopened.
 - Journey coverage reads Plane API traffic. Twenty has its own measurement.
 - Review now proposes slow pages, missing security headers, and layout/copy. Those proposers did not produce the scored table. A later warm run and a later naive run each kept missing security headers.
 - Pack naive stopped in cents. Later code blocks early `none` until a step floor; `runs/gate_naive_1` is 63 steps, $0.38, two findings. Do not mix leftover `gate_*` into the mean.

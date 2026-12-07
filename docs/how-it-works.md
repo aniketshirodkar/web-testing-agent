@@ -109,7 +109,7 @@ There is also `viewer/sample.jsonl` if you want to try the page without a live r
 | --- | --- |
 | `--mode warm` | Uses the product brief and saved Markdown notes. |
 | `--mode cold` | Uses the brief. Starts with empty notes. Cold vs warm is agent memory, not app load. |
-| `--mode naive` | One sentence: "test this app and report bugs". No brief, no passwords, no memory. Same browser and budget. |
+| `--mode naive` | One sentence: "test this app and report bugs". No brief, no memory. Test accounts are still supplied. Same browser and budget. |
 | `python -m agent.smoke` | No model. Scripted member sign-in. Cheap check that Plane and Playwright work. |
 | `python -m baselines.scripted.crawl --browser` | No model. Crawler checks. |
 | `--target twenty --brief targets/twenty/product-brief.md` | Same agent, Twenty CRM at http://localhost:3000. Do not compose-down Plane. |
@@ -118,7 +118,7 @@ There is also `viewer/sample.jsonl` if you want to try the page without a live r
 
 It does not trust the model's "I signed in" sentence. It watches same-origin API traffic:
 
-- **Sign in** — `/api/users/me/` returned a trial-account email and the page is under `/qa/`.
+- **Sign in** requires a successful visit under `/qa/` for every role in the brief. The observed account email identifies the role.
 - **Create a project** — `POST /projects/` returned 201, then that project showed up in a list or URL.
 - **Create and update a work item** — create plus a later PATCH that stuck.
 - **Comment** — a comment POST.

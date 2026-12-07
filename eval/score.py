@@ -5,17 +5,17 @@ seeds) and each run's run.json, findings.json, and replay-results.json.
 Prints a per-configuration table and writes:
 
   eval/recall_vs_cost.png    seeded recall against cost per run
-  eval/learning_curve.png    unique planted seeds found, cumulative, across
-                             the learning chain cold_1 -> warm_1 -> warm_2 -> warm_3
+  eval/learning_curve.png    per-run and cumulative seed discovery along the
+                             learning chain cold_1 -> warm_1 -> warm_2 -> warm_3
   eval/pack/results.md       the same table, kept in the pack
 
 Recall is matched seeds over the 10 deployed v1 seeds. A seed no run attempted
 stays unmatched, so it counts against recall rather than being dropped.
-Precision is seeded findings over kept findings. Replay rate is reproduced
-verdicts over kept findings. Journey coverage is completed over the six
-defined journeys.
+Precision counts only the first valid report of each seeded defect. Replay
+rate is reproduced verdicts over kept findings. Journey coverage uses the
+journeys recorded on each run, so naive stays n/a when the brief listed none.
 
-Usage: python -m eval.score [--runs-dir runs] [--out eval]
+Usage: python -m eval.score [--runs-dir eval/pack] [--out eval]
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ from eval.metrics import (
 )
 
 V1_SEEDS = tuple("seed-%02d" % index for index in range(1, 11))
+EVAL_DIR = Path(__file__).resolve().parent
+PACK_DIR = EVAL_DIR / "pack"
 
 # Reported set, in the order the batch ran them. The first four are the
 # learning chain: warm runs continue the memory cold_1 wrote.
@@ -73,49 +75,51 @@ def load_triage(path):
     return data.get("runs", {}), data.get("scripted_rules", [])
 
 
-def _read(path):
-    file = Path(path)
-    if not file.is_file():
-        return None
-    return json.loads(file.read_text(encoding="utf-8"))
-
-
 def score_run(runs_dir, spec, triage, rules):
     folder = Path(runs_dir) / spec["id"]
-    meta = _read(folder / "run.json") or {}
-    findings = _read(folder / "findings.json") or []
-    replays = _read(folder / "replay-results.json") or []
+    meta = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    findings = json.loads((folder / "findings.json").read_text(encoding="utf-8"))
+    replay_path = folder / "replay-results.json"
+    replays = []
+    if spec["config"] != "scripted" or replay_path.exists():
+        replays = json.loads(replay_path.read_text(encoding="utf-8"))
     verdicts = {item["id"]: item["verdict"] for item in replays}
     reproduced = [item["id"] for item in findings if verdicts.get(item["id"]) == "reproduced"]
 
     matched = []
-    assignment = triage.get(spec["id"])
+    assignment = triage[spec["id"]]
     if assignment == "auto":
         for finding in findings:
             text = "%s %s" % (finding.get("title", ""), finding.get("actual", ""))
             for rule in rules:
-                if rule["match"] in text and rule["seed"] not in matched:
+                if rule["match"] in text:
                     matched.append(rule["seed"])
+                    break
     elif isinstance(assignment, dict):
         for finding in findings:
-            seed = assignment.get(finding["id"])
-            if seed and seed not in matched:
+            seed = assignment[finding["id"]]
+            if seed:
                 matched.append(seed)
+    else:
+        raise ValueError(f"Invalid triage for {spec['id']}")
+    matched = list(dict.fromkeys(matched))
+    if any(seed not in V1_SEEDS for seed in matched):
+        raise ValueError(f"Unknown v1 seed in triage for {spec['id']}")
 
-    valid = [finding["id"] for finding in findings if _is_seeded(finding, assignment, rules)]
+    valid_count = len(matched)
     defined = meta.get("journeys_defined") or []
     completed = meta.get("journeys_completed") or []
-    cost = float(meta.get("cost") or 0.0)
+    cost = float(meta["cost"])
     row = {
         "id": spec["id"],
         "config": spec["config"],
         "chain": spec.get("chain"),
         "cost": cost,
-        "seconds": float(meta.get("seconds") or 0.0),
+        "seconds": float(meta["seconds"]),
         "kept": len(findings),
         "matched": matched,
         "recall": seeded_recall(matched, V1_SEEDS),
-        "precision": precision(valid, findings),
+        "precision": precision(valid_count, len(findings)),
         "replay_rate": replay_rate(reproduced, findings),
         "journey_coverage": journey_coverage(completed, defined),
         "page_coverage": page_coverage(
@@ -124,17 +128,8 @@ def score_run(runs_dir, spec, triage, rules):
         ),
         "journeys_completed": list(completed),
     }
-    row["cost_per_valid"] = cost_per_valid(cost, len(valid))
+    row["cost_per_valid"] = cost_per_valid(cost, valid_count)
     return row
-
-
-def _is_seeded(finding, assignment, rules):
-    if assignment == "auto":
-        text = "%s %s" % (finding.get("title", ""), finding.get("actual", ""))
-        return any(rule["match"] in text for rule in rules)
-    if isinstance(assignment, dict):
-        return bool(assignment.get(finding["id"]))
-    return False
 
 
 def summarize(rows):
@@ -152,7 +147,7 @@ def summarize(rows):
 
 
 def learning_chain(rows):
-    """Cumulative unique seeds along cold_1 -> warm_3."""
+    """Per-run seed counts and cumulative unique seeds along cold_1 -> warm_3."""
     ordered = sorted((row for row in rows if row["chain"]), key=lambda row: row["chain"])
     seen = []
     points = []
@@ -160,7 +155,8 @@ def learning_chain(rows):
         for seed in row["matched"]:
             if seed not in seen:
                 seen.append(seed)
-        points.append({"id": row["id"], "order": row["chain"], "unique": len(seen), "cost": row["cost"]})
+        points.append({"id": row["id"], "order": row["chain"], "unique": len(seen),
+                       "matched_this_run": len(row["matched"]), "cost": row["cost"]})
     return points
 
 
@@ -217,28 +213,24 @@ def write_charts(out_dir, rows, chain):
     plt.close(figure)
 
     figure, axis = plt.subplots(figsize=(7.2, 4.6))
+    orders = [point["order"] for point in chain]
     axis.plot(
-        [point["order"] for point in chain],
+        orders,
         [point["unique"] for point in chain],
         marker="o",
-        markersize=9,
         color=_rgb("warm"),
+        label="Distinct seeds across runs",
     )
-    for point in chain:
-        axis.annotate(
-            point["id"].replace("clean_", ""),
-            (point["order"], point["unique"]),
-            textcoords="offset points",
-            xytext=(8, 6),
-            fontsize=8,
-        )
-    axis.set_xlabel("run order (cold_1, then warm_1 to warm_3 on its memory)")
-    axis.set_ylabel("unique planted seeds found, cumulative")
-    axis.set_title("Learning curve — clean Target A v1 (of 10 deployed seeds)")
-    axis.set_xticks([point["order"] for point in chain])
+    axis.plot(orders, [point["matched_this_run"] for point in chain],
+              linestyle="--", marker="s", color=_rgb("cold"), label="Seeds found in this run")
+    axis.set_xlabel("run order (warm runs retain memory)")
+    axis.set_ylabel("planted defects found (out of 10)")
+    axis.set_title("Defect discovery across runs — Target A v1")
+    axis.set_xticks(orders, [point["id"].removeprefix("clean_") for point in chain])
     axis.set_ylim(-0.3, len(V1_SEEDS) + 0.5)
     axis.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
     axis.grid(True, alpha=0.3)
+    axis.legend()
     figure.tight_layout()
     figure.savefig(out_dir / "learning_curve.png", dpi=120)
     plt.close(figure)
@@ -246,13 +238,16 @@ def write_charts(out_dir, rows, chain):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs-dir", default="runs")
-    parser.add_argument("--triage", default="eval/pack/triage.json")
-    parser.add_argument("--out", default="eval")
+    parser.add_argument("--runs-dir", type=Path, default=PACK_DIR)
+    parser.add_argument("--triage", type=Path, default=PACK_DIR / "triage.json")
+    parser.add_argument("--out", type=Path, default=EVAL_DIR)
     args = parser.parse_args(argv)
 
-    triage, rules = load_triage(args.triage)
-    rows = [score_run(args.runs_dir, spec, triage, rules) for spec in RUNS]
+    try:
+        triage, rules = load_triage(args.triage)
+        rows = [score_run(args.runs_dir, spec, triage, rules) for spec in RUNS]
+    except (OSError, ValueError, KeyError) as exc:
+        parser.error(f"Cannot score Target A v1: {exc}")
     table = summarize(rows)
     chain = learning_chain(rows)
 
@@ -261,15 +256,16 @@ def main(argv=None):
     for point in chain:
         print("chain %d %s -> %d unique" % (point["order"], point["id"], point["unique"]))
 
-    write_charts(args.out, rows, chain)
-    pack = Path("eval/pack")
+    pack = args.out / "pack"
     pack.mkdir(parents=True, exist_ok=True)
+    write_charts(args.out, rows, chain)
     (pack / "results.md").write_text(
         "# Clean Target A v1 results\n\nCommit c7a914b. Mean (min–max) over n=3 runs.\n\n"
         + render_table(table)
-        + "\n\nRecall is matched planted seeds out of 10. Seeds 05, 08, and 10 were "
-        "never matched. The learning chain (cold_1, then warm_1 to warm_3 on its "
-        "memory) reached %d unique seeds.\n" % chain[-1]["unique"],
+        + "\n\nRecall is matched planted seeds out of 10. Journey coverage uses the journeys "
+        "recorded on each run. Duplicate reports of the same seeded defect count once in "
+        "precision.\n\n"
+        f"The chain from cold_1 through warm_3 reached {chain[-1]['unique']} distinct seeds.\n",
         encoding="utf-8",
     )
     (pack / "scores.json").write_text(json.dumps({"rows": rows, "chain": chain}, indent=2) + "\n", encoding="utf-8")

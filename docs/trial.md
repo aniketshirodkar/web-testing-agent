@@ -63,13 +63,13 @@ Each run writes a one-page QA-lead summary (`summary.md`): coverage, top finding
 
 ## Prove it
 
-Four required configurations, n=3, same model / budget / time cap / restored DB. Mean and range in the README table. Rebuild: `python -m eval.score`.
+The four configurations ran three times each on a restored database with the same nominal budget and time caps. The naive and full agents shared the main model and browser. The full agent also ran dedicated review and report models. `python -m eval.score` rebuilds the table from the committed evidence.
 
 | Config | Meaning | Pack |
 | --- | --- | --- |
 | Warm | Prior memory notes | `eval/pack/clean_warm_{1,2,3}/` (chain after `clean_cold_1`) |
 | Cold | Empty `app/` and `policy/`; brief and accounts still given | `eval/pack/clean_cold_{1,2,3}/` |
-| Naive | Same model, browser, budget; prompt “test this app and report bugs”; no brief, no accounts, no memory | `eval/pack/clean_naive_{1,2,3}/` |
+| Naive | One-sentence task and test accounts, with the shared main model and browser | `eval/pack/clean_naive_{1,2,3}/` |
 | Scripted | No model. Crawler + broken links, console/network, a11y, form fuzz | `eval/pack/clean_scripted_{1,2,3}/` |
 
 Optional in the spec, not done: a 60-minute manual pass, or a commercial AI testing tool.
@@ -77,20 +77,20 @@ Optional in the spec, not done: a 60-minute manual pass, or a commercial AI test
 | Required metric | Cold | Warm | Naive | Scripted |
 | --- | --- | --- | --- | --- |
 | Recall (10 planted v1 seeds) | 0.33 (0.20–0.50) | 0.30 (0.20–0.40) | 0.00 | 0.20 |
-| Precision | 1.00 | 0.92 (0.75–1.00) | n/a | 0.09 |
+| Precision | 1.00 | 0.92 (0.75–1.00) | n/a | 0.04 |
 | Replay success | 1.00 | 1.00 | n/a | 0.00 |
 | Journey coverage | 0.61 (0.17–0.83) | 0.44 (0.17–0.83) | n/a | 0.17 |
 | Cost / run ($) | 1.50 (0.72–2.11) | 0.99 (0.85–1.16) | 0.02 (0.01–0.03) | 0.00 |
 | Cost / valid finding ($) | 0.47 | 0.37 | n/a | 0.00 |
 | Wall-clock (s) | 844 (579–1006) | 693 (599–839) | 124 (42–245) | 144 |
 
-Naive n/a is 0/0 (no kept findings, no journeys in the prompt), not a skipped metric. Recall 0.00 is 0 of 10 seeds. Do not replace those cells with leftover `gate_naive_1`.
+Naive n/a is 0/0 (no kept findings, no journeys in the prompt), not a skipped metric. Recall 0.00 is 0 of 10 seeds. Do not replace those cells with leftover `gate_naive_1`. The scripted baseline reported two distinct valid defects among 45 reports per run.
 
 Charts: [eval/recall_vs_cost.png](../eval/recall_vs_cost.png), [eval/learning_curve.png](../eval/learning_curve.png). Hand triage: [eval/pack/triage.json](../eval/pack/triage.json).
 
 | Spec extra | Result |
 | --- | --- |
-| Improving over successive runs | Unique planted seeds along `cold_1` → `warm_1` → `warm_2` → `warm_3`: 3, 5, 6, 7. Per-run recall did not rise. |
+| Improving over successive runs | The chain reached 3, 5, 6, and 7 distinct seeds cumulatively. Individual runs found 3, 4, 3, and 2 seeds. |
 | Cope with Target A v2 | Three warm runs from `policy/` only, ~$1 each. Distinct defects: seed-01, 03, 04, 07, 09, 11 (6 of 10 still planted on v2). seed-02 and seed-05 not reported; oracles exit 0 (fixed). |
 | Transfer to a second open-source app | Twenty CRM. Cold: 3/4 journeys, $3.55, kept nothing. Warm on Plane policy only: same 3/4 journeys, $1.96. Both missed “create an opportunity.” `eval/pack/twenty_cold_1/`, `twenty_warm_1/`. |
 
@@ -98,9 +98,9 @@ Charts: [eval/recall_vs_cost.png](../eval/recall_vs_cost.png), [eval/learning_cu
 
 - Recall on the scored pack is about a third. Seeds 05 (negative number in an archive setting), 08 (guest opens another record by editing an id), and 10 (cycle completed count) were never kept there.
 - No scored run covered all six journeys. The guest-denied cell is uncovered on purpose when the denial fails.
-- Warm is cheaper than cold; it does not recall more on a single run.
+- Warm averaged 30% recall at $0.99, and cold averaged 33% at $1.50.
 - Pack naive runs stopped in cents. Later code blocks early `none`; `runs/gate_naive_1` ran 63 steps, $0.38, 15 minutes, and kept the unlabeled project-name field plus missing security headers.
-- Page coverage on the scored pack used visited-only (reads 1.0). Summaries list linked-but-unopened pages. Scoring now treats those links as discovered.
+- Historical v1 metadata lacks a discovery denominator for page coverage. Summaries list linked pages that were left unopened.
 - Review proposers for slow pages, security headers, and layout landed after `c7a914b`. Leftover warm (`gate_warm_1`) kept guest-can-save-title, double-click duplicate create, the JSON parse error, and missing security headers. 05 / 08 / 10 still were not kept.
 - `eval/pack/archive/` is pre-cleanup (seed-specific hints in the agent). It is not scored.
 

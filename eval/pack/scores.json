@@ -16,6 +16,7 @@
       "precision": 1.0,
       "replay_rate": 1.0,
       "journey_coverage": 0.8333333333333334,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in",
         "Create a project",
@@ -42,6 +43,7 @@
       "precision": 1.0,
       "replay_rate": 1.0,
       "journey_coverage": 0.16666666666666666,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in"
       ],
@@ -63,6 +65,7 @@
       "precision": 0.75,
       "replay_rate": 1.0,
       "journey_coverage": 0.3333333333333333,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in",
         "Create a project"
@@ -84,6 +87,7 @@
       "precision": 1.0,
       "replay_rate": 1.0,
       "journey_coverage": 0.8333333333333334,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in",
         "Create a project",
@@ -111,6 +115,7 @@
       "precision": 1.0,
       "replay_rate": 1.0,
       "journey_coverage": 0.8333333333333334,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in",
         "Create a project",
@@ -135,6 +140,7 @@
       "precision": 1.0,
       "replay_rate": 1.0,
       "journey_coverage": 0.16666666666666666,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in"
       ],
@@ -152,6 +158,7 @@
       "precision": null,
       "replay_rate": null,
       "journey_coverage": null,
+      "page_coverage": null,
       "journeys_completed": [],
       "cost_per_valid": null
     },
@@ -167,6 +174,7 @@
       "precision": null,
       "replay_rate": null,
       "journey_coverage": null,
+      "page_coverage": null,
       "journeys_completed": [],
       "cost_per_valid": null
     },
@@ -182,6 +190,7 @@
       "precision": null,
       "replay_rate": null,
       "journey_coverage": null,
+      "page_coverage": null,
       "journeys_completed": [],
       "cost_per_valid": null
     },
@@ -197,9 +206,10 @@
         "seed-03"
       ],
       "recall": 0.2,
-      "precision": 0.08888888888888889,
+      "precision": 0.044444444444444446,
       "replay_rate": 0.0,
       "journey_coverage": 0.16666666666666666,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in"
       ],
@@ -217,9 +227,10 @@
         "seed-03"
       ],
       "recall": 0.2,
-      "precision": 0.08888888888888889,
+      "precision": 0.044444444444444446,
       "replay_rate": 0.0,
       "journey_coverage": 0.16666666666666666,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in"
       ],
@@ -237,9 +248,10 @@
         "seed-03"
       ],
       "recall": 0.2,
-      "precision": 0.08888888888888889,
+      "precision": 0.044444444444444446,
       "replay_rate": 0.0,
       "journey_coverage": 0.16666666666666666,
+      "page_coverage": null,
       "journeys_completed": [
         "Sign in"
       ],
@@ -251,24 +263,28 @@
       "id": "clean_cold_1",
       "order": 1,
       "unique": 3,
+      "matched_this_run": 3,
       "cost": 2.10528855
     },
     {
       "id": "clean_warm_1",
       "order": 2,
       "unique": 5,
+      "matched_this_run": 4,
       "cost": 0.8466336499999998
     },
     {
       "id": "clean_warm_2",
       "order": 3,
       "unique": 6,
+      "matched_this_run": 3,
       "cost": 0.9514746000000001
     },
     {
       "id": "clean_warm_3",
       "order": 4,
       "unique": 7,
+      "matched_this_run": 2,
       "cost": 1.1597037000000001
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "note": "Hand triage of the clean Target A v1 runs (commit c7a914b). A finding is seeded only when its reported symptom is the planted defect, not merely the same page. The scripted crawl's unlabeled inputs are hidden combobox nodes, not the create-project name field, so they are not seed-04. React error #418 is hydration noise, not a planted defect.",
+  "note": "Hand triage of the clean Target A v1 runs (commit c7a914b). A finding's symptom must match the planted defect. In each scripted run, three console reports match seed-02 and one failed request matches seed-03. Precision counts one valid finding per defect. The crawler's unlabeled inputs are hidden combobox nodes. React error #418 is hydration noise.",
   "runs": {
     "clean_cold_1": {
       "guest-fullscreen-title-save": "seed-09",

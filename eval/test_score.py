@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from eval.score import V1_SEEDS, learning_chain, score_run, summarize
+from eval.score import V1_SEEDS, learning_chain, main, score_run, summarize
 
 TRIAGE = {
     "run_a": {"finding-1": "seed-01", "finding-2": None},
@@ -49,10 +51,11 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(row["precision"], 0.5)
         self.assertEqual(row["replay_rate"], 1.0)
         self.assertEqual(row["journey_coverage"], 0.5)
+        self.assertEqual(row["journeys_completed"], ["Sign in"])
         self.assertEqual(row["page_coverage"], 0.5)
         self.assertEqual(row["cost_per_valid"], 1.0)
 
-    def test_scripted_rules_match_on_symptom_text(self):
+    def test_scripted_rules_match_symptoms_and_penalize_duplicates(self):
         with TemporaryDirectory() as tmp:
             run = Path(tmp) / "run_b"
             run.mkdir()
@@ -60,12 +63,22 @@ class ScoreTest(unittest.TestCase):
             _write(run, "findings.json", [
                 {"id": "S-001", "title": "Console error", "actual": "Unable to read work item display properties"},
                 {"id": "S-002", "title": "Console error", "actual": "Minified React error #418"},
+                {"id": "S-003", "title": "Console error", "actual": "Unable to read work item display properties"},
             ])
             row = score_run(tmp, {"id": "run_b", "config": "scripted"}, {"run_b": "auto"}, RULES)
         self.assertEqual(row["matched"], ["seed-02"])
-        self.assertEqual(row["precision"], 0.5)
+        self.assertEqual(row["precision"], 1 / 3)
         # Nothing was replayed, so the rate is zero rather than unknown.
         self.assertEqual(row["replay_rate"], 0.0)
+
+    def test_cli_rejects_missing_runs_before_writing_reports(self):
+        with TemporaryDirectory() as tmp, redirect_stderr(StringIO()) as stderr:
+            out = Path(tmp) / "out"
+            with self.assertRaises(SystemExit) as exc:
+                main(["--runs-dir", tmp, "--out", str(out)])
+            self.assertEqual(exc.exception.code, 2)
+            self.assertIn("clean_cold_1/run.json", stderr.getvalue())
+            self.assertFalse(out.exists())
 
     def test_chain_counts_unique_seeds_in_order(self):
         rows = [
@@ -75,6 +88,7 @@ class ScoreTest(unittest.TestCase):
         ]
         chain = learning_chain(rows)
         self.assertEqual([point["unique"] for point in chain], [2, 3])
+        self.assertEqual([point["matched_this_run"] for point in chain], [2, 2])
         self.assertEqual([point["id"] for point in chain], ["cold_1", "warm_1"])
 
     def test_summary_skips_runs_that_reported_nothing(self):

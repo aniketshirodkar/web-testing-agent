@@ -72,7 +72,7 @@ n = 3 · commit `c7a914b` · restored DB each run. Same model stack, $4, 40 min,
 | --- | --- |
 | Cold | Empty memory; brief and accounts given |
 | Warm | Prior notes |
-| Naive | One sentence, no brief, no accounts, no memory |
+| Naive | One-sentence task and test accounts |
 | Scripted | Crawler, no model |
 
 Recall = planted seeds matched of 10. Unattempted still counts as a miss.
@@ -82,14 +82,14 @@ Recall = planted seeds matched of 10. Unattempted still counts as a miss.
 | metric | cold | warm | naive | scripted |
 | --- | --- | --- | --- | --- |
 | recall | 0.33 (0.20–0.50) | 0.30 (0.20–0.40) | 0.00 | 0.20 |
-| precision | 1.00 | 0.92 (0.75–1.00) | n/a | 0.09 |
+| precision | 1.00 | 0.92 (0.75–1.00) | n/a | 0.04 |
 | replay rate | 1.00 | 1.00 | n/a | 0.00 |
 | journeys | 0.61 (0.17–0.83) | 0.44 (0.17–0.83) | n/a | 0.17 |
 | cost / run | $1.50 | $0.99 | $0.02 | $0 |
 | cost / valid | $0.47 | $0.37 | n/a | $0 |
 | seconds | 844 | 693 | 124 | 144 |
 
-Naive **n/a** is 0/0 (kept nothing). Scripted: 45 findings a run, two real.
+Naive n/a is 0/0 (kept nothing; no journeys in the prompt). The crawler reported 45 findings a run, two distinct valid defects (4.4% precision).
 
 ### Who wins where
 
@@ -114,9 +114,9 @@ Naive **n/a** is 0/0 (kept nothing). Scripted: 45 findings a run, two real.
 
 ### Learning chain — unique seeds 3 → 5 → 6 → 7
 
-![Cumulative unique seeds across the learning chain](../eval/learning_curve.png)
+![Per-run and cumulative seed discovery across the learning chain](../eval/learning_curve.png)
 
-Chain: `cold_1` → `warm_1`–`warm_3` on the notes `cold_1` wrote. Memory added coverage across runs. It did not make any one run better.
+The chain starts with `cold_1` and carries its notes through `warm_1`–`warm_3`. The four individual runs found 3, 4, 3, and 2 seeds. A matched cold sequence would help isolate the effect of memory.
 
 ### Readable, diffable, bounded memory
 
@@ -156,7 +156,7 @@ UI moved. 02 and 05 fixed. Toast View and guest invite added. Recall is of the 1
 | cost | $3.55 | $1.96 |
 | seconds | 1057 | 574 |
 
-Both missed create-opportunity. Warm cost about half and finished inside the budget — that is the policy transfer.
+Both missed the opportunity journey. In this pair, the transferred Plane policy reached the same journey coverage at $1.59 less model spend.
 
 ## 5. Known limits and artifacts
 
@@ -170,6 +170,6 @@ Both missed create-opportunity. Warm cost about half and finished inside the bud
 ### Every number has a folder
 
 - `python -m agent.run` — one-command runner
-- `python -m eval.score` — rebuilds the table and both charts from `eval/pack/triage.json`
+- `python -m eval.score` rebuilds the table and both charts from the committed traces and triage
 - `eval/pack/<run>/` — trace, shots, findings, replays, summary, memory
 - Repo: https://github.com/aniketshirodkar/web-testing-agent

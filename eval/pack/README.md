@@ -13,7 +13,7 @@ Open a run in the viewer with `python3 -m http.server 8765` and http://localhost
 
 ## Scored Target A v1
 
-Twelve runs from commit `c7a914b`. Three cold, three warm, three naive, three scripted. `triage.json` matches kept findings to planted seeds. `python -m eval.score` writes `results.md`, `scores.json`, and the two charts at `eval/recall_vs_cost.png` and `eval/learning_curve.png`.
+Twelve runs from commit `c7a914b`. Three cold, three warm, three naive, three scripted. `triage.json` matches kept findings to planted seeds. `python -m eval.score` reads the committed evidence and writes `results.md`, `scores.json`, and the two charts at `eval/recall_vs_cost.png` and `eval/learning_curve.png`. Use `--out <directory>` to write the charts and the `pack/` reports elsewhere.
 
 The "pages seen but not opened" section in these twelve summaries was computed from the saved trace. The runs themselves finished before the summary gained that section.
 
