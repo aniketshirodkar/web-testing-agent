@@ -30,7 +30,7 @@ Recall stays near a third. Seeds 05 (negative number in an archive setting), 08 
 
 The `cold_1` → `warm_1`–`warm_3` chain reached 3, 5, 6, and 7 distinct seeds cumulatively. Individual runs found 3, 4, 3, and 2 seeds. The chain measures what repeated runs uncovered. Estimating the effect of memory on recall would require a matched cold sequence.
 
-![Per-run and cumulative seed discovery across the learning chain](eval/learning_curve.png)
+![Cumulative unique seeds across the learning chain](eval/learning_curve.png)
 
 After installing the Python requirements, run `python -m eval.score` to rebuild the table and charts from the committed traces and triage. Scoring uses local files and makes zero browser or model calls.
 

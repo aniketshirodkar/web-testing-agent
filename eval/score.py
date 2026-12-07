@@ -5,8 +5,8 @@ seeds) and each run's run.json, findings.json, and replay-results.json.
 Prints a per-configuration table and writes:
 
   eval/recall_vs_cost.png    seeded recall against cost per run
-  eval/learning_curve.png    per-run and cumulative seed discovery along the
-                             learning chain cold_1 -> warm_1 -> warm_2 -> warm_3
+  eval/learning_curve.png    unique planted seeds found, cumulative, across
+                             the learning chain cold_1 -> warm_1 -> warm_2 -> warm_3
   eval/pack/results.md       the same table, kept in the pack
 
 Recall is matched seeds over the 10 deployed v1 seeds. A seed no run attempted
@@ -213,24 +213,28 @@ def write_charts(out_dir, rows, chain):
     plt.close(figure)
 
     figure, axis = plt.subplots(figsize=(7.2, 4.6))
-    orders = [point["order"] for point in chain]
     axis.plot(
-        orders,
+        [point["order"] for point in chain],
         [point["unique"] for point in chain],
         marker="o",
+        markersize=9,
         color=_rgb("warm"),
-        label="Distinct seeds across runs",
     )
-    axis.plot(orders, [point["matched_this_run"] for point in chain],
-              linestyle="--", marker="s", color=_rgb("cold"), label="Seeds found in this run")
-    axis.set_xlabel("run order (warm runs retain memory)")
-    axis.set_ylabel("planted defects found (out of 10)")
-    axis.set_title("Defect discovery across runs — Target A v1")
-    axis.set_xticks(orders, [point["id"].removeprefix("clean_") for point in chain])
+    for point in chain:
+        axis.annotate(
+            point["id"].replace("clean_", ""),
+            (point["order"], point["unique"]),
+            textcoords="offset points",
+            xytext=(8, 6),
+            fontsize=8,
+        )
+    axis.set_xlabel("run order (cold_1, then warm_1 to warm_3 on its memory)")
+    axis.set_ylabel("unique planted seeds found, cumulative")
+    axis.set_title("Learning curve — clean Target A v1 (of 10 deployed seeds)")
+    axis.set_xticks([point["order"] for point in chain])
     axis.set_ylim(-0.3, len(V1_SEEDS) + 0.5)
     axis.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
     axis.grid(True, alpha=0.3)
-    axis.legend()
     figure.tight_layout()
     figure.savefig(out_dir / "learning_curve.png", dpi=120)
     plt.close(figure)

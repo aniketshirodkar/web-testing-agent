@@ -114,7 +114,7 @@ Naive n/a is 0/0 (kept nothing; no journeys in the prompt). The crawler reported
 
 ### Learning chain — unique seeds 3 → 5 → 6 → 7
 
-![Per-run and cumulative seed discovery across the learning chain](../eval/learning_curve.png)
+![Cumulative unique seeds across the learning chain](../eval/learning_curve.png)
 
 The chain starts with `cold_1` and carries its notes through `warm_1`–`warm_3`. The four individual runs found 3, 4, 3, and 2 seeds. A matched cold sequence would help isolate the effect of memory.
 
