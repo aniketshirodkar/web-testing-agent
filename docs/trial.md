@@ -84,6 +84,8 @@ Optional in the spec, not done: a 60-minute manual pass, or a commercial AI test
 | Cost / valid finding ($) | 0.47 | 0.37 | n/a | 0.00 |
 | Wall-clock (s) | 844 (579–1006) | 693 (599–839) | 124 (42–245) | 144 |
 
+Naive n/a is 0/0 (no kept findings, no journeys in the prompt), not a skipped metric. Recall 0.00 is 0 of 10 seeds. Do not replace those cells with leftover `gate_naive_1`.
+
 Charts: [eval/recall_vs_cost.png](../eval/recall_vs_cost.png), [eval/learning_curve.png](../eval/learning_curve.png). Hand triage: [eval/pack/triage.json](../eval/pack/triage.json).
 
 | Spec extra | Result |
